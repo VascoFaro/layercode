@@ -1,4 +1,9 @@
-import { parseConfig, type GeneratorConfig, type IntegrationStrategy } from '../core/config';
+import {
+  DEFAULT_INTEGRATION,
+  parseConfig,
+  type GeneratorConfig,
+  type IntegrationStrategy,
+} from '../core/config';
 import { inferFromSample } from '../core/contract';
 import type { Finding } from '../core/findings';
 import { importOpenApi } from '../core/openapi';
@@ -55,7 +60,7 @@ export function dataPanel(deps: DataPanelDeps): HTMLElement {
         try {
           const r = importOpenApi((paste as HTMLTextAreaElement).value);
           apply(
-            { contract: r.contract, bindings: {}, integration: undefined },
+            { contract: r.contract, bindings: {}, integration: DEFAULT_INTEGRATION },
             `Imported ${r.contract.models.length} models and ${r.contract.operations.length} operations (${r.flavour}).`,
           );
         } catch (e) {
@@ -94,7 +99,10 @@ export function dataPanel(deps: DataPanelDeps): HTMLElement {
     {
       type: 'button',
       onclick: () =>
-        apply({ contract: null, bindings: {}, integration: undefined }, 'Contract removed.'),
+        apply(
+          { contract: null, bindings: {}, integration: DEFAULT_INTEGRATION },
+          'Contract removed.',
+        ),
     },
     'Remove contract',
   );

@@ -1,5 +1,6 @@
 import { CONFIG_SCHEMA_VERSION, type GeneratorConfig } from './config';
 import type { GeneratedFile } from './generate';
+import { cmp } from './contract';
 import { sha256Hex } from './sha256';
 
 export const GENERATOR_NAME = 'layercode';
@@ -38,7 +39,7 @@ export function buildManifest(
     angularMajor: config.angularMajor,
     ...(configText === undefined ? {} : { configSha256: sha256Hex(configText) }),
     files: [...files]
-      .sort((a, b) => a.path.localeCompare(b.path))
+      .sort((a, b) => cmp(a.path, b.path))
       .map((f) => ({
         path: f.path,
         role: f.role,

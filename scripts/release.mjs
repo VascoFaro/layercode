@@ -23,6 +23,16 @@ const run = (cmd, args, opts = {}) =>
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const name = `layercode-${pkg.version}`;
 
+if (
+  !process.env.LAYERCODE_ALLOW_DIRTY &&
+  run('git', ['status', '--porcelain']).toString().trim() !== ''
+) {
+  console.error(
+    'Refusing to build a release from a dirty working tree (set LAYERCODE_ALLOW_DIRTY=1 to override for a local trial).',
+  );
+  process.exit(1);
+}
+
 rmSync(rel, { recursive: true, force: true });
 mkdirSync(rel, { recursive: true });
 run('node', ['scripts/build.mjs']);

@@ -112,6 +112,14 @@ function scalar(s: string, no: number): unknown {
   return t;
 }
 
+/** Keys keep their literal text (so `1.10` stays `1.10`); quoted keys are unquoted. */
+function plainKey(raw: string, no: number): string {
+  const t = raw.trim();
+  if (t[0] === '"' || t[0] === "'") return parseQuoted(t, no);
+  const v = scalar(t, no);
+  return typeof v === 'string' ? v : t;
+}
+
 function splitFlow(inner: string, no: number): string[] {
   const parts: string[] = [];
   let depth = 0;
@@ -152,7 +160,7 @@ function flow(s: string, no: number, depth: number): unknown {
       const i = findKeyColon(`${p.trim()}`);
       const pt = p.trim();
       if (i < 0) throw new YamlError('flow mapping entries need "key: value"', no);
-      const key = String(scalar(pt.slice(0, i), no));
+      const key = plainKey(pt.slice(0, i), no);
       if (FORBIDDEN_KEYS.has(key) || key === '<<')
         throw new YamlError(`key "${key}" is not allowed`, no);
       out[key] = flow(pt.slice(i + 1), no, depth + 1);
@@ -205,7 +213,14 @@ export function parseYaml(source: string): unknown {
     for (; i < lines.length; i++) {
       const l = lines[i] as Line;
       if (l.indent === -1) {
-        collected.push('');
+        // A blank line, or a comment-looking line that is content inside a block scalar.
+        const lead0 = /^ */.exec(l.raw)?.[0].length ?? 0;
+        if (blockIndent === -1 && l.raw.trim() !== '' && lead0 > parentIndent) blockIndent = lead0;
+        collected.push(
+          l.raw.trim() !== '' && blockIndent !== -1 && lead0 >= blockIndent
+            ? l.raw.slice(blockIndent)
+            : '',
+        );
         continue;
       }
       const lead = /^ */.exec(l.raw)?.[0].length ?? 0;
@@ -253,9 +268,19 @@ export function parseYaml(source: string): unknown {
         return list(parentIndent, depth + 1);
       return null;
     }
-    if (/^[|>][-+0-9]*$/.test(r)) return blockScalar(r, parentIndent, no);
+    if (/^[|>][-+0-9]*$/.test(r)) {
+      if (r.includes('+')) throw new YamlError('keep chomping ("+") is not supported', no);
+      return blockScalar(r, parentIndent, no);
+    }
     if (r[0] === '[' || r[0] === '{') return flow(r, no, depth);
-    return scalar(r, no);
+    if (r[0] === '"' || r[0] === "'") return scalar(r, no);
+    // Plain scalars may continue on more-indented lines (folded with single spaces).
+    let text = r;
+    for (let n = peek(); n && n.indent > parentIndent; n = peek()) {
+      text += ` ${n.text}`;
+      pos++;
+    }
+    return scalar(text, no);
   }
 
   function map(indent: number, depth: number): Record<string, unknown> {
@@ -267,7 +292,7 @@ export function parseYaml(source: string): unknown {
       if (l.text === '-' || l.text.startsWith('- ')) break;
       const i = findKeyColon(l.text);
       if (i < 0) throw new YamlError('expected "key: value"', l.no);
-      const key = String(scalar(l.text.slice(0, i), l.no));
+      const key = plainKey(l.text.slice(0, i), l.no);
       if (FORBIDDEN_KEYS.has(key) || key === '<<')
         throw new YamlError(`key "${key}" is not allowed`, l.no);
       if (key in out) throw new YamlError(`duplicate key "${key}"`, l.no);

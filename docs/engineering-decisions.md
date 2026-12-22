@@ -32,3 +32,17 @@ Earlier self-review of security-sensitive paths (escaping, message handling, con
 17. **No persistent settings yet.** Persistence needs the `allow:localstorage` permission; keeping `content:read` only was judged more valuable than convenience. Settings stay exportable and importable.
 18. **Asset export deferred.** It depends on Penpot export APIs that cannot be exercised here; shipping it unverified would contradict the project's evidence rules.
 19. **Manifest instead of merge.** The manifest lets teams detect local edits; automatic merging was rejected as unsafe.
+
+## Audit of the maturation work (M31)
+
+A read-only review by a separate subagent (independent in context, not in capability) examined everything added since the previous release candidate. It found no code execution, DOM, network, path-traversal or prototype-pollution issue, and these confirmed defects, all fixed with regression tests in `tests/review.test.ts`:
+
+- a rows-property name from a contract was emitted unquoted into the container (generated-code injection); now only identifier-safe names are accepted;
+- OpenAPI `allOf` fan-out could hang the import; a work budget now rejects such documents;
+- mock output could amplify about 340x; mocks now have a node budget and depth cap;
+- design layer names such as `constructor` crashed binding lookup; own-property lookup is used;
+- the settings depth limit contradicted the contract depth limit; raised;
+- operation ids and path parameters could collide with service members; reserved;
+- duplicate path/operation parameters, boolean `trackBy`, model/symbol collisions, unimported mock model references, ignored `allOf` sibling properties and Swagger body `$ref` parameters, BOM handling, several YAML gaps (folded plain scalars, comment-like block lines, numeric keys), a stale integration after contract replacement, and locale-dependent sorting in the new files.
+
+Also added: `release` refuses a dirty working tree, container imports are conditional, null query values are skipped. Not fixed (documented): nested YAML sequences (`- - x`) are rejected with an error; `|+` chomping is rejected.

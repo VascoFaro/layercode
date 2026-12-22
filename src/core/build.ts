@@ -882,7 +882,10 @@ export class Builder {
   ): ViewNode {
     const first = items[0] as IRNode;
     const base = isGenericName(first.name) ? 'item' : first.name;
-    const binding = this.config.contract ? this.config.bindings[first.name] : undefined;
+    const binding =
+      this.config.contract && Object.hasOwn(this.config.bindings, first.name)
+        ? this.config.bindings[first.name]
+        : undefined;
     const itemType =
       binding?.model ??
       this.types.type(GENERATED_SYMBOLS.has(pascalCase(base)) ? `${base} item` : base, 'Item');

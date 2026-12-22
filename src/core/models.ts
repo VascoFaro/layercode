@@ -1,6 +1,6 @@
 /** Emits TypeScript model files (readonly interfaces and unions) from a contract. */
 import { tsString } from './security';
-import { walkRefs, type Contract, type Model, type TypeRef } from './contract';
+import { cmp, walkRefs, type Contract, type Model, type TypeRef } from './contract';
 
 export interface ModelOptions {
   /** Models that already exist in the project: name → module specifier. */
@@ -129,7 +129,7 @@ export function emitModels(contract: Contract, options: ModelOptions = {}): stri
       '}',
     );
   }
-  for (const m of [...local].sort((a, b) => a.name.localeCompare(b.name))) {
+  for (const m of [...local].sort((a, b) => cmp(a.name, b.name))) {
     if (body.length > 0) body.push('');
     body.push(...renderModel(m));
   }

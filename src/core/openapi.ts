@@ -7,6 +7,7 @@
  */
 import {
   CONTRACT_LIMITS,
+  cmp,
   emptyContract,
   safeMemberName,
   safeTypeName,
@@ -42,6 +43,7 @@ const FORMATS: Record<string, StringFormat> = {
 
 export function importOpenApi(source: string): OpenApiResult {
   if (source.length > OPENAPI_MAX_BYTES) throw new Error('OpenAPI document is too large.');
+  source = source.replace(/^\uFEFF/, '');
   const trimmed = source.trimStart();
   let doc: unknown;
   try {
@@ -92,7 +94,15 @@ export function importOpenApi(source: string): OpenApiResult {
     return n;
   };
 
+  // Work budget: shared allOf/$ref fan-out could otherwise multiply into an unbounded walk.
+  let budget = 200_000;
+  const spend = (): void => {
+    if (--budget < 0)
+      throw new Error('The document is too complex to import (schema fan-out limit).');
+  };
+
   const convert = (s: unknown, depth: number, seen: Set<string>): TypeRef => {
+    spend();
     if (depth > CONTRACT_LIMITS.maxDepth) {
       warn('A schema was nested too deeply and was replaced by "unknown".');
       return { kind: 'unknown' };
@@ -124,14 +134,15 @@ export function importOpenApi(source: string): OpenApiResult {
       }
     }
     if (Array.isArray(s.allOf)) {
-      const props = new Map<string, Property>();
+      const merged = new Map<string, Property>();
       let ok = true;
       for (const part of s.allOf) {
         const flat = flatten(part, depth + 1, seen);
         if (!flat) ok = false;
-        else for (const p of flat) props.set(p.name, p);
+        else for (const p of flat) merged.set(p.name, p);
       }
-      if (ok) return withNull({ kind: 'object', properties: [...props.values()].sort(byName) });
+      if (ok && isObj(s.properties)) for (const p of props(s, depth, seen)) merged.set(p.name, p);
+      if (ok) return withNull({ kind: 'object', properties: [...merged.values()].sort(byName) });
       warn('An allOf composition could not be merged and was reduced to "unknown".');
       return { kind: 'unknown', nullable };
     }
@@ -188,7 +199,7 @@ export function importOpenApi(source: string): OpenApiResult {
     }
   };
 
-  const byName = (a: Property, b: Property): number => a.name.localeCompare(b.name);
+  const byName = (a: Property, b: Property): number => cmp(a.name, b.name);
 
   const props = (s: Obj, depth: number, seen: Set<string>): Property[] => {
     const required = new Set(
@@ -220,6 +231,7 @@ export function importOpenApi(source: string): OpenApiResult {
 
   /** Resolves an allOf member to a property list; refs are followed once, cycles refused. */
   const flatten = (part: unknown, depth: number, seen: Set<string>): Property[] | undefined => {
+    spend();
     if (!isObj(part) || depth > CONTRACT_LIMITS.maxDepth) return undefined;
     if (typeof part.$ref === 'string') {
       if (!part.$ref.startsWith(prefix)) return undefined;
@@ -255,7 +267,7 @@ export function importOpenApi(source: string): OpenApiResult {
   const opIds = new Set<string>();
   const sharedParams =
     isObj(doc.components) && isObj(doc.components.parameters) ? doc.components.parameters : {};
-  const readParam = (p: unknown): { in: string; param: Parameter } | undefined => {
+  const readParam = (p: unknown): { in: string; param: Parameter; raw: Obj } | undefined => {
     let x = p;
     if (isObj(x) && typeof x.$ref === 'string') {
       const m = /^#\/(?:components\/parameters|parameters)\/(.+)$/.exec(x.$ref);
@@ -270,6 +282,7 @@ export function importOpenApi(source: string): OpenApiResult {
     const schema = flavour === 'swagger-2.0' ? { ...x, in: undefined } : x.schema;
     return {
       in: x.in,
+      raw: x,
       param: {
         name: x.name.slice(0, 120),
         type: convert(schema, 0, new Set()),
@@ -315,13 +328,17 @@ export function importOpenApi(source: string): OpenApiResult {
         ...(Array.isArray(item.parameters) ? item.parameters : []),
         ...(Array.isArray(op.parameters) ? op.parameters : []),
       ];
+      // Operation-level parameters override path-level ones with the same name and location.
+      const byKey = new Map<string, NonNullable<ReturnType<typeof readParam>>>();
       for (const rp of rawParams) {
         const r = readParam(rp);
-        if (isObj(rp) && flavour === 'swagger-2.0' && rp.in === 'body') {
-          body = convert(rp.schema, 0, new Set());
+        if (r) byKey.set(`${r.in}:${r.param.name}`, r);
+      }
+      for (const r of byKey.values()) {
+        if (flavour === 'swagger-2.0' && r.in === 'body') {
+          body = convert(r.raw.schema, 0, new Set());
           continue;
         }
-        if (!r) continue;
         if (r.in === 'path') pathParams.push(r.param);
         else if (r.in === 'query') queryParams.push(r.param);
         else if (r.in === 'header' || r.in === 'cookie')
@@ -351,7 +368,7 @@ export function importOpenApi(source: string): OpenApiResult {
         method,
         path,
         pathParams,
-        queryParams: queryParams.sort((a, b) => a.name.localeCompare(b.name)),
+        queryParams: queryParams.sort((a, b) => cmp(a.name, b.name)),
       };
       if (body) operation.body = body;
       if (response) operation.response = response;

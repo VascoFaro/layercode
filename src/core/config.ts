@@ -28,6 +28,7 @@ export const GENERATED_SYMBOLS: ReadonlySet<string> = new Set([
   'HttpClient',
   'HttpParams',
   'Injectable',
+  'NgIf',
   'InjectionToken',
   'Observable',
   'HttpTestingController',
@@ -217,7 +218,7 @@ function isPlainObject(v: unknown): v is Obj {
 }
 
 function hasForbiddenKey(v: unknown, depth = 0): boolean {
-  if (depth > 40) return true;
+  if (depth > 128) return true;
   if (Array.isArray(v)) return v.some((x) => hasForbiddenKey(x, depth + 1));
   if (isPlainObject(v)) {
     return Object.keys(v).some((k) => FORBIDDEN_KEYS.has(k) || hasForbiddenKey(v[k], depth + 1));
@@ -472,20 +473,27 @@ function parseBinding(
     }
     fields[f] = path;
   }
-  const primitiveProp = (name: unknown, what: string): string | null => {
+  const primitiveProp = (name: unknown, what: string, allowBoolean = true): string | null => {
     if (name === undefined || name === '') return '';
     const r = typeof name === 'string' ? resolvePropertyPath(contract, model, name) : null;
     if (!r || name === null || typeof name !== 'string' || name.includes('.')) {
       errors.push(`${at}.${what} must be a top-level property of "${model}".`);
       return null;
     }
-    if (!PRIMITIVE_KINDS.has(r.type.kind) || r.type.nullable || r.maybeMissing) {
-      errors.push(`${at}.${what} must be a required, non-null string, number or boolean.`);
+    if (
+      !PRIMITIVE_KINDS.has(r.type.kind) ||
+      (!allowBoolean && r.type.kind === 'boolean') ||
+      r.type.nullable ||
+      r.maybeMissing
+    ) {
+      errors.push(
+        `${at}.${what} must be a required, non-null ${allowBoolean ? 'string, number or boolean' : 'string or number'}.`,
+      );
       return null;
     }
     return name;
   };
-  const trackBy = primitiveProp(raw['trackBy'], 'trackBy');
+  const trackBy = primitiveProp(raw['trackBy'], 'trackBy', false);
   if (trackBy === null) return null;
   const emit = raw['emit'] === undefined ? 'item' : raw['emit'];
   if (emit !== 'item' && emit !== 'property') {

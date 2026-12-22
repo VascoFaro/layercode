@@ -6,6 +6,7 @@
 import type { BuildOutput, RepeatDef } from './build';
 import type { GeneratorConfig } from './config';
 import {
+  cmp,
   objectProperties,
   safeMemberName,
   type Contract,
@@ -47,7 +48,7 @@ class Lines {
 }
 
 const importLine = (names: string[], from: string, q: (s: string) => string): string =>
-  `import { ${[...new Set(names)].sort((a, b) => a.localeCompare(b)).join(', ')} } from ${q(from)};`;
+  `import { ${[...new Set(names)].sort((a, b) => cmp(a, b)).join(', ')} } from ${q(from)};`;
 
 const stripExt = (f: string): string => f.replace(/\.ts$/, '');
 
@@ -104,7 +105,7 @@ export function emitApiService(
   const className = `${pascal(names.block)}ApiService`;
   const L = new Lines(u);
   const usedModels = new Set<string>();
-  const ops = [...contract.operations].sort((a, b) => a.id.localeCompare(b.id));
+  const ops = [...contract.operations].sort((a, b) => cmp(a.id, b.id));
   const addModels = (t?: TypeRef): void => {
     if (t) walkRefs(t, (n) => usedModels.add(n));
   };
@@ -129,7 +130,7 @@ export function emitApiService(
   L.add(1, 'private readonly baseUrl = inject(API_BASE_URL);');
   const specCases: string[][] = [];
   for (const op of ops) {
-    const used = new Set<string>(['body', 'query']);
+    const used = new Set<string>(['body', 'query', 'params', 'http', 'baseUrl']);
     const pnames = new Map<string, string>();
     const args: string[] = [];
     const callArgs: string[] = [];
@@ -164,7 +165,10 @@ export function emitApiService(
             `for (const value of ${access} ?? []) params = params.append(${key}, String(value));`,
           );
         } else {
-          L.add(2, `if (${access} !== undefined) params = params.set(${key}, String(${access}));`);
+          L.add(
+            2,
+            `if (${access} !== undefined && ${access} !== null) params = params.set(${key}, String(${access}));`,
+          );
         }
       }
     }
@@ -303,6 +307,8 @@ export function emitMocks(
   }
   const refs = new Set<string>([model]);
   if (op?.response) walkRefs(op.response, (n) => refs.add(n));
+  for (const r of rows)
+    for (const m of r.matchAll(/ as ([A-Z][A-Za-z0-9]*)/g)) refs.add(m[1] as string);
   L.add(0, importLine([...refs], './models', Q));
   L.add(0);
   L.add(0, `export const ${rowsName}: readonly ${model}[] = [`);
@@ -355,7 +361,10 @@ export function rowsSource(
   }
   if (isRows(t)) return { ok: true, property: null };
   if (t.kind === 'object') {
-    const p = t.properties.find((x) => x.required && !x.type.nullable && isRows(x.type));
+    const p = t.properties.find(
+      (x) =>
+        x.required && !x.type.nullable && isRows(x.type) && /^[A-Za-z_][A-Za-z0-9_]*$/.test(x.name),
+    );
     if (p) return { ok: true, property: p.name };
   }
   return { ok: false };
@@ -457,7 +466,8 @@ export function emitContainer(
 
   // ---- component ----
   const T = new Lines(u);
-  const core = ['ChangeDetectionStrategy', 'Component', 'DestroyRef', 'inject', 'signal'];
+  const core = ['Component', 'DestroyRef', 'inject', 'signal'];
+  if (config.changeDetection === 'onpush') core.push('ChangeDetectionStrategy');
   if (outputs.length > 0) core.push(...(signals ? ['output'] : ['EventEmitter', 'Output']));
   T.add(0, importLine(core, '@angular/core', Q));
   T.add(0, importLine(['takeUntilDestroyed'], '@angular/core/rxjs-interop', Q));
@@ -612,6 +622,22 @@ export function emitIntegration(
       'Import a contract and bind a list.',
     );
   const bound = out.repeats.filter((r) => r.model);
+  const generatedNames = new Set([
+    names.className,
+    names.moduleName,
+    `${pascal(names.block)}ApiService`,
+    `${pascal(names.block)}MockApiService`,
+    `${pascal(names.block)}Container`,
+    `${pascal(names.block)}ContainerComponent`,
+    cfg.serviceClass,
+  ]);
+  generatedNames.delete('');
+  const clash = contract.models.find((m) => generatedNames.has(m.name));
+  if (clash)
+    return skip(
+      `The model "${clash.name}" has the same name as a generated or configured class, so no container was generated.`,
+      'Rename the model, the component or the service class.',
+    );
   if (bound.length === 0)
     return skip(
       'No list is bound to a model, so no container was generated.',

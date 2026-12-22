@@ -123,11 +123,24 @@ const RESERVED_TYPES = new Set([
   'Error',
 ]);
 
+/** Deterministic string comparison (no locale dependence). */
+export const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Members a generated service defines itself; operations may not reuse them. */
+export const SERVICE_MEMBERS: ReadonlySet<string> = new Set([
+  'http',
+  'baseUrl',
+  'constructor',
+  'params',
+  'query',
+  'body',
+]);
+
 /** Safe camelCase member name for an operation or parameter. */
 export function safeMemberName(raw: string): string {
   let n = camelCase(raw) || 'value';
   if (/^[0-9]/.test(n)) n = `v${n}`;
-  if (isReservedIdentifier(n)) n = `${n}Value`;
+  if (isReservedIdentifier(n) || SERVICE_MEMBERS.has(n)) n = `${n}Value`;
   return n;
 }
 
@@ -187,6 +200,8 @@ function validateType(t: unknown, depth: number, path: string, errors: string[])
         if (!q || typeof q.name !== 'string' || q.name.length === 0 || q.name.length > 120)
           errors.push(`${path}.properties[${i}]: invalid name`);
         else {
+          if (q.description !== undefined && typeof q.description !== 'string')
+            errors.push(`${path}.${q.name}: description must be a string`);
           if (typeof q.required !== 'boolean' || typeof q.readonly !== 'boolean')
             errors.push(`${path}.${q.name}: required and readonly must be booleans`);
           validateType(q.type, depth + 1, `${path}.${q.name}`, errors);
@@ -228,13 +243,32 @@ export function validateContract(c: Contract): string[] {
   for (const op of c.operations) {
     if (ops.has(op.id)) errors.push(`Operation "${op.id}" is defined twice.`);
     ops.add(op.id);
-    if (!/^[a-z][A-Za-z0-9]*$/.test(op.id)) errors.push(`Operation "${op.id}" has an invalid id.`);
+    if (
+      !/^[a-z][A-Za-z0-9]*$/.test(op.id) ||
+      SERVICE_MEMBERS.has(op.id) ||
+      isReservedIdentifier(op.id)
+    )
+      errors.push(`Operation "${op.id}" has an invalid id.`);
+    validateOpTypes(op, errors);
     if (!op.path.startsWith('/')) errors.push(`Operation "${op.id}" path must start with "/".`);
     check(op.body, op.id);
     check(op.response, op.id);
     for (const p of [...op.pathParams, ...op.queryParams]) check(p.type, op.id);
   }
   return errors;
+}
+
+function validateOpTypes(op: Operation, errors: string[]): void {
+  for (const [label, t] of [
+    ['body', op.body],
+    ['response', op.response],
+  ] as const)
+    if (t) validateType(t, 0, `${op.id}.${label}`, errors);
+  for (const p of [...op.pathParams, ...op.queryParams]) {
+    if (typeof p.name !== 'string' || p.name.length === 0 || p.name.length > 120)
+      errors.push(`${op.id}: invalid parameter name`);
+    validateType(p.type, 0, `${op.id}.${String(p.name)}`, errors);
+  }
 }
 
 export function walkRefs(t: TypeRef, visit: (name: string) => void): void {
@@ -314,7 +348,7 @@ export function inferFromSample(sample: unknown, rootName: string): Contract {
   const top = Array.isArray(sample) ? sample[0] : sample;
   const type = infer(top, root, 0);
   contract.models.unshift({ name: root, type });
-  contract.models.sort((a, b) => a.name.localeCompare(b.name));
+  contract.models.sort((a, b) => cmp(a.name, b.name));
   return contract;
 }
 

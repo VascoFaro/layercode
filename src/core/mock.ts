@@ -2,7 +2,9 @@
 import { objectProperties, type Contract, type TypeRef } from './contract';
 import { tsString } from './security';
 
-const MAX_DEPTH = 4;
+const MAX_DEPTH = 3;
+/** Upper bound on generated value nodes per expression; beyond it values degrade to typed stubs. */
+const MAX_NODES = 400;
 
 /** Returns a TypeScript expression for the `index`-th (1-based) mock value of a type. */
 export function mockExpr(
@@ -12,6 +14,19 @@ export function mockExpr(
   hint = 'value',
   depth = 0,
 ): string {
+  return mockInner(contract, type, index, hint, depth, { n: 0 });
+}
+
+function mockInner(
+  contract: Contract,
+  type: TypeRef,
+  index: number,
+  hint: string,
+  depth: number,
+  budget: { n: number },
+): string {
+  budget.n += 1;
+  if (budget.n > MAX_NODES) return 'undefined as never';
   const day = String(((index - 1) % 28) + 1).padStart(2, '0');
   switch (type.kind) {
     case 'string': {
@@ -41,29 +56,29 @@ export function mockExpr(
     case 'array':
       return depth >= MAX_DEPTH
         ? '[]'
-        : `[${mockExpr(contract, type.items, index, hint, depth + 1)}]`;
+        : `[${mockInner(contract, type.items, index, hint, depth + 1, budget)}]`;
     case 'record':
       return depth >= MAX_DEPTH
         ? '{}'
-        : `{ sample: ${mockExpr(contract, type.value, index, hint, depth + 1)} }`;
+        : `{ sample: ${mockInner(contract, type.value, index, hint, depth + 1, budget)} }`;
     case 'union':
-      return mockExpr(contract, type.options[0] as TypeRef, index, hint, depth);
+      return mockInner(contract, type.options[0] as TypeRef, index, hint, depth, budget);
     case 'ref': {
       const m = contract.models.find((x) => x.name === type.name);
       if (!m || depth >= MAX_DEPTH) return `{} as ${type.name}`;
-      return mockExpr(contract, m.type, index, hint, depth + 1);
+      return mockInner(contract, m.type, index, hint, depth + 1, budget);
     }
     case 'object': {
       const props = objectProperties(contract, type) ?? [];
       const parts: string[] = [];
       for (const p of props) {
-        if (depth >= MAX_DEPTH && !p.required) continue;
+        if ((depth >= MAX_DEPTH - 1 && !p.required) || parts.length >= 25) continue;
         const key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(p.name) ? p.name : tsString(p.name);
         const stringHint = p.name;
         const v =
           p.type.kind === 'string' && !p.type.enum && !p.type.format && /^(id|.*Id)$/.test(p.name)
             ? tsString(`${p.name}-${index}`)
-            : mockExpr(contract, p.type, index, stringHint, depth + 1);
+            : mockInner(contract, p.type, index, stringHint, depth + 1, budget);
         parts.push(`${key}: ${v}`);
       }
       return parts.length === 0 ? '{}' : `{ ${parts.join(', ')} }`;
