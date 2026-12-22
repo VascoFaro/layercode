@@ -1,0 +1,96 @@
+// ===== unsupported-elements.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-unsupported-elements',
+  templateUrl: './unsupported-elements.component.html',
+  styleUrl: './unsupported-elements.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class UnsupportedElementsComponent {
+}
+
+// ===== unsupported-elements.component.html
+<div class="unsupported-elements">
+  <span class="unsupported-elements__graphic" aria-hidden="true"></span>
+  <div class="unsupported-elements__mystery"></div>
+  <div class="unsupported-elements__container">
+    <div class="unsupported-elements__shape"></div>
+  </div>
+</div>
+
+// ===== unsupported-elements.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.unsupported-elements {
+  position: relative;
+  width: 200px;
+  height: 200px;
+  background-color: #ffffff;
+
+  &__graphic {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 24px;
+    height: 24px;
+    background-color: #000000;
+  }
+
+  &__mystery {
+    position: absolute;
+    left: 50px;
+    top: 50px;
+    width: 40px;
+    height: 40px;
+  }
+
+  &__container {
+    position: absolute;
+    left: 100px;
+    top: 100px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 50px;
+    height: 50px;
+  }
+
+  &__shape {
+    width: 50px;
+    height: 50px;
+    background-color: rgba(255, 0, 0, 0.5);
+  }
+}
+
+// ===== unsupported-elements.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { UnsupportedElementsComponent } from './unsupported-elements.component';
+
+describe('UnsupportedElementsComponent', () => {
+  let fixture: ComponentFixture<UnsupportedElementsComponent>;
+  let component: UnsupportedElementsComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [UnsupportedElementsComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UnsupportedElementsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

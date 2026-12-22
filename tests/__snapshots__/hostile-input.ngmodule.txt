@@ -1,0 +1,136 @@
+// ===== hostile-input.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-hostile-input',
+  templateUrl: './hostile-input.component.html',
+  styleUrl: './hostile-input.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class HostileInputComponent {
+}
+
+// ===== hostile-input.component.html
+<form class="hostile-input">
+  <h1 class="hostile-input__heading-h1">
+    &#123;&#123; constructor.constructor(&#39;alert(1)&#39;)() &#125;&#125;
+  </h1>
+  <label class="hostile-input__label-if-true" for="hostile-input-p-img-src-x-onerror-alert-1-fo">
+    &lt;/p&gt;&lt;img src=x onerror=alert(1)&gt; &#64;for (a of b; track a) &#123;
+  </label>
+  <input
+    class="hostile-input__input-email"
+    type="email"
+    id="hostile-input-p-img-src-x-onerror-alert-1-fo"
+    autocomplete="email"
+    placeholder="&quot;; DROP TABLE users; -- \u2028 $&#123;process.env.SECRET&#125;"
+    name="pImgSrcXOnerrorAlert1ForAOfBTrackA"
+  />
+  <img class="hostile-input__image-onerror-x" src="assets/image-onerror-x.png" alt="Onerror x" />
+  <button class="hostile-input__button-primary" type="submit">Save&#39; + alert(1) + &#39;</button>
+</form>
+
+// ===== hostile-input.component.scss
+:host {
+  display: block;
+  --color-1a1a1a: #1a1a1a;
+  --color-ffffff: #ffffff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.hostile-input {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 300px;
+  height: 200px;
+
+  &__heading-h1 {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__label-if-true {
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__input-email {
+    width: 280px;
+    height: 40px;
+    padding: 0 8px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    color: var(--color-1a1a1a);
+    background-color: var(--color-ffffff);
+    border: 0;
+  }
+
+  &__input-email::placeholder {
+    color: var(--color-1a1a1a);
+    opacity: 1;
+  }
+
+  &__image-onerror-x {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+  }
+
+  &__button-primary {
+    display: flex;
+    padding: 0 20px 20px 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-ffffff);
+    background-color: #1a73e8;
+    border: 0;
+    cursor: pointer;
+  }
+}
+
+// ===== hostile-input.module.ts
+import { NgModule } from '@angular/core';
+import { HostileInputComponent } from './hostile-input.component';
+
+@NgModule({
+  declarations: [HostileInputComponent],
+  exports: [HostileInputComponent],
+})
+export class HostileInputModule {}
+
+// ===== hostile-input.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { HostileInputComponent } from './hostile-input.component';
+
+describe('HostileInputComponent', () => {
+  let fixture: ComponentFixture<HostileInputComponent>;
+  let component: HostileInputComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [HostileInputComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(HostileInputComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

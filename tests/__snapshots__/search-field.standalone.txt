@@ -1,0 +1,72 @@
+// ===== search-field.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-search-field',
+  templateUrl: './search-field.component.html',
+  styleUrl: './search-field.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class SearchFieldComponent {
+}
+
+// ===== search-field.component.html
+<input
+  class="search-field"
+  type="search"
+  aria-label="Search tasks"
+  placeholder="Search tasks"
+  name="searchTasks"
+/>
+
+// ===== search-field.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.search-field {
+  width: 280px;
+  height: 40px;
+  padding: 0 12px;
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  color: #5f6368;
+  background-color: #ffffff;
+  border: 1px solid #c4c7c5;
+  border-radius: 4px;
+
+  &::placeholder {
+    color: #5f6368;
+    opacity: 1;
+  }
+}
+
+// ===== search-field.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SearchFieldComponent } from './search-field.component';
+
+describe('SearchFieldComponent', () => {
+  let fixture: ComponentFixture<SearchFieldComponent>;
+  let component: SearchFieldComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SearchFieldComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SearchFieldComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

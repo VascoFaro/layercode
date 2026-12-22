@@ -1,0 +1,144 @@
+// ===== filter-toolbar.component.ts
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
+
+@Component({
+  selector: 'app-filter-toolbar',
+  templateUrl: './filter-toolbar.component.html',
+  styleUrl: './filter-toolbar.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class FilterToolbarComponent {
+  @Output() readonly applyClicked = new EventEmitter<void>();
+  @Output() readonly resetClicked = new EventEmitter<void>();
+}
+
+// ===== filter-toolbar.component.html
+<header class="filter-toolbar">
+  <input
+    class="filter-toolbar__input-search"
+    type="search"
+    aria-label="Filter tasks"
+    placeholder="Filter tasks"
+    name="filterTasks"
+  />
+  <button class="filter-toolbar__button-primary" type="button" (click)="applyClicked.emit()">
+    Apply
+  </button>
+  <button class="filter-toolbar__button-secondary" type="button" (click)="resetClicked.emit()">
+    Reset
+  </button>
+</header>
+
+// ===== filter-toolbar.component.scss
+:host {
+  display: block;
+  --color-ffffff: #ffffff;
+  --color-1a73e8: #1a73e8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.filter-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 640px;
+  height: 56px;
+  padding: 8px 16px;
+  background-color: var(--color-ffffff);
+
+  &__input-search {
+    width: 280px;
+    height: 40px;
+    padding: 0 12px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    color: #5f6368;
+    background-color: var(--color-ffffff);
+    border: 1px solid #c4c7c5;
+    border-radius: 4px;
+  }
+
+  &__input-search::placeholder {
+    color: #5f6368;
+    opacity: 1;
+  }
+
+  &__button-primary,
+  &__button-secondary {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 120px;
+    height: 40px;
+    padding: 8px 16px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-ffffff);
+    background-color: var(--color-1a73e8);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+}
+
+// ===== filter-toolbar.module.ts
+import { NgModule } from '@angular/core';
+import { FilterToolbarComponent } from './filter-toolbar.component';
+
+@NgModule({
+  declarations: [FilterToolbarComponent],
+  exports: [FilterToolbarComponent],
+})
+export class FilterToolbarModule {}
+
+// ===== filter-toolbar.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FilterToolbarComponent } from './filter-toolbar.component';
+
+describe('FilterToolbarComponent', () => {
+  let fixture: ComponentFixture<FilterToolbarComponent>;
+  let component: FilterToolbarComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [FilterToolbarComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(FilterToolbarComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should emit applyClicked when clicked', () => {
+    let count = 0;
+    component.applyClicked.subscribe(() => {
+      count += 1;
+    });
+    const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.filter-toolbar__button-primary');
+    expect(target).not.toBeNull();
+    target?.click();
+    expect(count).toBe(1);
+  });
+
+  it('should emit resetClicked when clicked', () => {
+    let count = 0;
+    component.resetClicked.subscribe(() => {
+      count += 1;
+    });
+    const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.filter-toolbar__button-secondary');
+    expect(target).not.toBeNull();
+    target?.click();
+    expect(count).toBe(1);
+  });
+});

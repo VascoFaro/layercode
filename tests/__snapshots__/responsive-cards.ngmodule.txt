@@ -1,0 +1,117 @@
+// ===== responsive-cards.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+export interface CardDefault {
+  readonly title: string;
+  readonly body: string;
+}
+
+@Component({
+  selector: 'app-responsive-cards',
+  templateUrl: './responsive-cards.component.html',
+  styleUrl: './responsive-cards.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ResponsiveCardsComponent {
+  readonly cardDefaults: readonly CardDefault[] = [
+    { title: 'One', body: 'Short description' },
+    { title: 'Two', body: 'Short description' },
+    { title: 'Three', body: 'Short description' },
+  ];
+}
+
+// ===== responsive-cards.component.html
+<div class="responsive-cards">
+  @for (cardDefault of cardDefaults; track $index) {
+    <div class="responsive-cards__card-default">
+      <h2 class="responsive-cards__title">{{ cardDefault.title }}</h2>
+      <p class="responsive-cards__body">{{ cardDefault.body }}</p>
+    </div>
+  }
+</div>
+
+// ===== responsive-cards.component.scss
+:host {
+  display: block;
+  --color-ffffff: #ffffff;
+  --color-1a1a1a: #1a1a1a;
+  --color-5f6368: #5f6368;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.responsive-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 16px;
+  width: 600px;
+  height: 140px;
+
+  &__card-default {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    height: 120px;
+    padding: 16px;
+    background-color: var(--color-ffffff);
+    border-radius: 8px;
+  }
+
+  &__title {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__body {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-5f6368);
+  }
+}
+
+// ===== responsive-cards.module.ts
+import { NgModule } from '@angular/core';
+import { ResponsiveCardsComponent } from './responsive-cards.component';
+
+@NgModule({
+  declarations: [ResponsiveCardsComponent],
+  exports: [ResponsiveCardsComponent],
+})
+export class ResponsiveCardsModule {}
+
+// ===== responsive-cards.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ResponsiveCardsComponent } from './responsive-cards.component';
+
+describe('ResponsiveCardsComponent', () => {
+  let fixture: ComponentFixture<ResponsiveCardsComponent>;
+  let component: ResponsiveCardsComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [ResponsiveCardsComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ResponsiveCardsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

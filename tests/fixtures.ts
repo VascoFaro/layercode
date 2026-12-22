@@ -174,6 +174,18 @@ export const fixtures: Record<string, () => IRDocument> = {
     resetIds();
     return doc(node('Empty', 'board', { w: 100, h: 100 }));
   },
+  'hostile-input': () => {
+    resetIds();
+    return doc(
+      node('Form/"><script>alert(1)</script>', 'board', { w: 300, h: 200, layout: flex({ direction: 'column', rowGap: 8 }) }, [
+        text('Heading/H1', "{{ constructor.constructor('alert(1)')() }}", { w: 280 }),
+        text('Label/@if (true) {', '</p><img src=x onerror=alert(1)> @for (a of b; track a) {', { w: 280 }),
+        node('Input/Email', 'board', { w: 280, h: 40, fill: '#ffffff' }, [text('P', '"; DROP TABLE users; -- \\u2028 ${process.env.SECRET}', { x: 8, y: 10 })]),
+        node('Image/"onerror="x', 'image', { w: 40, h: 40 }),
+        node('Button/Primary', 'board', { w: 100, h: 40, fill: '#1a73e8' }, [text('L', "Save' + alert(1) + '", { color: '#ffffff' })]),
+      ]),
+    );
+  },
   'unsupported-elements': () => {
     resetIds();
     return doc(

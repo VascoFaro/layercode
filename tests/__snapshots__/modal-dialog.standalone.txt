@@ -1,0 +1,143 @@
+// ===== modal-dialog.component.ts
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
+
+@Component({
+  selector: 'app-modal-dialog',
+  templateUrl: './modal-dialog.component.html',
+  styleUrl: './modal-dialog.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class ModalDialogComponent {
+  @Output() readonly cancelClicked = new EventEmitter<void>();
+  @Output() readonly deleteClicked = new EventEmitter<void>();
+}
+
+// ===== modal-dialog.component.html
+<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="Delete this item?">
+  <h2 class="modal-dialog__heading-h2">Delete this item?</h2>
+  <p class="modal-dialog__body">This action cannot be undone.</p>
+  <div class="modal-dialog__actions">
+    <button class="modal-dialog__button-secondary" type="button" (click)="cancelClicked.emit()">
+      Cancel
+    </button>
+    <button class="modal-dialog__button-primary" type="button" (click)="deleteClicked.emit()">
+      Delete
+    </button>
+  </div>
+</div>
+
+// ===== modal-dialog.component.scss
+:host {
+  display: block;
+  --color-ffffff: #ffffff;
+  --color-1a73e8: #1a73e8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: 400px;
+  height: 200px;
+  padding: 24px;
+  background-color: var(--color-ffffff);
+  border-radius: 12px;
+
+  &__heading-h2 {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #202124;
+  }
+
+  &__body {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: #1a1a1a;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+    width: 352px;
+    height: 40px;
+  }
+
+  &__button-secondary,
+  &__button-primary {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 120px;
+    height: 40px;
+    padding: 8px 16px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-ffffff);
+    background-color: var(--color-1a73e8);
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+}
+
+// ===== modal-dialog.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModalDialogComponent } from './modal-dialog.component';
+
+describe('ModalDialogComponent', () => {
+  let fixture: ComponentFixture<ModalDialogComponent>;
+  let component: ModalDialogComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ModalDialogComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ModalDialogComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should emit cancelClicked when clicked', () => {
+    let count = 0;
+    component.cancelClicked.subscribe(() => {
+      count += 1;
+    });
+    const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.modal-dialog__button-secondary');
+    expect(target).not.toBeNull();
+    target?.click();
+    expect(count).toBe(1);
+  });
+
+  it('should emit deleteClicked when clicked', () => {
+    let count = 0;
+    component.deleteClicked.subscribe(() => {
+      count += 1;
+    });
+    const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.modal-dialog__button-primary');
+    expect(target).not.toBeNull();
+    target?.click();
+    expect(count).toBe(1);
+  });
+});

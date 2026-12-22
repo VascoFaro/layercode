@@ -46,3 +46,9 @@ export function humanize(raw: string): string {
   const text = raw.split('/').map((s) => kebabCase(s).replace(/-/g, ' ')).filter(Boolean).join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+/** Human label from a layer name: "Image/Team photo" becomes "Team photo". */
+export function nameLabel(raw: string): string {
+  const parts = raw.split('/').filter((p) => p.trim() !== '');
+  return humanize(parts.length > 1 ? parts.slice(1).join('/') : raw);
+}

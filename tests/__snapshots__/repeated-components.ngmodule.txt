@@ -1,0 +1,95 @@
+// ===== repeated-components.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+export interface ListItem {
+  readonly name: string;
+}
+
+@Component({
+  selector: 'app-repeated-components',
+  templateUrl: './repeated-components.component.html',
+  styleUrl: './repeated-components.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RepeatedComponentsComponent {
+  readonly listItems: readonly ListItem[] = [
+    { name: 'Alpha' },
+    { name: 'Beta' },
+    { name: 'Gamma' },
+    { name: 'Delta' },
+  ];
+}
+
+// ===== repeated-components.component.html
+<ul class="repeated-components">
+  @for (listItem of listItems; track $index) {
+    <li class="repeated-components__list-item">{{ listItem.name }}</li>
+  }
+</ul>
+
+// ===== repeated-components.component.scss
+:host {
+  display: block;
+  --color-1a1a1a: #1a1a1a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.repeated-components {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 300px;
+  height: 128px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__list-item {
+    display: flex;
+    align-items: center;
+    width: 300px;
+    height: 32px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+}
+
+// ===== repeated-components.module.ts
+import { NgModule } from '@angular/core';
+import { RepeatedComponentsComponent } from './repeated-components.component';
+
+@NgModule({
+  declarations: [RepeatedComponentsComponent],
+  exports: [RepeatedComponentsComponent],
+})
+export class RepeatedComponentsModule {}
+
+// ===== repeated-components.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RepeatedComponentsComponent } from './repeated-components.component';
+
+describe('RepeatedComponentsComponent', () => {
+  let fixture: ComponentFixture<RepeatedComponentsComponent>;
+  let component: RepeatedComponentsComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [RepeatedComponentsComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(RepeatedComponentsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

@@ -1,0 +1,98 @@
+// ===== typography.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-typography',
+  templateUrl: './typography.component.html',
+  styleUrl: './typography.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TypographyComponent {
+}
+
+// ===== typography.component.html
+<div class="typography">
+  <h1 class="typography__heading-h1">A long title</h1>
+  <p class="typography__paragraph">
+    First line
+    <br />
+    Second line with &lt;b&gt;markup&lt;/b&gt; and &#123;&#123; 1 + 1 &#125;&#125; and &#64;if (x) &#123; y &#125;
+  </p>
+</div>
+
+// ===== typography.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.typography {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 420px;
+  height: 220px;
+
+  &__heading-h1 {
+    width: 400px;
+    margin: 0;
+    font-family: 'Playfair Display', sans-serif;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+    color: #202124;
+  }
+
+  &__paragraph {
+    width: 400px;
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 16px;
+    font-style: italic;
+    line-height: 1.5;
+    text-transform: capitalize;
+    text-decoration: underline;
+    text-align: justify;
+    color: #3c4043;
+  }
+}
+
+// ===== typography.module.ts
+import { NgModule } from '@angular/core';
+import { TypographyComponent } from './typography.component';
+
+@NgModule({
+  declarations: [TypographyComponent],
+  exports: [TypographyComponent],
+})
+export class TypographyModule {}
+
+// ===== typography.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TypographyComponent } from './typography.component';
+
+describe('TypographyComponent', () => {
+  let fixture: ComponentFixture<TypographyComponent>;
+  let component: TypographyComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [TypographyComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TypographyComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

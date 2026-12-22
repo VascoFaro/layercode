@@ -2,7 +2,7 @@ import type { ComponentMapping, GeneratorConfig, MappingImport } from './config'
 import type { Finding } from './findings';
 import type { IRDocument, IRNode } from './ir';
 import { planContainer, placementDecls, type ContainerPlan } from './layout';
-import { humanize, NameRegistry } from './registry';
+import { humanize, nameLabel, NameRegistry } from './registry';
 import { classify, isGenericName, looksInteractive, type Role, type Semantic } from './semantic';
 import { camelCase, kebabCase, pascalCase, escapeTemplateText } from './security';
 import { appearanceDecls, textColor, typographyDecls, type StyleCtx } from './style';
@@ -56,6 +56,7 @@ export interface BuildOutput {
 
 const CONTROL_ROLES = new Set<Role>(['input', 'select', 'textarea']);
 const TEXT_WIDGETS = new Set<Role>(['button', 'heading', 'paragraph', 'link', 'label', 'badge', 'status', 'tab', 'listitem']);
+const INTERACTIVE_ROLES = new Set<Role>(['button', 'input', 'select', 'textarea', 'checkbox', 'radio', 'tab']);
 const AUTOCOMPLETE: Record<string, string> = { email: 'email', password: 'current-password', tel: 'tel', url: 'url' };
 
 interface Hints {
@@ -426,8 +427,8 @@ export class Builder {
     if (role === 'tab') attrs.push({ name: 'role', value: 'tab', kind: 'static' }, { name: 'type', value: 'button', kind: 'static' });
     if (role === 'tabs') attrs.push({ name: 'role', value: 'tablist', kind: 'static' });
     if (role === 'table') attrs.push({ name: 'role', value: 'table', kind: 'static' });
-    if (tag === 'button' && !children.some((c) => c.type !== 'br') && !attrs.some((a) => a.name === 'aria-label')) {
-      attrs.push({ name: 'aria-label', value: humanize(node.name) || 'Button', kind: 'static' });
+    if (tag === 'button' && !hasTextContent(children) && !attrs.some((a) => a.name === 'aria-label')) {
+      attrs.push({ name: 'aria-label', value: nameLabel(node.name) || 'Button', kind: 'static' });
       this.finding('LC-A11Y-004', 'warning', 'The button has no text; an aria-label was derived from the layer name.', node, 'Give the button a visible label or confirm the generated aria-label.');
     }
   }
@@ -451,6 +452,7 @@ export class Builder {
   private buildChildren(node: IRNode, plan: ContainerPlan, role: Role, hints: Hints, path: number[], parentTag: string): ViewNode[] {
     const ordered = plan.ordered;
     const out: ViewNode[] = [];
+    this.hiddenSkipped += node.children.filter((c) => c.hidden).length;
     const childHints = (child: IRNode, index: number): Hints => {
       const h: Hints = { ...hints, inForm: hints.inForm || role === 'form', parentName: node.name };
       if (role === 'list') h.forceTag = 'li';
@@ -508,8 +510,14 @@ export class Builder {
     const sig = this.signature(first, true, false);
     let n = 1;
     while (start + n < ordered.length && this.signature(ordered[start + n] as IRNode, true, false) === sig) n += 1;
-    if (n < threshold || first.children.length === 0) return 1;
+    if (n < threshold || first.children.length === 0 || this.hasInteractive(first)) return 1;
     return n;
+  }
+
+  /** Interactive widgets keep individual outputs and controls, so they are never folded into a list. */
+  private hasInteractive(n: IRNode): boolean {
+    const sem = classify(n, this.config);
+    return sem.mapping !== undefined || INTERACTIVE_ROLES.has(sem.role) || n.children.some((c) => !c.hidden && this.hasInteractive(c));
   }
 
   private buildRepeat(parentNode: IRNode, parentPlan: ContainerPlan, items: IRNode[], hints: Hints, path: number[]): ViewNode {
@@ -518,7 +526,7 @@ export class Builder {
     const itemType = this.types.type(base, 'Item');
     const camel = camelCase(base) || 'item';
     const itemVar = /^[a-z][A-Za-z0-9]*$/.test(camel) ? camel : 'item';
-    const listName = this.members.member(`${itemVar}s`, 'items');
+    const listName = this.members.member(plural(itemVar), 'items');
     const state: RepeatState = { itemVar, fields: [], names: new NameRegistry(), path: [] };
     this.repeat = state;
     const childPlan = planContainer(first, this.config, this.ctx);
@@ -589,7 +597,7 @@ export class Builder {
     const { key, label } = this.controlName(node, sem, placeholder);
     const pair = this.labelFor.get(node.id);
     if (pair) attrs.push({ name: 'id', value: pair.id, kind: 'static' });
-    const accessible = label ?? placeholder ?? humanize(node.name);
+    const accessible = label ?? placeholder ?? nameLabel(node.name);
     if (!label) {
       attrs.push({ name: 'aria-label', value: accessible || 'Field', kind: 'static' });
       if (this.config.accessibilityChecks) {
@@ -672,7 +680,7 @@ export class Builder {
     const decls: Decl[] = [...this.baseDecls(node, parent, plan, isRoot)];
     decls.push(['display', 'block'], ['object-fit', 'cover'], ...appearanceDecls(node, this.ctx).filter(([p]) => p !== 'background-color' && p !== 'background'));
     const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
-    const alt = isGenericName(node.name) ? '' : humanize(node.name);
+    const alt = isGenericName(node.name) ? '' : nameLabel(node.name);
     const file = kebabCase(node.name) || 'image';
     if (!alt && this.config.accessibilityChecks) {
       this.finding('LC-A11Y-002', 'warning', 'The image has no description; alt="" marks it as decorative.', node, 'Name the layer descriptively (for example "Image/Team photo") or set the alt text manually.');
@@ -719,6 +727,16 @@ export class Builder {
     const children = text ? this.textNodes(text.text?.characters ?? '', text, [...path, node.children.indexOf(text)]) : [];
     return { type: 'element', tag: mapping.selector, irId: node.id, classes, attrs, children, void: false };
   }
+}
+
+function hasTextContent(nodes: ViewNode[]): boolean {
+  return nodes.some((n) => n.type === 'text' || n.type === 'interp' || ((n.type === 'element' || n.type === 'repeat') && hasTextContent(n.children)));
+}
+
+function plural(word: string): string {
+  if (/[^aeiou]y$/.test(word)) return `${word.slice(0, -1)}ies`;
+  if (/(s|x|ch|sh)$/.test(word)) return `${word}es`;
+  return `${word}s`;
 }
 
 function dedupeDecls(decls: Decl[]): Decl[] {

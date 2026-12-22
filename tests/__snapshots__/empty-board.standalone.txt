@@ -1,0 +1,54 @@
+// ===== empty-board.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-empty-board',
+  templateUrl: './empty-board.component.html',
+  styleUrl: './empty-board.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class EmptyBoardComponent {
+}
+
+// ===== empty-board.component.html
+<div class="empty-board"></div>
+
+// ===== empty-board.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.empty-board {
+  width: 100px;
+  height: 100px;
+}
+
+// ===== empty-board.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EmptyBoardComponent } from './empty-board.component';
+
+describe('EmptyBoardComponent', () => {
+  let fixture: ComponentFixture<EmptyBoardComponent>;
+  let component: EmptyBoardComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [EmptyBoardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(EmptyBoardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

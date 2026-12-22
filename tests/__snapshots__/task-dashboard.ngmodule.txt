@@ -1,0 +1,135 @@
+// ===== task-dashboard.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+export interface TaskRow {
+  readonly title: string;
+  readonly label: string;
+}
+
+@Component({
+  selector: 'app-task-dashboard',
+  templateUrl: './task-dashboard.component.html',
+  styleUrl: './task-dashboard.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TaskDashboardComponent {
+  readonly taskRows: readonly TaskRow[] = [
+    { title: 'Write documentation', label: 'Done' },
+    { title: 'Review pull request', label: 'Open' },
+    { title: 'Plan next sprint', label: 'Open' },
+    { title: 'Fix flaky test', label: 'Blocked' },
+  ];
+}
+
+// ===== task-dashboard.component.html
+<main class="task-dashboard">
+  <h2 class="task-dashboard__heading-h2">Today</h2>
+  @for (taskRow of taskRows; track $index) {
+    <div class="task-dashboard__task-row">
+      <h2 class="task-dashboard__title">{{ taskRow.title }}</h2>
+      <span class="task-dashboard__badge-status">{{ taskRow.label }}</span>
+    </div>
+  }
+</main>
+
+// ===== task-dashboard.component.scss
+:host {
+  display: block;
+  --color-ffffff: #ffffff;
+  --color-1a1a1a: #1a1a1a;
+  --color-e6f4ea: #e6f4ea;
+  --color-0d652d: #0d652d;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.task-dashboard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 600px;
+  height: 360px;
+  box-sizing: border-box;
+  padding: 24px;
+  background-color: #f1f3f4;
+
+  &__heading-h2 {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #202124;
+  }
+
+  &__task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 520px;
+    height: 48px;
+    padding: 8px 12px;
+    background-color: var(--color-ffffff);
+    border-radius: 6px;
+  }
+
+  &__title {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__badge-status {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 80px;
+    height: 24px;
+    font-family: Inter, sans-serif;
+    font-size: 12px;
+    white-space: nowrap;
+    color: var(--color-0d652d);
+    background-color: var(--color-e6f4ea);
+    border-radius: 12px;
+  }
+}
+
+// ===== task-dashboard.module.ts
+import { NgModule } from '@angular/core';
+import { TaskDashboardComponent } from './task-dashboard.component';
+
+@NgModule({
+  declarations: [TaskDashboardComponent],
+  exports: [TaskDashboardComponent],
+})
+export class TaskDashboardModule {}
+
+// ===== task-dashboard.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TaskDashboardComponent } from './task-dashboard.component';
+
+describe('TaskDashboardComponent', () => {
+  let fixture: ComponentFixture<TaskDashboardComponent>;
+  let component: TaskDashboardComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [TaskDashboardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TaskDashboardComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

@@ -1,0 +1,166 @@
+// ===== login-form.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-login-form',
+  templateUrl: './login-form.component.html',
+  styleUrl: './login-form.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LoginFormComponent {
+}
+
+// ===== login-form.component.html
+<form class="login-form">
+  <h1 class="login-form__heading-h1">Sign in</h1>
+  <label class="login-form__label-email" for="login-form-email">Email</label>
+  <input
+    class="login-form__input-email"
+    type="email"
+    id="login-form-email"
+    autocomplete="email"
+    placeholder="name&#64;example.com"
+    name="email"
+  />
+  <label class="login-form__label-password" for="login-form-password">Password</label>
+  <input
+    class="login-form__input-password"
+    type="password"
+    id="login-form-password"
+    autocomplete="current-password"
+    placeholder="Your password"
+    name="password"
+  />
+  <label class="login-form__checkbox-remember">
+    <input type="checkbox" name="rememberMe" />
+    <span class="login-form__checkbox-remember-label">Remember me</span>
+  </label>
+  <button class="login-form__button-primary" type="submit">Sign in</button>
+</form>
+
+// ===== login-form.component.scss
+:host {
+  display: block;
+  --color-ffffff: #ffffff;
+  --color-1a1a1a: #1a1a1a;
+  --color-c4c7c5: #c4c7c5;
+  --color-5f6368: #5f6368;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 360px;
+  height: 320px;
+  padding: 24px;
+  background-color: var(--color-ffffff);
+
+  &__heading-h1 {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__label-email,
+  &__label-password {
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+
+  &__input-email,
+  &__input-password {
+    width: 280px;
+    height: 40px;
+    padding: 0 12px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    color: var(--color-5f6368);
+    background-color: var(--color-ffffff);
+    border: 1px solid var(--color-c4c7c5);
+    border-radius: 4px;
+  }
+
+  &__input-email::placeholder,
+  &__input-password::placeholder {
+    color: var(--color-5f6368);
+    opacity: 1;
+  }
+
+  &__checkbox-remember {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 160px;
+    height: 24px;
+  }
+
+  &__checkbox-remember-label {
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    color: var(--color-1a1a1a);
+  }
+
+  &__button-primary {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 120px;
+    height: 40px;
+    padding: 8px 16px;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-ffffff);
+    background-color: #1a73e8;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+}
+
+// ===== login-form.module.ts
+import { NgModule } from '@angular/core';
+import { LoginFormComponent } from './login-form.component';
+
+@NgModule({
+  declarations: [LoginFormComponent],
+  exports: [LoginFormComponent],
+})
+export class LoginFormModule {}
+
+// ===== login-form.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { LoginFormComponent } from './login-form.component';
+
+describe('LoginFormComponent', () => {
+  let fixture: ComponentFixture<LoginFormComponent>;
+  let component: LoginFormComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [LoginFormComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(LoginFormComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

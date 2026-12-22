@@ -1,0 +1,102 @@
+// ===== css-grid.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-css-grid',
+  templateUrl: './css-grid.component.html',
+  styleUrl: './css-grid.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CssGridComponent {
+}
+
+// ===== css-grid.component.html
+<div class="css-grid">
+  <div class="css-grid__a"></div>
+  <div class="css-grid__b"></div>
+  <div class="css-grid__c"></div>
+  <div class="css-grid__d"></div>
+</div>
+
+// ===== css-grid.component.scss
+:host {
+  display: block;
+  --color-e8eaed: #e8eaed;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.css-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 60px 60px;
+  gap: 8px;
+  width: 300px;
+  height: 140px;
+  padding: 8px;
+
+  &__a {
+    grid-area: 1 / 1 / span 1 / span 1;
+    width: 90px;
+    height: 60px;
+    background-color: var(--color-e8eaed);
+  }
+
+  &__b {
+    grid-area: 1 / 2 / span 1 / span 1;
+    width: 90px;
+    height: 60px;
+    background-color: var(--color-e8eaed);
+  }
+
+  &__c {
+    grid-area: 1 / 3 / span 1 / span 1;
+    width: 90px;
+    height: 60px;
+    background-color: var(--color-e8eaed);
+  }
+
+  &__d {
+    grid-area: 2 / 1 / span 1 / span 1;
+    width: 90px;
+    height: 60px;
+    background-color: var(--color-e8eaed);
+  }
+}
+
+// ===== css-grid.module.ts
+import { NgModule } from '@angular/core';
+import { CssGridComponent } from './css-grid.component';
+
+@NgModule({
+  declarations: [CssGridComponent],
+  exports: [CssGridComponent],
+})
+export class CssGridModule {}
+
+// ===== css-grid.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CssGridComponent } from './css-grid.component';
+
+describe('CssGridComponent', () => {
+  let fixture: ComponentFixture<CssGridComponent>;
+  let component: CssGridComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [CssGridComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CssGridComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

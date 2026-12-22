@@ -1,0 +1,104 @@
+// ===== nested-flex.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-nested-flex',
+  templateUrl: './nested-flex.component.html',
+  styleUrl: './nested-flex.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class NestedFlexComponent {
+}
+
+// ===== nested-flex.component.html
+<div class="nested-flex">
+  <div class="nested-flex__container-row">
+    <div class="nested-flex__left"></div>
+    <div class="nested-flex__right"></div>
+  </div>
+  <div class="nested-flex__container-column">
+    <p class="nested-flex__a">First</p>
+    <p class="nested-flex__b">Second</p>
+  </div>
+</div>
+
+// ===== nested-flex.component.scss
+:host {
+  display: block;
+  --color-e8eaed: #e8eaed;
+  --color-1a1a1a: #1a1a1a;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.nested-flex {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 400px;
+  height: 200px;
+  padding: 8px;
+
+  &__container-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    align-self: stretch;
+    gap: 8px;
+    height: 80px;
+  }
+
+  &__left,
+  &__right {
+    width: 100px;
+    height: 60px;
+    background-color: var(--color-e8eaed);
+  }
+
+  &__container-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 384px;
+    height: 80px;
+  }
+
+  &__a,
+  &__b {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--color-1a1a1a);
+  }
+}
+
+// ===== nested-flex.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NestedFlexComponent } from './nested-flex.component';
+
+describe('NestedFlexComponent', () => {
+  let fixture: ComponentFixture<NestedFlexComponent>;
+  let component: NestedFlexComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [NestedFlexComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(NestedFlexComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

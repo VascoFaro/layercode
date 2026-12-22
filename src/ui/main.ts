@@ -97,7 +97,8 @@ function runGenerate(): void {
 // ---- messaging -------------------------------------------------------------------------------
 
 window.addEventListener('message', (event: MessageEvent) => {
-  if (event.source !== window.parent) return;
+  // Only the embedding Penpot window may talk to the UI; in preview mode there is no host at all.
+  if (standalone || event.source !== window.parent) return;
   const msg = parsePluginMessage(event.data);
   if (!msg) return;
   state.connected = true;
@@ -125,23 +126,30 @@ function post(message: ReturnType<(typeof toPlugin)[keyof typeof toPlugin]>): vo
 
 // ---- clipboard & download --------------------------------------------------------------------
 
-async function copyText(text: string): Promise<boolean> {
+/** Synchronous selection-based copy; works inside sandboxed frames where the async API may be blocked. */
+function copyWithSelection(text: string): boolean {
+  const area = h('textarea', { 'aria-hidden': 'true', class: 'visually-hidden' });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(text);
+    ok = document.execCommand('copy');
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  if (copyWithSelection(text)) return true;
+  try {
+    // The permission prompt of the async API can stay pending in frames, so never wait for it indefinitely.
+    await Promise.race([navigator.clipboard.writeText(text), new Promise<never>((_, reject) => window.setTimeout(reject, 1500))]);
     return true;
   } catch {
-    const area = h('textarea', { 'aria-hidden': 'true', class: 'visually-hidden' });
-    area.value = text;
-    document.body.append(area);
-    area.select();
-    let ok = false;
-    try {
-      ok = document.execCommand('copy');
-    } catch {
-      ok = false;
-    }
-    area.remove();
-    return ok;
+    return false;
   }
 }
 
@@ -162,6 +170,7 @@ function currentFile(): GeneratedFile | null {
 }
 
 function renderAll(): void {
+  syncControls();
   renderHeader();
   renderTabs();
   renderMain();
@@ -393,9 +402,13 @@ function setup(): void {
 }
 
 function syncControls(): void {
-  ($('mode') as HTMLSelectElement).value = state.config.mode;
-  ($('arch') as HTMLSelectElement).value = state.config.architecture;
-  ($('name') as HTMLInputElement).value = state.componentName;
+  const set = (id: string, value: string): void => {
+    const el = $(id) as HTMLInputElement | HTMLSelectElement;
+    if (el.value !== value) el.value = value;
+  };
+  set('mode', state.config.mode);
+  set('arch', state.config.architecture);
+  set('name', state.componentName);
   ($('live') as HTMLInputElement).checked = state.live;
 }
 

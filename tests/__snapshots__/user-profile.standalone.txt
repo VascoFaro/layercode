@@ -1,0 +1,101 @@
+// ===== user-profile.component.ts
+import { ChangeDetectionStrategy, Component } from '@angular/core';
+
+@Component({
+  selector: 'app-user-profile',
+  templateUrl: './user-profile.component.html',
+  styleUrl: './user-profile.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class UserProfileComponent {
+}
+
+// ===== user-profile.component.html
+<div class="user-profile">
+  <img class="user-profile__image-avatar" src="assets/image-avatar.png" alt="Avatar" />
+  <div class="user-profile__info">
+    <h3 class="user-profile__heading-h3">Ada Lovelace</h3>
+    <p class="user-profile__role">Mathematician</p>
+  </div>
+</div>
+
+// ===== user-profile.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 320px;
+  height: 120px;
+  padding: 16px;
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px 0 rgba(0, 0, 0, 0.15);
+
+  &__image-avatar {
+    display: block;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    object-fit: cover;
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 200px;
+    height: 60px;
+  }
+
+  &__heading-h3 {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #1a1a1a;
+  }
+
+  &__role {
+    margin: 0;
+    font-family: Inter, sans-serif;
+    font-size: 14px;
+    white-space: nowrap;
+    color: #5f6368;
+  }
+}
+
+// ===== user-profile.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { UserProfileComponent } from './user-profile.component';
+
+describe('UserProfileComponent', () => {
+  let fixture: ComponentFixture<UserProfileComponent>;
+  let component: UserProfileComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [UserProfileComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(UserProfileComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});

@@ -1,0 +1,81 @@
+// ===== simple-button.component.ts
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
+
+@Component({
+  selector: 'app-simple-button',
+  templateUrl: './simple-button.component.html',
+  styleUrl: './simple-button.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: true,
+})
+export class SimpleButtonComponent {
+  @Output() readonly saveChangesClicked = new EventEmitter<void>();
+}
+
+// ===== simple-button.component.html
+<button class="simple-button" type="button" (click)="saveChangesClicked.emit()">
+  Save changes
+</button>
+
+// ===== simple-button.component.scss
+:host {
+  display: block;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+.simple-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 120px;
+  height: 40px;
+  padding: 8px 16px;
+  font-family: Inter, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #ffffff;
+  background-color: #1a73e8;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+// ===== simple-button.component.spec.ts
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SimpleButtonComponent } from './simple-button.component';
+
+describe('SimpleButtonComponent', () => {
+  let fixture: ComponentFixture<SimpleButtonComponent>;
+  let component: SimpleButtonComponent;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [SimpleButtonComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SimpleButtonComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  it('should emit saveChangesClicked when clicked', () => {
+    let count = 0;
+    component.saveChangesClicked.subscribe(() => {
+      count += 1;
+    });
+    const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.simple-button');
+    expect(target).not.toBeNull();
+    target?.click();
+    expect(count).toBe(1);
+  });
+});
