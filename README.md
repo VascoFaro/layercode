@@ -16,7 +16,8 @@ Release candidate. The generator, inspector UI and Penpot adapter are implemente
 - Emits an NgModule-based component by default, or a standalone component through configuration.
 - Optional Reactive Forms, signal-based inputs/outputs, `@for` blocks or `*ngFor`, OnPush, BEM class names, design-token CSS custom properties.
 - Maps design components to your own Angular components through a validated JSON configuration.
-- Exports a deterministic ZIP, or copies individual files.
+- Exports a deterministic ZIP (optionally with settings, quality reports and a manifest of file hashes), or copies individual files.
+- Optionally imports a local data contract (OpenAPI/Swagger in JSON or YAML, or a sample JSON value), generates readonly TypeScript models, binds repeated rows to those models, and can generate a data-loading container with loading, empty, error and retry states, an `HttpClient` service or a call to your existing service, and deterministic mock data. Nothing is fetched and no credentials are handled; see [docs/data-binding.md](docs/data-binding.md).
 
 Every generated variant in the test suite is compiled with strict template checking, its generated unit tests are run in a headless browser, and each component is rendered under a strict Content Security Policy without network access. This runs against both an older supported Angular release and the current one; see [docs/angular-compatibility.md](docs/angular-compatibility.md).
 
@@ -95,7 +96,7 @@ The user interface can also be opened outside Penpot (`npm run serve`, then `ui.
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
+[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Deployment](docs/deployment.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
 
 ## Contributing and security
 
