@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LayerCode</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <header class="header">
+      <img class="logo" src="icon.svg" alt="" width="28" height="28" />
+      <div class="header__text">
+        <h1>LayerCode</h1>
+        <p id="selection-label" class="selection" aria-live="polite">Waiting for Penpot…</p>
+      </div>
+      <button id="refresh" type="button" class="icon-btn" title="Refresh from the current selection" aria-label="Refresh">⟳</button>
+      <button id="open-settings" type="button" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+    </header>
+
+    <section class="controls" aria-label="Generation controls">
+      <label class="field field--wide">Component name
+        <input id="name" type="text" maxlength="48" spellcheck="false" placeholder="from selection" />
+      </label>
+      <label class="field">Inspect
+        <select id="mode" title="Element, reusable component or whole screen">
+          <option value="auto">Auto</option>
+          <option value="element">Element</option>
+          <option value="component">Component</option>
+          <option value="screen">Screen</option>
+        </select>
+      </label>
+      <label class="field">Architecture
+        <select id="arch">
+          <option value="ngmodule">NgModule</option>
+          <option value="standalone">Standalone</option>
+        </select>
+      </label>
+      <label class="field">Export
+        <select id="export-mode" title="Contents of the ZIP archive">
+          <option value="component">Component files</option>
+          <option value="component-with-reports">With config and reports</option>
+        </select>
+      </label>
+      <label class="check"><input id="live" type="checkbox" checked /> Live</label>
+    </section>
+
+    <nav class="views">
+      <div id="view-tabs" role="tablist" aria-label="Inspector views">
+        <button type="button" role="tab" class="tab" data-view="code" aria-selected="true">Code</button>
+        <button type="button" role="tab" class="tab" data-view="inspect" aria-selected="false" tabindex="-1">Inspect</button>
+        <button type="button" role="tab" class="tab" data-view="quality" aria-selected="false" tabindex="-1">Quality <span id="quality-count" class="count" hidden></span></button>
+      </div>
+      <div id="file-tabs" role="tablist" aria-label="Generated files" class="files"></div>
+    </nav>
+
+    <main id="main" class="main" tabindex="-1"></main>
+
+    <footer class="footer">
+      <div class="footer__info">
+        <span id="footer-file" class="mono"></span>
+        <span id="status" role="status" aria-live="polite"></span>
+      </div>
+      <div class="footer__actions">
+        <button id="copy" type="button">Copy</button>
+        <button id="download" type="button">Download</button>
+        <button id="zip" type="button" class="primary">Export ZIP</button>
+      </div>
+    </footer>
+    <script src="ui.js"></script>
+  </body>
+</html>

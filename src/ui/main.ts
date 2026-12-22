@@ -1,0 +1,402 @@
+import { DEFAULT_CONFIG, type GeneratorConfig, type InspectionMode } from '../core/config';
+import { exportZip, type ExportMode } from '../core/export';
+import type { Finding, Severity } from '../core/findings';
+import { defaultComponentName, generate, type GeneratedFile, type GenerationResult } from '../core/generate';
+import type { IRDocument, IRNode } from '../core/ir';
+import { qualityReportJson, qualityReportMarkdown } from '../core/report';
+import { classify } from '../core/semantic';
+import { parsePluginMessage, toPlugin } from '../penpot/messages';
+import { clear, h } from './dom';
+import { highlight, type Language } from './highlight';
+import { sampleDocument } from './sample';
+import { createSettings } from './settings';
+
+type View = 'code' | 'inspect' | 'quality';
+
+interface State {
+  document: IRDocument | null;
+  selectionCount: number;
+  seq: number;
+  config: GeneratorConfig;
+  componentName: string;
+  nameTouched: boolean;
+  exportMode: ExportMode;
+  view: View;
+  fileRole: GeneratedFile['role'];
+  live: boolean;
+  result: GenerationResult | null;
+  error: string | null;
+  notice: string | null;
+  connected: boolean;
+  preview: boolean;
+  filter: 'all' | Severity | 'a11y';
+}
+
+const standalone = window.parent === window;
+const state: State = {
+  document: null,
+  selectionCount: 0,
+  seq: -1,
+  config: DEFAULT_CONFIG,
+  componentName: '',
+  nameTouched: false,
+  exportMode: 'component',
+  view: 'code',
+  fileRole: 'template',
+  live: true,
+  result: null,
+  error: null,
+  notice: null,
+  connected: false,
+  preview: standalone,
+  filter: 'all',
+};
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`Missing element #${id}`);
+  return el as T;
+};
+
+const ROLE_LABEL: Record<GeneratedFile['role'], string> = { template: 'HTML', style: 'Styles', component: 'TypeScript', module: 'Module', spec: 'Tests' };
+const ROLE_ORDER: GeneratedFile['role'][] = ['template', 'style', 'component', 'module', 'spec'];
+
+// ---- theme -----------------------------------------------------------------------------------
+
+function setTheme(theme: 'light' | 'dark'): void {
+  document.documentElement.dataset['theme'] = theme;
+}
+const themeParam = new URLSearchParams(location.search).get('theme');
+setTheme(themeParam === 'dark' || themeParam === 'light' ? themeParam : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+
+// ---- generation ------------------------------------------------------------------------------
+
+let regenTimer: number | undefined;
+function scheduleGenerate(): void {
+  window.clearTimeout(regenTimer);
+  regenTimer = window.setTimeout(runGenerate, 40);
+}
+
+function runGenerate(): void {
+  if (!state.document) {
+    state.result = null;
+    renderAll();
+    return;
+  }
+  try {
+    const config: GeneratorConfig = { ...state.config };
+    state.result = generate({ document: state.document, config, ...(state.componentName ? { componentName: state.componentName } : {}) });
+    state.error = null;
+  } catch (e) {
+    state.result = null;
+    state.error = e instanceof Error ? e.message : 'Generation failed.';
+  }
+  renderAll();
+}
+
+// ---- messaging -------------------------------------------------------------------------------
+
+window.addEventListener('message', (event: MessageEvent) => {
+  if (event.source !== window.parent) return;
+  const msg = parsePluginMessage(event.data);
+  if (!msg) return;
+  state.connected = true;
+  if (msg.type === 'theme') setTheme(msg.theme);
+  else if (msg.type === 'selection') {
+    if (msg.seq <= state.seq) return; // stale
+    state.seq = msg.seq;
+    state.preview = false;
+    state.document = msg.document;
+    state.selectionCount = msg.selectionCount;
+    state.notice = msg.error ?? null;
+    if (msg.document && !state.nameTouched) state.componentName = defaultComponentName(msg.document);
+    if (!msg.document) state.result = null;
+    scheduleGenerate();
+  } else if (msg.type === 'navigate-result') {
+    state.notice = msg.ok ? null : 'The element could not be selected in Penpot.';
+    renderFooter();
+  }
+});
+
+function post(message: ReturnType<(typeof toPlugin)[keyof typeof toPlugin]>): void {
+  // The target origin of the Penpot host is not known at build time. Messages carry no secrets.
+  if (!standalone) window.parent.postMessage(message, '*');
+}
+
+// ---- clipboard & download --------------------------------------------------------------------
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = h('textarea', { 'aria-hidden': 'true', class: 'visually-hidden' });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+}
+
+function downloadBlob(name: string, data: BlobPart, type: string): void {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = h('a', { href: url, download: name, class: 'visually-hidden' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---- rendering -------------------------------------------------------------------------------
+
+function currentFile(): GeneratedFile | null {
+  const files = state.result?.files ?? [];
+  return files.find((f) => f.role === state.fileRole) ?? files[0] ?? null;
+}
+
+function renderAll(): void {
+  renderHeader();
+  renderTabs();
+  renderMain();
+  renderFooter();
+}
+
+function renderHeader(): void {
+  const label = $('selection-label');
+  if (state.preview) label.textContent = 'Preview mode — sample design';
+  else if (!state.connected) label.textContent = 'Waiting for Penpot…';
+  else if (state.selectionCount === 0) label.textContent = 'Nothing selected';
+  else if (state.document) label.textContent = `${state.document.root.name}${state.selectionCount > 1 ? ` (+${state.selectionCount - 1} more)` : ''}`;
+  else label.textContent = `${state.selectionCount} selected`;
+}
+
+function renderTabs(): void {
+  const files = state.result?.files ?? [];
+  const bar = $('file-tabs');
+  clear(bar);
+  bar.hidden = state.view !== 'code';
+  ROLE_ORDER.forEach((role) => {
+    const f = files.find((x) => x.role === role);
+    if (!f) return;
+    const selected = currentFile()?.role === role;
+    bar.append(h('button', { role: 'tab', type: 'button', class: 'tab', 'aria-selected': String(selected), tabindex: selected ? '0' : '-1', 'data-role': role, title: f.path, onclick: () => { state.fileRole = role; renderAll(); } }, ROLE_LABEL[role]));
+  });
+  document.querySelectorAll<HTMLButtonElement>('#view-tabs button').forEach((b) => {
+    const on = b.dataset['view'] === state.view;
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  const q = $('quality-count');
+  const n = state.result?.findings.filter((f) => f.severity === 'error' || f.severity === 'warning').length ?? 0;
+  q.textContent = n > 0 ? String(n) : '';
+  q.hidden = n === 0;
+}
+
+function renderMain(): void {
+  const main = $('main');
+  clear(main);
+  main.setAttribute('aria-busy', 'false');
+  if (state.error) {
+    main.append(h('div', { class: 'state state--error', role: 'alert' }, h('strong', {}, 'Generation failed'), h('p', {}, state.error)));
+    return;
+  }
+  if (!state.result) {
+    main.append(emptyState());
+    return;
+  }
+  if (state.view === 'code') main.append(codeView(currentFile()));
+  else if (state.view === 'inspect') main.append(inspectView());
+  else main.append(qualityView(state.result));
+}
+
+function emptyState(): HTMLElement {
+  if (!state.connected && !state.preview) return h('div', { class: 'state', role: 'status' }, h('strong', {}, 'Connecting to Penpot…'), h('p', {}, 'The inspector updates as soon as the plugin reports the current selection.'));
+  if (state.selectionCount > 0) return h('div', { class: 'state', role: 'status' }, h('strong', {}, state.notice ?? 'Preparing output…'));
+  return h('div', { class: 'state', role: 'status' }, h('strong', {}, 'Select an element in Penpot'), h('p', {}, 'Pick a board, component or layer to see the generated Angular code.'));
+}
+
+function codeView(file: GeneratedFile | null): HTMLElement {
+  if (!file) return h('div', { class: 'state' }, 'No file');
+  const lines = highlight(file.content, file.language as Language);
+  const code = h('code', { class: 'code' });
+  const frag = document.createDocumentFragment();
+  lines.forEach((tokens, i) => {
+    const line = h('span', { class: 'line' }, h('span', { class: 'ln', 'aria-hidden': 'true' }, String(i + 1)));
+    const content = h('span', { class: 'lc' });
+    for (const t of tokens) content.append(t.cls === 'plain' ? document.createTextNode(t.text) : h('span', { class: `tok-${t.cls}` }, t.text));
+    content.append('\n');
+    line.append(content);
+    frag.append(line);
+  });
+  code.append(frag);
+  return h('pre', { class: 'viewer', tabindex: '0', role: 'region', 'aria-label': `Generated ${file.path}` }, code);
+}
+
+const describeFill = (n: IRNode): string => {
+  const f = n.fills[0];
+  if (!f) return 'none';
+  if (f.gradient) return `${f.gradient.type} gradient`;
+  if (f.image) return 'image';
+  return `${f.color ?? ''}${f.opacity < 1 ? ` @ ${Math.round(f.opacity * 100)}%` : ''}${f.tokenName ? ` (${f.tokenName})` : ''}`;
+};
+
+function propRow(k: string, v: string): HTMLElement {
+  return h('div', { class: 'prop' }, h('dt', {}, k), h('dd', {}, v));
+}
+
+function inspectView(): HTMLElement {
+  const doc = state.document;
+  const wrap = h('div', { class: 'panel' });
+  if (!doc) return wrap;
+  const r = doc.root;
+  const sem = classify(r, state.config);
+  const lay = r.layout ? `${r.layout.kind} ${r.layout.direction}${r.layout.wrap ? ' wrap' : ''}, gap ${r.layout.rowGap}/${r.layout.columnGap}` : 'none (inferred when possible)';
+  wrap.append(
+    h('section', {}, h('h3', {}, 'Element'), h('dl', {},
+      propRow('Name', r.name), propRow('Type', r.kind), propRow('Size', `${Math.round(r.box.width)} × ${Math.round(r.box.height)}`),
+      propRow('Mode', state.result?.mode ?? '–'), propRow('Component', r.component?.name ?? (r.component ? 'yes' : 'no')))),
+    h('section', {}, h('h3', {}, 'Design properties'), h('dl', {},
+      propRow('Fill', describeFill(r)), propRow('Stroke', r.strokes[0] ? `${r.strokes[0].width}px ${r.strokes[0].color ?? ''}` : 'none'),
+      propRow('Radius', r.radius.join(' ')), propRow('Shadows', String(r.shadows.length)), propRow('Opacity', String(r.opacity)))),
+    h('section', {}, h('h3', {}, 'Layout'), h('dl', {}, propRow('Container', lay), propRow('Padding', r.layout ? Object.values(r.layout.padding).join(' ') : '–'))),
+    h('section', {}, h('h3', {}, 'Semantic mapping'), h('p', { class: 'hint' }, `Root recognised as “${sem.role}” (${sem.source}).`), semanticTree(r)),
+  );
+  return wrap;
+}
+
+function semanticTree(root: IRNode): HTMLElement {
+  const list = h('ul', { class: 'tree' });
+  let count = 0;
+  const walk = (n: IRNode, depth: number): void => {
+    if (count >= 150 || n.hidden) return;
+    count += 1;
+    const s = classify(n, state.config);
+    const item = h('li', {}, h('span', { class: 'tree__name' }, n.name || n.kind), ' ', h('span', { class: 'chip' }, s.mapping ? `→ <${s.mapping.selector}>` : s.role), s.source === 'default' ? '' : h('span', { class: 'hint' }, ` ${s.source}`));
+    item.style.paddingLeft = `${depth * 12}px`;
+    list.append(item);
+    n.children.forEach((c) => walk(c, depth + 1));
+  };
+  walk(root, 0);
+  if (count >= 150) list.append(h('li', { class: 'hint' }, 'List truncated at 150 elements.'));
+  return list;
+}
+
+const SEVERITY_LABEL: Record<Severity, string> = { error: 'Error', warning: 'Warning', suggestion: 'Suggestion', info: 'Info' };
+
+function qualityView(result: GenerationResult): HTMLElement {
+  const wrap = h('div', { class: 'panel' });
+  const select = h('select', { 'aria-label': 'Filter findings', onchange: (e) => { state.filter = (e.target as HTMLSelectElement).value as State['filter']; renderMain(); } });
+  for (const [v, l] of [['all', 'All findings'], ['error', 'Errors'], ['warning', 'Warnings'], ['suggestion', 'Suggestions'], ['info', 'Information'], ['a11y', 'Accessibility']]) {
+    select.append(h('option', { value: v, selected: state.filter === v }, l));
+  }
+  const tools = h('div', { class: 'toolbar' }, select,
+    h('button', { type: 'button', onclick: () => downloadBlob(`${result.names.block}-quality-report.md`, qualityReportMarkdown(result), 'text/markdown') }, 'Report (.md)'),
+    h('button', { type: 'button', onclick: () => downloadBlob(`${result.names.block}-quality-report.json`, qualityReportJson(result), 'application/json') }, 'Report (.json)'));
+  wrap.append(tools, h('p', { class: 'hint' }, 'Static analysis of the design and generated code. It does not run the Angular compiler.'));
+  const shown = result.findings.filter((f) => state.filter === 'all' || f.severity === state.filter || (state.filter === 'a11y' && f.rule.includes('A11Y')));
+  if (shown.length === 0) wrap.append(h('div', { class: 'state', role: 'status' }, 'No findings in this category.'));
+  const list = h('ul', { class: 'findings' });
+  for (const f of shown) list.append(findingItem(f));
+  wrap.append(list);
+  return wrap;
+}
+
+function findingItem(f: Finding): HTMLElement {
+  const nav = f.nodeId && !state.preview ? h('button', { type: 'button', class: 'link', onclick: () => post(toPlugin.selectNode(f.nodeId as string)) }, 'Select in Penpot') : null;
+  return h('li', { class: `finding finding--${f.severity}` },
+    h('div', { class: 'finding__head' }, h('span', { class: 'badge' }, SEVERITY_LABEL[f.severity]), h('code', {}, f.rule), f.nodeName ? h('span', { class: 'hint' }, f.nodeName) : null),
+    h('p', {}, f.message), h('p', { class: 'fix' }, `Fix: ${f.fix}`), nav);
+}
+
+function renderFooter(): void {
+  const file = currentFile();
+  $('footer-file').textContent = state.view === 'code' && file ? file.path : '';
+  const status = $('status');
+  const r = state.result;
+  if (state.error) status.textContent = 'Generation failed';
+  else if (state.notice) status.textContent = state.notice;
+  else if (r) {
+    const issues = r.findings.filter((f) => f.severity === 'error' || f.severity === 'warning').length;
+    status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${state.live ? '' : ' · live paused'}`;
+  } else status.textContent = state.live ? 'Idle' : 'Live paused';
+  for (const id of ['copy', 'download', 'zip']) ($(id) as HTMLButtonElement).disabled = !r;
+  ($('copy') as HTMLButtonElement).disabled = !file || state.view !== 'code';
+  ($('download') as HTMLButtonElement).disabled = !file || state.view !== 'code';
+}
+
+function flash(btn: HTMLElement, text: string): void {
+  const original = btn.dataset['label'] ?? btn.textContent ?? '';
+  btn.dataset['label'] = original;
+  btn.textContent = text;
+  window.setTimeout(() => { btn.textContent = original; }, 1400);
+}
+
+// ---- setup -----------------------------------------------------------------------------------
+
+function setup(): void {
+  const settings = createSettings(document.body, () => state.config, (c) => { state.config = c; syncControls(); scheduleGenerate(); }, (name, text) => downloadBlob(name, text, 'application/json'));
+  $('open-settings').addEventListener('click', () => settings.open());
+  $('refresh').addEventListener('click', () => { if (state.preview) { state.document = sampleDocument(); state.selectionCount = 1; scheduleGenerate(); } else post(toPlugin.refresh()); });
+  $('live').addEventListener('change', (e) => { state.live = (e.target as HTMLInputElement).checked; post(toPlugin.live(state.live)); renderFooter(); });
+  $('name').addEventListener('input', (e) => { state.componentName = (e.target as HTMLInputElement).value; state.nameTouched = state.componentName.trim() !== ''; scheduleGenerate(); });
+  $('mode').addEventListener('change', (e) => { state.config = { ...state.config, mode: (e.target as HTMLSelectElement).value as InspectionMode }; scheduleGenerate(); });
+  $('arch').addEventListener('change', (e) => { state.config = { ...state.config, profile: 'custom', architecture: (e.target as HTMLSelectElement).value as GeneratorConfig['architecture'] }; syncControls(); scheduleGenerate(); });
+  $('export-mode').addEventListener('change', (e) => { state.exportMode = (e.target as HTMLSelectElement).value as ExportMode; });
+  document.querySelectorAll<HTMLButtonElement>('#view-tabs button').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset['view'] as View; renderAll(); }));
+  for (const barId of ['view-tabs', 'file-tabs']) {
+    $(barId).addEventListener('keydown', (e) => {
+      const tabs = Array.from($(barId).querySelectorAll<HTMLButtonElement>('[role=tab]'));
+      const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+      if (i < 0) return;
+      const next = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      target?.click();
+      ($(barId).querySelector<HTMLButtonElement>('[aria-selected=true]'))?.focus();
+    });
+  }
+  $('copy').addEventListener('click', async (e) => {
+    const f = currentFile();
+    if (!f) return;
+    const sel = window.getSelection()?.toString() ?? '';
+    const ok = await copyText(sel.length > 0 && $('main').contains(window.getSelection()?.anchorNode ?? null) ? sel : f.content);
+    flash(e.currentTarget as HTMLElement, ok ? 'Copied' : 'Copy failed');
+  });
+  $('download').addEventListener('click', () => { const f = currentFile(); if (f) downloadBlob(f.path, f.content, 'text/plain'); });
+  $('zip').addEventListener('click', (e) => {
+    if (!state.result) return;
+    try {
+      downloadBlob(`${state.result.names.block}.zip`, exportZip(state.result, state.config, state.exportMode) as Uint8Array<ArrayBuffer>, 'application/zip');
+    } catch (err) {
+      flash(e.currentTarget as HTMLElement, 'Export failed');
+      state.notice = err instanceof Error ? err.message : 'Export failed';
+      renderFooter();
+    }
+  });
+  syncControls();
+  renderAll();
+  if (state.preview) {
+    state.document = sampleDocument();
+    state.selectionCount = 1;
+    state.componentName = defaultComponentName(state.document);
+    syncControls();
+    runGenerate();
+  } else post(toPlugin.ready());
+}
+
+function syncControls(): void {
+  ($('mode') as HTMLSelectElement).value = state.config.mode;
+  ($('arch') as HTMLSelectElement).value = state.config.architecture;
+  ($('name') as HTMLInputElement).value = state.componentName;
+  ($('live') as HTMLInputElement).checked = state.live;
+}
+
+setup();
