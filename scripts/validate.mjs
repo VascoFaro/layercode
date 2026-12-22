@@ -5,10 +5,17 @@ const steps = [
   ['lint', 'npm', ['run', '-s', 'lint']],
   ['format', 'npm', ['run', '-s', 'format']],
   ['test+coverage', 'npm', ['run', '-s', 'test:coverage']],
-  ['compat', 'node', ['scripts/compat.mjs']],
+  ['compat (baseline)', 'node', ['scripts/compat.mjs', '--env', 'angular']],
+  ['compat (current)', 'node', ['scripts/compat.mjs', '--env', 'angular-current']],
+  [
+    'compat (default output on current)',
+    'node',
+    ['scripts/compat.mjs', '--env', 'angular-current', '--major', '18'],
+  ],
   ['build', 'npm', ['run', '-s', 'build']],
   ['verify:dist', 'npm', ['run', '-s', 'verify:dist']],
-  ['audit', 'npm', ['audit', '--omit=dev']],
+  ['audit (toolchain)', 'npm', ['audit']],
+  ['audit (current Angular env)', 'npm', ['audit', '--prefix', 'compat/angular-current']],
 ];
 const results = [];
 for (const [label, cmd, args] of steps) {

@@ -10,6 +10,7 @@ export interface ListItem {
   templateUrl: './repeated-components.component.html',
   styleUrl: './repeated-components.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class RepeatedComponentsComponent {
   readonly listItems: readonly ListItem[] = [
@@ -74,6 +75,7 @@ export class RepeatedComponentsModule {}
 // ===== repeated-components.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RepeatedComponentsComponent } from './repeated-components.component';
+import { RepeatedComponentsModule } from './repeated-components.module';
 
 describe('RepeatedComponentsComponent', () => {
   let fixture: ComponentFixture<RepeatedComponentsComponent>;
@@ -81,7 +83,7 @@ describe('RepeatedComponentsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [RepeatedComponentsComponent],
+      imports: [RepeatedComponentsModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(RepeatedComponentsComponent);

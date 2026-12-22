@@ -6,6 +6,10 @@ const FORBIDDEN_INPUTS =
   /^(on[a-z]|srcdoc$|href$|src$|action$|formaction$|style$|innerhtml$|outerhtml$|xlink)/i;
 export const MAX_CONFIG_BYTES = 256 * 1024;
 
+/** Angular major versions the generator can target. */
+export const ANGULAR_MAJORS = [18, 19, 20, 21, 22] as const;
+export type AngularMajor = (typeof ANGULAR_MAJORS)[number];
+
 export type Architecture = 'ngmodule' | 'standalone';
 export type ProfileName = 'ngmodule' | 'standalone' | 'minimal' | 'custom';
 export type InspectionMode = 'auto' | 'element' | 'component' | 'screen';
@@ -32,7 +36,7 @@ export interface GeneratorConfig {
   profile: ProfileName;
   architecture: Architecture;
   /** Angular major version the output targets (affects the `standalone` flag). */
-  angularMajor: 18 | 19 | 20;
+  angularMajor: AngularMajor;
   prefix: string;
   styleFormat: 'scss' | 'css';
   indent: 2 | 4 | 'tab';
@@ -344,7 +348,7 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
       errors,
     ),
     architecture: pickEnum(raw, 'architecture', ['ngmodule', 'standalone'], b.architecture, errors),
-    angularMajor: pickEnum(raw, 'angularMajor', [18, 19, 20], b.angularMajor, errors),
+    angularMajor: pickEnum(raw, 'angularMajor', [...ANGULAR_MAJORS], b.angularMajor, errors),
     prefix,
     styleFormat: pickEnum(raw, 'styleFormat', ['scss', 'css'], b.styleFormat, errors),
     indent: pickEnum(raw, 'indent', [2, 4, 'tab'], b.indent, errors),

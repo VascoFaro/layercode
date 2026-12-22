@@ -105,7 +105,9 @@ runner('inspector UI (Chromium)', () => {
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.goto(`${BASE}/ui.html`);
     await page.waitForSelector('.viewer');
-    expect(await page.textContent('.viewer')).toContain('<form class="form-login">');
+    expect(await page.textContent('.viewer')).toContain(
+      '<form class="form-login" (submit)="onSubmit($event)">',
+    );
     expect(await page.locator('.ln').first().textContent()).toBe('1');
     expect(await page.textContent('#selection-label')).toMatch(/Preview mode/);
     expect(await page.textContent('#status')).toMatch(/5 files/);

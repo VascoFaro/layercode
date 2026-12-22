@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './nested-flex.component.html',
   styleUrl: './nested-flex.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class NestedFlexComponent {
 }
@@ -92,6 +93,7 @@ export class NestedFlexModule {}
 // ===== nested-flex.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NestedFlexComponent } from './nested-flex.component';
+import { NestedFlexModule } from './nested-flex.module';
 
 describe('NestedFlexComponent', () => {
   let fixture: ComponentFixture<NestedFlexComponent>;
@@ -99,7 +101,7 @@ describe('NestedFlexComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [NestedFlexComponent],
+      imports: [NestedFlexModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(NestedFlexComponent);

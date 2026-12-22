@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './empty-board.component.html',
   styleUrl: './empty-board.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class EmptyBoardComponent {
 }
@@ -42,6 +43,7 @@ export class EmptyBoardModule {}
 // ===== empty-board.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EmptyBoardComponent } from './empty-board.component';
+import { EmptyBoardModule } from './empty-board.module';
 
 describe('EmptyBoardComponent', () => {
   let fixture: ComponentFixture<EmptyBoardComponent>;
@@ -49,7 +51,7 @@ describe('EmptyBoardComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [EmptyBoardComponent],
+      imports: [EmptyBoardModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(EmptyBoardComponent);

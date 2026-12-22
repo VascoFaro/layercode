@@ -5,3 +5,5 @@ coverage/
 compat/angular/node_modules/
 compat/angular/.work/
 *.log
+compat/angular-current/node_modules/
+compat/angular-current/.work/

@@ -77,7 +77,7 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   if (config.changeDetection === 'onpush') core.add('ChangeDetectionStrategy');
   const inputsAsMembers = out.inputs.length > 0 || out.repeats.some((r) => r.asInput);
   if (inputsAsMembers) core.add(signals ? 'input' : 'Input');
-  if (out.outputs.length > 0) {
+  if (out.outputs.length > 0 || out.submit) {
     if (signals) core.add('output');
     else {
       core.add('Output');
@@ -115,6 +115,16 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
     L.add(0, '}');
     L.add(0);
   }
+  if (out.submit?.reactive) {
+    if (out.controls.length === 0) {
+      L.add(0, `export type ${out.submit.valueType} = Record<string, never>;`);
+    } else {
+      L.add(0, `export interface ${out.submit.valueType} {`);
+      for (const c of out.controls) L.add(1, `readonly ${c.key}: ${c.type};`);
+      L.add(0, '}');
+    }
+    L.add(0);
+  }
 
   const decoratorImports = [...angularImportsFor(out, config), ...out.imports.map((i) => i.symbol)];
   L.add(0, '@Component({');
@@ -124,9 +134,13 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   if (config.changeDetection === 'onpush')
     L.add(1, 'changeDetection: ChangeDetectionStrategy.OnPush,');
   if (standalone) {
-    L.add(1, 'standalone: true,');
+    // Components are standalone by default from major 19; the flag is only written for older targets.
+    if (config.angularMajor < 19) L.add(1, 'standalone: true,');
     if (decoratorImports.length) L.add(1, `imports: [${decoratorImports.join(', ')}],`);
-  } else if (config.angularMajor >= 19) L.add(1, 'standalone: false,');
+  } else {
+    // Explicit so the same output works before and after the default changed to standalone.
+    L.add(1, 'standalone: false,');
+  }
   L.add(0, '})');
   L.add(0, `export class ${names.className} {`);
 
@@ -159,6 +173,14 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
         : `@Output() readonly ${o.name} = new EventEmitter<void>();`,
     ]);
   }
+  if (out.submit) {
+    const t = out.submit.reactive ? out.submit.valueType : 'void';
+    members.push([
+      signals
+        ? `readonly ${out.submit.output} = output<${t}>();`
+        : `@Output() readonly ${out.submit.output} = new EventEmitter<${t}>();`,
+    ]);
+  }
   if (out.usesForms) {
     const lines = ['readonly form = new FormGroup({'];
     for (const c of out.controls) {
@@ -168,6 +190,20 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
     }
     lines.push('});');
     members.push(lines);
+  }
+  if (out.submit?.reactive) {
+    members.push([
+      'onSubmit(): void {',
+      `${u}this.${out.submit.output}.emit(this.form.getRawValue());`,
+      '}',
+    ]);
+  } else if (out.submit) {
+    members.push([
+      'onSubmit(event: Event): void {',
+      `${u}event.preventDefault();`,
+      `${u}this.${out.submit.output}.emit();`,
+      '}',
+    ]);
   }
   members.forEach((m, idx) => {
     if (idx > 0 && (m.length > 1 || (members[idx - 1] as string[]).length > 1)) L.add(0);
@@ -228,34 +264,17 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     0,
     importSpec(['ComponentFixture', 'TestBed'], '@angular/core/testing', (s) => tsString(s, q)),
   );
-  const testImports: string[] = [];
-  if (!standalone && out.usesForms) {
-    L.add(
-      0,
-      importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)),
-    );
-    testImports.push('ReactiveFormsModule');
-  }
-  if (!standalone && out.usesNgFor) {
-    L.add(
-      0,
-      importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)),
-    );
-    testImports.push('CommonModule');
-  }
-  if (!standalone) {
-    for (const imp of out.imports) {
-      L.add(
-        0,
-        importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
-      );
-      testImports.push(imp.symbol);
-    }
-  }
   L.add(
     0,
     importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
   );
+  if (!standalone) {
+    // The generated module already declares the component and imports what its template needs.
+    L.add(
+      0,
+      importSpec([names.moduleName], `./${stripExt(names.files.module)}`, (s) => tsString(s, q)),
+    );
+  }
   L.add(0);
   L.add(0, `describe(${tsString(names.className, q)}, () => {`);
   L.add(1, `let fixture: ComponentFixture<${names.className}>;`);
@@ -263,11 +282,7 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
   L.add(0);
   L.add(1, 'beforeEach(async () => {');
   L.add(2, 'await TestBed.configureTestingModule({');
-  if (standalone) L.add(3, `imports: [${names.className}],`);
-  else {
-    L.add(3, `declarations: [${names.className}],`);
-    if (testImports.length) L.add(3, `imports: [${testImports.join(', ')}],`);
-  }
+  L.add(3, `imports: [${standalone ? names.className : names.moduleName}],`);
   L.add(2, '}).compileComponents();');
   L.add(0);
   L.add(2, `fixture = TestBed.createComponent(${names.className});`);
@@ -292,6 +307,28 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     L.add(2, 'expect(target).not.toBeNull();');
     L.add(2, 'target?.click();');
     L.add(2, 'expect(count).toBe(1);');
+    L.add(1, '});');
+  }
+  if (out.submit) {
+    const o = out.submit.output;
+    L.add(0);
+    L.add(
+      1,
+      `it(${tsString(`should emit ${o} and stay on the page when the form is submitted`, q)}, () => {`,
+    );
+    L.add(2, 'let count = 0;');
+    L.add(2, `component.${o}.subscribe(() => {`);
+    L.add(3, 'count += 1;');
+    L.add(2, '});');
+    L.add(
+      2,
+      `const form = (fixture.nativeElement as HTMLElement).querySelector(${tsString('form', q)});`,
+    );
+    L.add(2, 'expect(form).not.toBeNull();');
+    L.add(2, `const event = new Event(${tsString('submit', q)}, { cancelable: true });`);
+    L.add(2, 'form?.dispatchEvent(event);');
+    L.add(2, 'expect(count).toBe(1);');
+    L.add(2, 'expect(event.defaultPrevented).toBe(true);');
     L.add(1, '});');
   }
   L.add(0, '});');

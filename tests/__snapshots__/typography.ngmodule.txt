@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './typography.component.html',
   styleUrl: './typography.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class TypographyComponent {
 }
@@ -16,7 +17,7 @@ export class TypographyComponent {
   <p class="typography__paragraph">
     First line
     <br />
-    Second line with &lt;b&gt;markup&lt;/b&gt; and &#123;&#123; 1 + 1 &#125;&#125; and &#64;if (x) &#123; y &#125;
+    Second line with &lt;b&gt;markup&lt;/b&gt; and {{ '{' }}{{ '{' }} 1 + 1 {{ '}' }}{{ '}' }} and &#64;if (x) {{ '{' }} y {{ '}' }}
   </p>
 </div>
 
@@ -77,6 +78,7 @@ export class TypographyModule {}
 // ===== typography.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TypographyComponent } from './typography.component';
+import { TypographyModule } from './typography.module';
 
 describe('TypographyComponent', () => {
   let fixture: ComponentFixture<TypographyComponent>;
@@ -84,7 +86,7 @@ describe('TypographyComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [TypographyComponent],
+      imports: [TypographyModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(TypographyComponent);

@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angul
   templateUrl: './simple-button.component.html',
   styleUrl: './simple-button.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class SimpleButtonComponent {
   @Output() readonly saveChangesClicked = new EventEmitter<void>();
@@ -58,6 +59,7 @@ export class SimpleButtonModule {}
 // ===== simple-button.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SimpleButtonComponent } from './simple-button.component';
+import { SimpleButtonModule } from './simple-button.module';
 
 describe('SimpleButtonComponent', () => {
   let fixture: ComponentFixture<SimpleButtonComponent>;
@@ -65,7 +67,7 @@ describe('SimpleButtonComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [SimpleButtonComponent],
+      imports: [SimpleButtonModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SimpleButtonComponent);

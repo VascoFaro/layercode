@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './settings-page.component.html',
   styleUrl: './settings-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class SettingsPageComponent {
 }
@@ -55,7 +56,6 @@ export class SettingsPageComponent {
   gap: 8px;
   width: 600px;
   height: 400px;
-  box-sizing: border-box;
   padding: 40px;
   background-color: #f8f9fa;
 
@@ -119,6 +119,7 @@ export class SettingsPageModule {}
 // ===== settings-page.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SettingsPageComponent } from './settings-page.component';
+import { SettingsPageModule } from './settings-page.module';
 
 describe('SettingsPageComponent', () => {
   let fixture: ComponentFixture<SettingsPageComponent>;
@@ -126,7 +127,7 @@ describe('SettingsPageComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [SettingsPageComponent],
+      imports: [SettingsPageModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SettingsPageComponent);

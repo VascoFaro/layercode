@@ -24,6 +24,14 @@ export interface InputDef {
 export interface OutputDef {
   name: string;
 }
+/** Submit handling for generated forms. */
+export interface SubmitDef {
+  output: string;
+  /** Reactive forms emit the typed form value; plain forms emit nothing and cancel navigation. */
+  reactive: boolean;
+  /** Interface name for the emitted value (reactive only). */
+  valueType: string;
+}
 export interface ControlDef {
   key: string;
   type: 'string' | 'boolean';
@@ -52,6 +60,7 @@ export interface BuildOutput {
   imports: MappingImport[];
   usesForms: boolean;
   hasFormElement: boolean;
+  submit: SubmitDef | null;
   usesNgFor: boolean;
   mode: ResolvedMode;
   findings: Finding[];
@@ -134,6 +143,7 @@ export class Builder {
   private repeat: RepeatState | null = null;
   private usesForms = false;
   private hasFormElement = false;
+  private submit: SubmitDef | null = null;
   private usesNgFor = false;
   private hiddenSkipped = 0;
   private mode: ResolvedMode = 'element';
@@ -148,6 +158,7 @@ export class Builder {
   ) {
     this.types.reserve(typeName);
     this.members.reserve('form');
+    this.members.reserve('onSubmit');
     this.ctx = {
       color: (hex, opacity, tokenName) => this.color(hex, opacity, tokenName),
       len: (n) => this.len(n),
@@ -187,6 +198,7 @@ export class Builder {
       imports: [...this.imports.values()],
       usesForms: this.usesForms,
       hasFormElement: this.hasFormElement,
+      submit: this.submit,
       usesNgFor: this.usesNgFor,
       mode: this.mode,
       findings: this.findings,
@@ -407,7 +419,6 @@ export class Builder {
     widthAuto = false,
   ): Decl[] {
     const d: Decl[] = [];
-    if (isRoot && this.mode !== 'element') d.push(['box-sizing', 'border-box']);
     d.push(
       ...placementDecls(node, parent, plan, this.config, this.ctx, {
         isRoot,
@@ -512,9 +523,23 @@ export class Builder {
     this.roleAttrs(node, sem, role, tag, attrs, children);
     if (tag === 'form') {
       this.hasFormElement = true;
-      if (this.config.reactiveForms) {
+      const reactive = this.config.reactiveForms;
+      if (reactive) {
         this.usesForms = true;
         attrs.push({ name: '[formGroup]', value: 'form', kind: 'binding' });
+      }
+      if (!hints.inRepeat) {
+        // A form without a handler would navigate the page on submit; always handle it.
+        this.submit ??= {
+          output: this.members.member('submitted', 'submitted'),
+          reactive,
+          valueType: reactive ? this.types.type(`${this.block} value`, 'FormValue') : '',
+        };
+        attrs.push(
+          reactive
+            ? { name: '(ngSubmit)', value: 'onSubmit()', kind: 'binding' }
+            : { name: '(submit)', value: 'onSubmit($event)', kind: 'binding' },
+        );
       }
     }
     if (tag === 'button')

@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angul
   templateUrl: './modal-dialog.component.html',
   styleUrl: './modal-dialog.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class ModalDialogComponent {
   @Output() readonly cancelClicked = new EventEmitter<void>();
@@ -109,6 +110,7 @@ export class ModalDialogModule {}
 // ===== modal-dialog.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalDialogComponent } from './modal-dialog.component';
+import { ModalDialogModule } from './modal-dialog.module';
 
 describe('ModalDialogComponent', () => {
   let fixture: ComponentFixture<ModalDialogComponent>;
@@ -116,7 +118,7 @@ describe('ModalDialogComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ModalDialogComponent],
+      imports: [ModalDialogModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModalDialogComponent);

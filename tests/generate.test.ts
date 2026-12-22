@@ -38,7 +38,7 @@ describe('deterministic generation for every fixture', () => {
 });
 
 describe('architectures and profiles', () => {
-  it('ngmodule: module file, no standalone flag, declarations in tests', () => {
+  it('ngmodule: module file, explicit standalone: false, tests import the module', () => {
     const r = gen('simple-button');
     expect(r.files.map((f) => f.path)).toEqual([
       'simple-button.component.ts',
@@ -47,10 +47,13 @@ describe('architectures and profiles', () => {
       'simple-button.module.ts',
       'simple-button.component.spec.ts',
     ]);
-    expect(file(r, 'component')).not.toContain('standalone');
+    expect(file(r, 'component')).toContain('standalone: false,');
     expect(file(r, 'module')).toContain('declarations: [SimpleButtonComponent]');
     expect(file(r, 'module')).toContain('exports: [SimpleButtonComponent]');
-    expect(file(r, 'spec')).toContain('declarations: [SimpleButtonComponent]');
+    expect(file(r, 'spec')).toContain('imports: [SimpleButtonModule]');
+    expect(file(r, 'spec')).toContain(
+      "import { SimpleButtonModule } from './simple-button.module';",
+    );
   });
   it('standalone: no module file, standalone flag, imports in tests', () => {
     const r = gen('simple-button', profileConfig('standalone'));
@@ -151,13 +154,36 @@ describe('buttons, outputs and tests', () => {
 describe('forms', () => {
   it('generates labels, ids, types and autocomplete', () => {
     const html = file(gen('login-form'), 'template');
-    expect(html).toContain('<form class="login-form">');
+    expect(html).toContain('<form class="login-form" (submit)="onSubmit($event)">');
     expect(html).toContain(
       '<label class="login-form__label-email" for="login-form-email">Email</label>',
     );
     expect(html).toContain('type="email"');
     expect(html).toContain('autocomplete="current-password"');
     expect(html).toContain('id="login-form-password"');
+  });
+  it('handles form submission without navigating the page', () => {
+    const plain = gen('login-form');
+    expect(file(plain, 'component')).toContain(
+      '@Output() readonly submitted = new EventEmitter<void>();',
+    );
+    expect(file(plain, 'component')).toContain('event.preventDefault();');
+    expect(file(plain, 'spec')).toContain('expect(event.defaultPrevented).toBe(true);');
+    const reactive = gen('login-form', { reactiveForms: true, signals: true });
+    expect(file(reactive, 'template')).toContain('(ngSubmit)="onSubmit()"');
+    expect(file(reactive, 'component')).toContain('export interface LoginFormValue {');
+    expect(file(reactive, 'component')).toContain('readonly rememberMe: boolean;');
+    expect(file(reactive, 'component')).toContain('readonly submitted = output<LoginFormValue>();');
+    expect(file(reactive, 'component')).toContain('this.submitted.emit(this.form.getRawValue());');
+  });
+  it('omits the redundant standalone flag for targets that default to standalone', () => {
+    expect(file(gen('login-form', { architecture: 'standalone' }), 'component')).toContain(
+      'standalone: true,',
+    );
+    const modern = gen('login-form', { architecture: 'standalone', angularMajor: 22 });
+    expect(file(modern, 'component')).not.toContain('standalone');
+    const ngm = gen('login-form', { architecture: 'ngmodule', angularMajor: 22 });
+    expect(file(ngm, 'component')).toContain('standalone: false,');
   });
   it('binds reactive forms with FormGroup', () => {
     const r = gen('login-form', { reactiveForms: true });
@@ -569,7 +595,7 @@ describe('custom component mappings', () => {
     );
     expect(file(r, 'component')).toContain('@Output() readonly action = new EventEmitter<void>();');
     expect(file(r, 'module')).toContain('imports: [ButtonComponent]');
-    expect(file(r, 'spec')).toContain('imports: [ButtonComponent]');
+    expect(file(r, 'spec')).toMatch(/imports: \[\w+Module\]/);
     expect(html).not.toContain('<button');
   });
   it('standalone puts the import in the decorator', () => {
@@ -600,9 +626,14 @@ describe('hostile design data', () => {
     const tags = new Set([...html.matchAll(/<\/?([A-Za-z][\w-]*)/g)].map((m) => m[1]));
     expect([...tags].sort()).toEqual(['button', 'form', 'h1', 'img', 'input', 'label']);
     expect(html).not.toMatch(/<img src=x/);
-    expect(html).not.toContain('{{ constructor');
     expect(html).not.toMatch(/@if \(true\)|@for \(a of b/);
-    expect(html.match(/\{\{/g) ?? []).toEqual([]);
+    // Angular decodes entities before it looks for interpolations, so check the decoded template:
+    // the only interpolations allowed are the literal-brace ones produced by the escaper.
+    const decoded = html.replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)));
+    const interpolations = [...decoded.matchAll(/\{\{(.*?)\}\}/g)].map((m) => m[1]);
+    expect(interpolations.length).toBeGreaterThan(0);
+    expect(interpolations.every((x) => x === " '{' " || x === " '}' ")).toBe(true);
+    expect(decoded).not.toContain('{{ constructor');
   });
   it('keeps hostile strings inert in TypeScript and CSS', () => {
     expect(file(r, 'component')).not.toContain('alert(1)');

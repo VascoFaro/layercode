@@ -55,7 +55,6 @@ export class TaskDashboardComponent {
   gap: 8px;
   width: 600px;
   height: 360px;
-  box-sizing: border-box;
   padding: 24px;
   background-color: #f1f3f4;
 

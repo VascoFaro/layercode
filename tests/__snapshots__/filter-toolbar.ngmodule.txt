@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angul
   templateUrl: './filter-toolbar.component.html',
   styleUrl: './filter-toolbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class FilterToolbarComponent {
   @Output() readonly applyClicked = new EventEmitter<void>();
@@ -101,6 +102,7 @@ export class FilterToolbarModule {}
 // ===== filter-toolbar.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FilterToolbarComponent } from './filter-toolbar.component';
+import { FilterToolbarModule } from './filter-toolbar.module';
 
 describe('FilterToolbarComponent', () => {
   let fixture: ComponentFixture<FilterToolbarComponent>;
@@ -108,7 +110,7 @@ describe('FilterToolbarComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [FilterToolbarComponent],
+      imports: [FilterToolbarModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(FilterToolbarComponent);

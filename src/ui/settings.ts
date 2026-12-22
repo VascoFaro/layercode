@@ -71,11 +71,13 @@ const ENUMS: EnumField[] = [
   {
     key: 'angularMajor',
     label: 'Angular target',
-    hint: 'Affects the explicit standalone flag.',
+    hint: 'Decides whether the standalone flag is written explicitly.',
     options: [
       { value: 18, label: '18' },
       { value: 19, label: '19' },
       { value: 20, label: '20' },
+      { value: 21, label: '21' },
+      { value: 22, label: '22' },
     ],
   },
   {

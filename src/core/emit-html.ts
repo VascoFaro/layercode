@@ -1,23 +1,34 @@
 import type { GeneratorConfig } from './config';
-import { escapeTemplateText } from './security';
+import {
+  escapeTemplateAttr,
+  escapeTemplateText,
+  needsLiteralBinding,
+  templateStringLiteral,
+} from './security';
 import type { ViewAttr, ViewElement, ViewNode } from './view';
 
 const ATTR_NAME = /^(?:[*[(])?[A-Za-z][A-Za-z0-9-]*(?:[\])])?$/;
 const EXPR =
-  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\(\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?$/;
+  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\(\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
 
 export function indentUnit(config: Pick<GeneratorConfig, 'indent'>): string {
   return config.indent === 'tab' ? '\t' : ' '.repeat(config.indent);
 }
 
-function attrToString(a: ViewAttr): string {
+function attrToString(a: ViewAttr, tag: string): string {
   if (!ATTR_NAME.test(a.name)) throw new Error(`Unsafe attribute name: ${a.name}`);
   if (a.value === null) return a.name;
   if (a.kind === 'binding') {
     if (!EXPR.test(a.value)) throw new Error(`Unsafe binding expression: ${a.value}`);
     return `${a.name}="${a.value}"`;
   }
-  return `${a.name}="${escapeTemplateText(a.value)}"`;
+  if (needsLiteralBinding(a.value)) {
+    if (!/^[A-Za-z][A-Za-z0-9-]*$/.test(a.name)) throw new Error(`Unsafe attribute: ${a.name}`);
+    // Custom elements receive the value as an input; native elements as an attribute.
+    const target = tag.includes('-') ? `[${a.name}]` : `[attr.${a.name}]`;
+    return `${target}="${templateStringLiteral(a.value)}"`;
+  }
+  return `${a.name}="${escapeTemplateAttr(a.value)}"`;
 }
 
 function inlineChildren(children: ViewNode[]): string | null {
@@ -79,7 +90,7 @@ class HtmlWriter {
     const pad = this.unit.repeat(depth);
     const attrs: string[] = [];
     if (el.classes.length) attrs.push(`class="${el.classes.join(' ')}"`);
-    for (const a of [...extra, ...el.attrs]) attrs.push(attrToString(a));
+    for (const a of [...extra, ...el.attrs]) attrs.push(attrToString(a, el.tag));
     const open = (selfClose: boolean): string[] => {
       const single = `${pad}<${el.tag}${attrs.length ? ` ${attrs.join(' ')}` : ''}${selfClose ? ' />' : '>'}`;
       if (single.length <= 100 || attrs.length < 2) return [single];

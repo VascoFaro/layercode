@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   camelCase,
   cssFontFamily,
+  escapeTemplateAttr,
   escapeTemplateText,
+  needsLiteralBinding,
+  templateStringLiteral,
   isHexColor,
   isSafeEntryPath,
   isSafeFileName,
@@ -19,10 +22,20 @@ import {
 describe('escapeTemplateText', () => {
   it('neutralises HTML and Angular template syntax', () => {
     const out = escapeTemplateText('<b>{{ x }}</b> @if (a) { b } "q" \'s\' & more');
-    expect(out).not.toMatch(/[<>{}@"']/);
+    expect(out.replace(/\{\{ '[{}]' \}\}/g, '')).not.toMatch(/[<>{}@"]/);
     expect(out).toContain('&lt;b&gt;');
-    expect(out).toContain('&#123;&#123;');
+    expect(out).toContain("{{ '{' }}{{ '{' }} x {{ '}' }}{{ '}' }}");
     expect(out).toContain('&#64;if');
+    // Entity-escaped braces would be decoded by Angular into a live interpolation.
+    expect(out).not.toContain('&#123;');
+  });
+  it('writes attribute values with braces as literal bindings', () => {
+    expect(needsLiteralBinding('a {{ b }}')).toBe(true);
+    expect(() => escapeTemplateAttr('{x}')).toThrow();
+    expect(escapeTemplateAttr('a "b" @c')).toBe('a &quot;b&quot; &#64;c');
+    expect(templateStringLiteral('{{ it\'s \\ "x" }}\n')).toBe(
+      "'{{ it\\'s \\\\ &quot;x&quot; }}\\n'",
+    );
   });
   it('removes control and bidi characters', () => {
     expect(escapeTemplateText('a\u0000b\u202ec\u200bd')).toBe('abcd');

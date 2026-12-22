@@ -1,29 +1,36 @@
 // ===== hostile-input.component.ts
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 
 @Component({
   selector: 'app-hostile-input',
   templateUrl: './hostile-input.component.html',
   styleUrl: './hostile-input.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class HostileInputComponent {
+  @Output() readonly submitted = new EventEmitter<void>();
+
+  onSubmit(event: Event): void {
+    event.preventDefault();
+    this.submitted.emit();
+  }
 }
 
 // ===== hostile-input.component.html
-<form class="hostile-input">
+<form class="hostile-input" (submit)="onSubmit($event)">
   <h1 class="hostile-input__heading-h1">
-    &#123;&#123; constructor.constructor(&#39;alert(1)&#39;)() &#125;&#125;
+    {{ '{' }}{{ '{' }} constructor.constructor(&#39;alert(1)&#39;)() {{ '}' }}{{ '}' }}
   </h1>
   <label class="hostile-input__label-if-true" for="hostile-input-p-img-src-x-onerror-alert-1-fo">
-    &lt;/p&gt;&lt;img src=x onerror=alert(1)&gt; &#64;for (a of b; track a) &#123;
+    &lt;/p&gt;&lt;img src=x onerror=alert(1)&gt; &#64;for (a of b; track a) {{ '{' }}
   </label>
   <input
     class="hostile-input__input-email"
     type="email"
     id="hostile-input-p-img-src-x-onerror-alert-1-fo"
     autocomplete="email"
-    placeholder="&quot;; DROP TABLE users; -- \u2028 $&#123;process.env.SECRET&#125;"
+    [attr.placeholder]="'&quot;; DROP TABLE users; -- \\u2028 ${process.env.SECRET}'"
     name="pImgSrcXOnerrorAlert1ForAOfBTrackA"
   />
   <img class="hostile-input__image-onerror-x" src="assets/image-onerror-x.png" alt="Onerror x" />
@@ -115,6 +122,7 @@ export class HostileInputModule {}
 // ===== hostile-input.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HostileInputComponent } from './hostile-input.component';
+import { HostileInputModule } from './hostile-input.module';
 
 describe('HostileInputComponent', () => {
   let fixture: ComponentFixture<HostileInputComponent>;
@@ -122,7 +130,7 @@ describe('HostileInputComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [HostileInputComponent],
+      imports: [HostileInputModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HostileInputComponent);
@@ -132,5 +140,18 @@ describe('HostileInputComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should emit submitted and stay on the page when the form is submitted', () => {
+    let count = 0;
+    component.submitted.subscribe(() => {
+      count += 1;
+    });
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form');
+    expect(form).not.toBeNull();
+    const event = new Event('submit', { cancelable: true });
+    form?.dispatchEvent(event);
+    expect(count).toBe(1);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

@@ -1,4 +1,9 @@
-import { DEFAULT_CONFIG, profileConfig, type GeneratorConfig } from '../src/core/config';
+import {
+  DEFAULT_CONFIG,
+  profileConfig,
+  type AngularMajor,
+  type GeneratorConfig,
+} from '../src/core/config';
 import { generate } from '../src/core/generate';
 import { fixtureNames, fixtures } from '../tests/fixtures';
 import { mappedFixture } from '../tests/mapped';
@@ -31,12 +36,19 @@ const variants: { suffix: string; patch: Partial<GeneratorConfig> }[] = [
   },
 ];
 
-export function buildCases(): { cases: CompatCase[]; stubs: { path: string; content: string }[] } {
+export function buildCases(angularMajor: AngularMajor = 18): {
+  cases: CompatCase[];
+  stubs: { path: string; content: string }[];
+} {
   const cases: CompatCase[] = [];
   const skip = new Set(['empty-board']);
   for (const arch of ['ngmodule', 'standalone'] as const) {
     for (const v of variants) {
-      const config: GeneratorConfig = { ...profileConfig(arch, DEFAULT_CONFIG), ...v.patch };
+      const config: GeneratorConfig = {
+        ...profileConfig(arch, DEFAULT_CONFIG),
+        ...v.patch,
+        angularMajor,
+      };
       for (const name of fixtureNames) {
         if (skip.has(name) && v.suffix !== 'plain') continue;
         const r = generate({ document: fixtures[name]!(), config });

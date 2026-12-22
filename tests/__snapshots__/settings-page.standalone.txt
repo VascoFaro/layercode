@@ -56,7 +56,6 @@ export class SettingsPageComponent {
   gap: 8px;
   width: 600px;
   height: 400px;
-  box-sizing: border-box;
   padding: 40px;
   background-color: #f8f9fa;
 

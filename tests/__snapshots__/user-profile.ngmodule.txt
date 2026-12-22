@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './user-profile.component.html',
   styleUrl: './user-profile.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class UserProfileComponent {
 }
@@ -89,6 +90,7 @@ export class UserProfileModule {}
 // ===== user-profile.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { UserProfileComponent } from './user-profile.component';
+import { UserProfileModule } from './user-profile.module';
 
 describe('UserProfileComponent', () => {
   let fixture: ComponentFixture<UserProfileComponent>;
@@ -96,7 +98,7 @@ describe('UserProfileComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [UserProfileComponent],
+      imports: [UserProfileModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(UserProfileComponent);

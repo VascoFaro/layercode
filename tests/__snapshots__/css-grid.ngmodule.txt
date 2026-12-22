@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './css-grid.component.html',
   styleUrl: './css-grid.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class CssGridComponent {
 }
@@ -81,6 +82,7 @@ export class CssGridModule {}
 // ===== css-grid.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CssGridComponent } from './css-grid.component';
+import { CssGridModule } from './css-grid.module';
 
 describe('CssGridComponent', () => {
   let fixture: ComponentFixture<CssGridComponent>;
@@ -88,7 +90,7 @@ describe('CssGridComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [CssGridComponent],
+      imports: [CssGridModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CssGridComponent);

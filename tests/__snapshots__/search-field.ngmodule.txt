@@ -6,6 +6,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   templateUrl: './search-field.component.html',
   styleUrl: './search-field.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class SearchFieldComponent {
 }
@@ -60,6 +61,7 @@ export class SearchFieldModule {}
 // ===== search-field.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SearchFieldComponent } from './search-field.component';
+import { SearchFieldModule } from './search-field.module';
 
 describe('SearchFieldComponent', () => {
   let fixture: ComponentFixture<SearchFieldComponent>;
@@ -67,7 +69,7 @@ describe('SearchFieldComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [SearchFieldComponent],
+      imports: [SearchFieldModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SearchFieldComponent);

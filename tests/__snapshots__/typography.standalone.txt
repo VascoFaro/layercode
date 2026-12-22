@@ -17,7 +17,7 @@ export class TypographyComponent {
   <p class="typography__paragraph">
     First line
     <br />
-    Second line with &lt;b&gt;markup&lt;/b&gt; and &#123;&#123; 1 + 1 &#125;&#125; and &#64;if (x) &#123; y &#125;
+    Second line with &lt;b&gt;markup&lt;/b&gt; and {{ '{' }}{{ '{' }} 1 + 1 {{ '}' }}{{ '}' }} and &#64;if (x) {{ '{' }} y {{ '}' }}
   </p>
 </div>
 

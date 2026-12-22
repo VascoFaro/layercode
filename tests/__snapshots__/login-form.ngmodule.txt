@@ -1,17 +1,24 @@
 // ===== login-form.component.ts
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 
 @Component({
   selector: 'app-login-form',
   templateUrl: './login-form.component.html',
   styleUrl: './login-form.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  standalone: false,
 })
 export class LoginFormComponent {
+  @Output() readonly submitted = new EventEmitter<void>();
+
+  onSubmit(event: Event): void {
+    event.preventDefault();
+    this.submitted.emit();
+  }
 }
 
 // ===== login-form.component.html
-<form class="login-form">
+<form class="login-form" (submit)="onSubmit($event)">
   <h1 class="login-form__heading-h1">Sign in</h1>
   <label class="login-form__label-email" for="login-form-email">Email</label>
   <input
@@ -145,6 +152,7 @@ export class LoginFormModule {}
 // ===== login-form.component.spec.ts
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LoginFormComponent } from './login-form.component';
+import { LoginFormModule } from './login-form.module';
 
 describe('LoginFormComponent', () => {
   let fixture: ComponentFixture<LoginFormComponent>;
@@ -152,7 +160,7 @@ describe('LoginFormComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [LoginFormComponent],
+      imports: [LoginFormModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoginFormComponent);
@@ -162,5 +170,18 @@ describe('LoginFormComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should emit submitted and stay on the page when the form is submitted', () => {
+    let count = 0;
+    component.submitted.subscribe(() => {
+      count += 1;
+    });
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form');
+    expect(form).not.toBeNull();
+    const event = new Event('submit', { cancelable: true });
+    form?.dispatchEvent(event);
+    expect(count).toBe(1);
+    expect(event.defaultPrevented).toBe(true);
   });
 });

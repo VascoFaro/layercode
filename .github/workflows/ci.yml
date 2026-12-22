@@ -81,10 +81,23 @@ jobs:
           REQUIRE_BROWSER: '1'
 
   compat:
-    name: Generated-code compatibility (compiler and Sass)
+    name: Generated Angular code (${{ matrix.name }})
     needs: static
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: baseline
+            env: angular
+            args: ''
+          - name: current
+            env: angular-current
+            args: ''
+          - name: default output on current
+            env: angular-current
+            args: '--major 18'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -95,14 +108,19 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm ci
-        working-directory: compat/angular
-      - run: node scripts/compat.mjs | tee compat-result.json
+        working-directory: compat/${{ matrix.env }}
+      - name: Locate Chromium
+        run: |
+          CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          echo "CHROMIUM_PATH=$CHROME" >> "$GITHUB_ENV"
+      - name: Compile, run specs and render with a strict CSP
+        run: node scripts/compat.mjs --env ${{ matrix.env }} ${{ matrix.args }} | tee compat-result.json
       - name: Summary
         if: always()
         run: |
-          echo '### Compatibility run' >> "$GITHUB_STEP_SUMMARY"
+          echo '### Generated Angular code (${{ matrix.name }})' >> "$GITHUB_STEP_SUMMARY"
           echo '```json' >> "$GITHUB_STEP_SUMMARY"
-          tail -n 12 compat-result.json >> "$GITHUB_STEP_SUMMARY"
+          cat compat-result.json >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
   security:
@@ -118,8 +136,11 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Audit toolchain (root)
-        run: npm audit --audit-level=high
-      - name: Audit compatibility environment (not shipped; advisory)
+        run: npm audit --audit-level=low
+      - name: Audit current Angular test environment
+        run: npm audit --audit-level=low
+        working-directory: compat/angular-current
+      - name: Audit baseline Angular test environment (not shipped; advisory, see docs)
         continue-on-error: true
         run: npm audit --audit-level=high
         working-directory: compat/angular
