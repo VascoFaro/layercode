@@ -3,7 +3,7 @@ import { generate } from '../src/core/generate';
 import { exportZip } from '../src/core/export';
 import { doc, flex, node, resetIds, text } from '../tests/builders';
 
-function synthetic(layers: number) {
+function synthetic(layers: number, distinct = false) {
   resetIds();
   const perRow = 5;
   const rows = Math.ceil(layers / (perRow + 1));
@@ -11,12 +11,20 @@ function synthetic(layers: number) {
   const children = [];
   for (let r = 0; r < rows && count < layers; r += 1) {
     const cells = [];
-    for (let c = 0; c < perRow && count + 1 < layers; c += 1) {
-      cells.push(text(`Label ${r}-${c}`, `Item ${r}-${c}`, { w: 60 }));
+    const cellsInRow = distinct ? (r % 7) + 1 : perRow;
+    for (let c = 0; c < cellsInRow && count + 1 < layers; c += 1) {
+      cells.push(
+        text(`Label ${r}-${c}`, `Item ${r}-${c}`, { w: distinct ? 40 + ((r * 7 + c) % 50) : 60 }),
+      );
       count += 1;
     }
     children.push(
-      node(`Row ${r}`, 'board', { w: 400, h: 24, layout: flex({ columnGap: 4 }) }, cells),
+      node(
+        `Row ${r}`,
+        'board',
+        { w: 400, h: distinct ? 20 + (r % 9) : 24, layout: flex({ columnGap: 4 }) },
+        cells,
+      ),
     );
     count += 1;
   }
@@ -32,9 +40,9 @@ function synthetic(layers: number) {
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 
-export function run(sizes: number[], repeats: number) {
+export function run(sizes: number[], repeats: number, distinct = false) {
   return sizes.map((layers) => {
-    const d = synthetic(layers);
+    const d = synthetic(layers, distinct);
     const gen: number[] = [];
     const zip: number[] = [];
     let bytes = 0;
