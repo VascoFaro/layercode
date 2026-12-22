@@ -188,6 +188,25 @@ runner('inspector UI (Chromium)', () => {
     await page.close();
   });
 
+  it('loads with the URL shape Penpot uses for manifest v2 plugins', async () => {
+    // Penpot adds cache-busting query parameters and moves the UI query into the fragment.
+    const page = await context.newPage();
+    const response = await page.goto(
+      `${BASE}/ui.html?version=test&__penpot_plugin_resource_cache_bust=test#theme=dark`,
+    );
+    expect(response?.status()).toBe(200);
+    await page.waitForSelector('.viewer');
+    expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark');
+    const manifest = await page.request.get(`${BASE}/manifest.json?version=test`);
+    expect(manifest.status()).toBe(200);
+    expect(manifest.headers()['access-control-allow-origin']).toBe('*');
+    expect(manifest.headers()['cache-control']).toBe('no-store');
+    expect((await manifest.json()) as { permissions: string[] }).toMatchObject({
+      permissions: ['content:read'],
+    });
+    await page.close();
+  });
+
   it('exposes accessible names, roles and a live status region', async () => {
     const page = await context.newPage();
     await page.goto(`${BASE}/ui.html`);

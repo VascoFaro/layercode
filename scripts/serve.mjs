@@ -18,6 +18,8 @@ createServer(async (req, res) => {
   // Penpot fetches the manifest and plugin code cross-origin.
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Local development: always serve the latest build.
+  res.setHeader('Cache-Control', 'no-store');
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');

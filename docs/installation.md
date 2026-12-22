@@ -12,4 +12,12 @@ npm run serve
 
 The served directory contains exactly: `manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.svg`, `icon.png`, `VERSION`. `npm run verify:dist` checks this.
 
-Whether a given self-hosted or hosted Penpot accepts a plugin from a local URL depends on its configuration; this has not been verified here.
+## How Penpot loads the plugin
+
+- Penpot fetches `manifest.json` and `plugin.js` from the Penpot page, so the server must send `Access-Control-Allow-Origin` (the bundled server sends `*`).
+- Penpot adds a `version` query parameter to the manifest request and a `__penpot_plugin_resource_cache_bust` parameter to the UI address, and for manifest v2 it moves the UI query into the URL fragment. The bundled server ignores query strings, and the UI reads its theme from either place (covered by a browser test).
+- The bundled server sends `Cache-Control: no-store`, so a rebuilt plugin is picked up when it is reopened.
+
+## Not verified
+
+Whether a given hosted or self-hosted Penpot, in a given browser, accepts a plugin from a local HTTP address has not been tested here. Some browsers block requests from an HTTPS page to HTTP addresses; serving `dist/` over HTTPS from an internal server avoids that.

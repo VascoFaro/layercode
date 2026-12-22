@@ -77,7 +77,10 @@ const ROLE_ORDER: GeneratedFile['role'][] = ['template', 'style', 'component', '
 function setTheme(theme: 'light' | 'dark'): void {
   document.documentElement.dataset['theme'] = theme;
 }
-const themeParam = new URLSearchParams(location.search).get('theme');
+// Penpot moves the UI query of manifest v2 plugins into the URL fragment, so read both.
+const themeParam =
+  new URLSearchParams(location.search).get('theme') ??
+  new URLSearchParams(location.hash.replace(/^#\??/, '')).get('theme');
 setTheme(
   themeParam === 'dark' || themeParam === 'light'
     ? themeParam

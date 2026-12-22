@@ -20,14 +20,68 @@ Release candidate. The generator, inspector UI and Penpot adapter are implemente
 
 Every generated variant in the test suite is compiled with strict template checking, its generated unit tests are run in a headless browser, and each component is rendered under a strict Content Security Policy without network access. This runs against both an older supported Angular release and the current one; see [docs/angular-compatibility.md](docs/angular-compatibility.md).
 
-## Install (development build)
+## Install the plugin in Penpot
+
+Penpot installs a plugin from the URL of its `manifest.json`, and loads the plugin files from that address every time the plugin opens. You therefore build LayerCode once and serve the build folder from a web server that your browser can reach. A local server is included.
+
+**You need:** Node.js 20 or newer, a Git checkout of this repository, and a Penpot instance with plugins available (the hosted service or a self-hosted instance).
+
+### 1. Build
 
 ```bash
 npm ci
+```
+
+```bash
 npm run build
 ```
 
-Then load `dist/manifest.json` in Penpot (Plugins manager, install from URL) after serving `dist/` locally with `npm run serve`. Detailed steps: [docs/installation.md](docs/installation.md). Fully offline installation: [docs/offline-installation.md](docs/offline-installation.md).
+This writes the plugin to `dist/`: `manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.png`, `icon.svg` and `VERSION`. Check the folder with:
+
+```bash
+npm run verify:dist
+```
+
+### 2. Serve the build
+
+```bash
+npm run serve
+```
+
+The server listens on your own machine only (`127.0.0.1`, port 4400), allows the cross-origin requests Penpot makes, and prints the manifest URL:
+
+```
+LayerCode is served at http://localhost:4400/manifest.json
+```
+
+Keep it running while you use the plugin. To use another port, run `PORT=4500 npm run serve` and use that port in the URL below.
+
+### 3. Install in Penpot
+
+1. Open any file in Penpot.
+2. Open the **plugin manager**: press <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd> (Linux and Windows) or <kbd>⌘</kbd> <kbd>Alt</kbd> <kbd>P</kbd> (macOS), or use the plugins entry in the main menu or toolbar.
+3. Paste `http://localhost:4400/manifest.json` into the URL field and choose **Install**.
+4. Penpot shows the permissions the plugin asks for. LayerCode requests only **content:read**: it reads the shapes you select and never changes your file, uploads anything or stores data. Approve to finish.
+
+### 4. Use it
+
+Select a board, component or layers, then open **LayerCode** from the plugin manager. The panel shows the generated Angular files for the current selection and updates while you edit. See [Using it](#using-it).
+
+### Updating, removing, and sharing
+
+- **Update:** pull the new version, run `npm run build` again and reopen the plugin. If the old interface still appears, reload the Penpot tab.
+- **Remove:** open the plugin manager, remove LayerCode, and stop the server. LayerCode stores nothing in Penpot or in the browser.
+- **Team or offline networks:** build a release package with `npm run release`, verify it with `sha256sum -c SHA256SUMS` in `release/`, and unpack the plugin zip on any internal static web server. The server must send `Access-Control-Allow-Origin` and accept extra query parameters, because Penpot adds cache-busting parameters to plugin URLs. Everyone then installs the plugin from `https://<your-server>/<folder>/manifest.json`. Details: [docs/offline-installation.md](docs/offline-installation.md).
+
+### If the installation fails
+
+- **Penpot cannot load the manifest:** check that `npm run serve` is still running and that `http://localhost:4400/manifest.json` opens in the same browser. If `localhost` does not resolve, try `http://127.0.0.1:4400/manifest.json`.
+- **The browser blocks the local address:** some browsers refuse requests from an HTTPS page such as hosted Penpot to an HTTP address, even a local one. Use a browser that allows `localhost`, or serve `dist/` over HTTPS from an internal server as described above.
+- **There is no plugin manager:** on a self-hosted instance, ask your administrator whether plugins are enabled.
+
+More detail: [docs/installation.md](docs/installation.md) and [docs/troubleshooting.md](docs/troubleshooting.md).
+
+LayerCode has been tested against a simulated Penpot host and in a real browser, but these steps have **not yet been performed in a running Penpot instance**. Please report anything that differs.
 
 ## Using it
 
