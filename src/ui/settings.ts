@@ -204,6 +204,23 @@ export function createSettings(
     prefix.value = cfg.prefix;
     body.append(row('set-prefix', 'Selector prefix', 'Prefix of the component selector.', prefix));
 
+    const trackBy = h('input', {
+      id: 'set-trackBy',
+      type: 'text',
+      maxlength: 40,
+      placeholder: 'index',
+      onchange: (e) => apply({ trackBy: (e.target as HTMLInputElement).value.trim() }),
+    });
+    trackBy.value = cfg.trackBy;
+    body.append(
+      row(
+        'set-trackBy',
+        'Track list rows by',
+        'Name of a text layer in repeated rows that identifies a row (e.g. id); empty tracks by index.',
+        trackBy,
+      ),
+    );
+
     for (const f of ENUMS) {
       const sel = h('select', {
         id: `set-${f.key}`,
@@ -297,7 +314,7 @@ export function createSettings(
       onchange: (e: Event) => {
         const file = (e.target as HTMLInputElement).files?.[0];
         if (!file) return;
-        if (file.size > 256 * 1024) {
+        if (file.size > 1024 * 1024) {
           status.textContent = 'Configuration file is too large.';
           return;
         }

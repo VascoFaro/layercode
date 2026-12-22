@@ -14,9 +14,10 @@ import { parsePluginMessage, toPlugin } from '../penpot/messages';
 import { clear, h } from './dom';
 import { highlight, type Language } from './highlight';
 import { sampleDocument } from './sample';
+import { dataPanel } from './data-panel';
 import { createSettings } from './settings';
 
-type View = 'code' | 'inspect' | 'quality';
+type View = 'code' | 'inspect' | 'quality' | 'data';
 
 interface State {
   document: IRDocument | null;
@@ -292,6 +293,21 @@ function renderMain(): void {
         h('strong', {}, 'Generation failed'),
         h('p', {}, state.error),
       ),
+    );
+    return;
+  }
+  if (state.view === 'data') {
+    main.append(
+      dataPanel({
+        getConfig: () => state.config,
+        setConfig: (c) => {
+          state.config = c;
+          syncControls();
+          scheduleGenerate();
+        },
+        findings: () => state.result?.findings ?? [],
+        rerender: () => window.setTimeout(renderMain, 0),
+      }),
     );
     return;
   }

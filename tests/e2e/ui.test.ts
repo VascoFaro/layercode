@@ -442,4 +442,30 @@ runner('inspector UI (Chromium)', () => {
     expect(download.suggestedFilename()).toBe('layercode.config.json');
     await page.close();
   });
+  it('imports a local OpenAPI document in the Data tab without network requests', async () => {
+    const page = await context.newPage();
+    const errors: string[] = [];
+    const external: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    page.on('request', (r) => {
+      if (!r.url().startsWith(BASE) && !r.url().startsWith('data:')) external.push(r.url());
+    });
+    await page.goto(`${BASE}/ui.html`);
+    await page.waitForSelector('.viewer');
+    await page.click('[data-view=data]');
+    await page.fill(
+      '#data-paste',
+      'openapi: 3.0.3\ninfo: {title: Demo, version: "1"}\npaths: {}\ncomponents:\n  schemas:\n    Task:\n      type: object\n      required: [id]\n      properties:\n        id: {type: string}\n        done: {type: boolean}\n        extra: {$ref: "https://example.invalid/x.json"}\n',
+    );
+    await page.click('text=Import OpenAPI');
+    await page.waitForFunction(() =>
+      document.querySelector('.data [role=status]')?.textContent?.startsWith('Imported 1 models'),
+    );
+    expect(await page.textContent('.data')).toContain('Current contract: 1 models');
+    expect(await page.textContent('.data')).toContain('1 warnings');
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+    await page.close();
+  });
 });
