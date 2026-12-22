@@ -1,0 +1,99 @@
+# Isolated, local-only Penpot for manual plugin verification.
+#
+# STATUS: written from the structure of the official self-hosting compose file; it has NOT been
+# started in this repository's CI or authoring environment (image pulls were refused there).
+# Treat it as an unverified starting point. Everything is bound to 127.0.0.1, telemetry and
+# e-mail are disabled, and the throw-away credentials below must never be reused elsewhere.
+#
+#   PENPOT_VERSION=<tag> docker compose -f integration/penpot/docker-compose.yml up -d
+#   open http://localhost:9001  (register any local test account; e-mail verification is off)
+x-flags: &flags
+  PENPOT_FLAGS: disable-email-verification disable-registration-email-verification disable-secure-session-cookies enable-registration
+
+x-uri: &uri
+  PENPOT_PUBLIC_URI: http://localhost:9001
+
+x-secret: &secret
+  PENPOT_SECRET_KEY: local-test-only-not-a-secret
+
+x-database: &database
+  PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+  PENPOT_DATABASE_USERNAME: penpot
+  PENPOT_DATABASE_PASSWORD: penpot
+
+networks:
+  penpot:
+
+volumes:
+  penpot_postgres:
+  penpot_assets:
+
+services:
+  penpot-frontend:
+    image: 'penpotapp/frontend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    ports:
+      - '127.0.0.1:9001:8080'
+    volumes:
+      - penpot_assets:/opt/data/assets
+    depends_on:
+      - penpot-backend
+      - penpot-exporter
+    networks: [penpot]
+    environment:
+      <<: [*flags, *uri]
+
+  penpot-backend:
+    image: 'penpotapp/backend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    volumes:
+      - penpot_assets:/opt/data/assets
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+    networks: [penpot]
+    environment:
+      <<: [*flags, *uri, *secret, *database]
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: 'false'
+
+  penpot-exporter:
+    image: 'penpotapp/exporter:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
+    networks: [penpot]
+    environment:
+      <<: [*flags, *secret, *uri]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+
+  penpot-postgres:
+    image: 'postgres:15'
+    stop_signal: SIGINT
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U penpot']
+      interval: 2s
+      timeout: 10s
+      retries: 5
+      start_period: 2s
+    volumes:
+      - penpot_postgres:/var/lib/postgresql/data
+    networks: [penpot]
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: penpot
+
+  penpot-valkey:
+    image: valkey/valkey:8.1
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping | grep PONG']
+      interval: 1s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    networks: [penpot]
