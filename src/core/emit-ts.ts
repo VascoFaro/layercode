@@ -169,8 +169,8 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   for (const o of out.outputs) {
     members.push([
       signals
-        ? `readonly ${o.name} = output<void>();`
-        : `@Output() readonly ${o.name} = new EventEmitter<void>();`,
+        ? `readonly ${o.name} = output<${o.payload ?? 'void'}>();`
+        : `@Output() readonly ${o.name} = new EventEmitter<${o.payload ?? 'void'}>();`,
     ]);
   }
   if (out.submit) {
@@ -190,6 +190,14 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
     }
     lines.push('});');
     members.push(lines);
+  }
+  for (const r of out.repeats) {
+    if (!r.trackFn) continue;
+    members.push([
+      `${r.trackFn}(_index: number, ${r.itemVar}: ${r.itemType}): string {`,
+      `${u}return ${r.itemVar}.${r.track.split('.')[1]};`,
+      '}',
+    ]);
   }
   if (out.submit?.reactive) {
     members.push([
@@ -264,9 +272,19 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     0,
     importSpec(['ComponentFixture', 'TestBed'], '@angular/core/testing', (s) => tsString(s, q)),
   );
+  const rowTypes = [
+    ...new Set(
+      out.clickTargets.flatMap((t) => {
+        const list = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;
+        return list ? [list.itemType] : [];
+      }),
+    ),
+  ].sort();
   L.add(
     0,
-    importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
+    importSpec([names.className, ...rowTypes], `./${stripExt(names.files.component)}`, (s) =>
+      tsString(s, q),
+    ),
   );
   if (!standalone) {
     // The generated module already declares the component and imports what its template needs.
@@ -296,9 +314,11 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
   for (const t of out.clickTargets) {
     L.add(0);
     L.add(1, `it(${tsString(`should emit ${t.output} when clicked`, q)}, () => {`);
-    L.add(2, 'let count = 0;');
-    L.add(2, `component.${t.output}.subscribe(() => {`);
-    L.add(3, 'count += 1;');
+    const rowList = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;
+    if (rowList) L.add(2, `const received: ${rowList.itemType}[] = [];`);
+    else L.add(2, 'let count = 0;');
+    L.add(2, `component.${t.output}.subscribe(${rowList ? '(value) => {' : '() => {'}`);
+    L.add(3, rowList ? 'received.push(value);' : 'count += 1;');
     L.add(2, '});');
     L.add(
       2,
@@ -306,7 +326,13 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     );
     L.add(2, 'expect(target).not.toBeNull();');
     L.add(2, 'target?.click();');
-    L.add(2, 'expect(count).toBe(1);');
+    if (rowList) {
+      const list =
+        config.signals && rowList.asInput
+          ? `component.${rowList.listName}()`
+          : `component.${rowList.listName}`;
+      L.add(2, `expect(received).toEqual([${list}[0] as ${rowList.itemType}]);`);
+    } else L.add(2, 'expect(count).toBe(1);');
     L.add(1, '});');
   }
   if (out.submit) {

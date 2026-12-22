@@ -67,6 +67,15 @@ describe('parseConfig', () => {
   });
 });
 
+describe('trackBy', () => {
+  it('accepts a field name and rejects anything else', () => {
+    expect(parseConfig({ schemaVersion: 1, trackBy: 'id' }).config.trackBy).toBe('id');
+    for (const bad of ['Id', 'a-b', 'class', 3]) {
+      expect(parseConfig({ schemaVersion: 1, trackBy: bad }).errors.length).toBeGreaterThan(0);
+    }
+  });
+});
+
 describe('component mappings', () => {
   const good = {
     designComponent: 'Button/*',

@@ -1,4 +1,4 @@
-import { isSafeIdentifier } from './security';
+import { isReservedIdentifier, isSafeIdentifier } from './security';
 
 export const CONFIG_SCHEMA_VERSION = 1 as const;
 /** Input names that would emit event handlers or raw markup attributes. */
@@ -72,6 +72,8 @@ export interface GeneratorConfig {
   designTokens: boolean;
   units: 'px' | 'rem';
   repeatThreshold: number;
+  /** Field used to track repeated rows (e.g. a text layer named `id`); index tracking when empty. */
+  trackBy: string;
   accessibilityChecks: boolean;
   /** Maps custom layer-name prefixes to built-in roles, e.g. { "Btn": "Button" }. */
   aliases: Record<string, string>;
@@ -100,6 +102,7 @@ export const DEFAULT_CONFIG: GeneratorConfig = {
   designTokens: true,
   units: 'px',
   repeatThreshold: 3,
+  trackBy: '',
   accessibilityChecks: true,
   aliases: {},
   mappings: [],
@@ -320,6 +323,17 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     if (typeof v === 'number' && Number.isInteger(v) && v >= 2 && v <= 20) repeatThreshold = v;
     else errors.push('"repeatThreshold" must be an integer between 2 and 20.');
   }
+  let trackBy = b.trackBy;
+  if (raw['trackBy'] !== undefined) {
+    const v = raw['trackBy'];
+    if (
+      typeof v === 'string' &&
+      (v === '' || /^[a-z][A-Za-z0-9]{0,39}$/.test(v)) &&
+      !isReservedIdentifier(v)
+    )
+      trackBy = v;
+    else errors.push('"trackBy" must be empty or a camelCase field name.');
+  }
   const aliases: Record<string, string> = {};
   const rawAliases = raw['aliases'] ?? b.aliases;
   if (isPlainObject(rawAliases)) {
@@ -396,6 +410,7 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     designTokens: pickBool(raw, 'designTokens', b.designTokens, errors),
     units: pickEnum(raw, 'units', ['px', 'rem'], b.units, errors),
     repeatThreshold,
+    trackBy,
     accessibilityChecks: pickBool(raw, 'accessibilityChecks', b.accessibilityChecks, errors),
     aliases,
     mappings,

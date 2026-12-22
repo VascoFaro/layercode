@@ -170,6 +170,37 @@ describe('forms', () => {
     );
     expect(html).toContain('name="darkMode"');
   });
+  it('emits the row from buttons inside repeated rows', () => {
+    const r = gen('inventory-list');
+    const ts = file(r, 'component');
+    const html = file(r, 'template');
+    expect(ts).toContain('@Output() readonly removeRequested = new EventEmitter<InventoryRow>();');
+    expect(html).toContain('(click)="removeRequested.emit(inventoryRow)"');
+    expect(html).toContain('track $index');
+    // The constant action label is template text, not row data.
+    expect(ts).not.toMatch(/label:/);
+    expect(html).toContain('Remove');
+    expect(file(r, 'spec')).toContain(
+      'expect(received).toEqual([component.inventoryRows[0] as InventoryRow]);',
+    );
+  });
+  it('tracks rows by a configured identifier field', () => {
+    const blocks = gen('inventory-list', { trackBy: 'id' });
+    expect(file(blocks, 'template')).toContain('track inventoryRow.id');
+    const dirs = gen('inventory-list', { trackBy: 'id', controlFlow: 'directives' });
+    expect(file(dirs, 'template')).toContain('trackBy: trackInventoryRows');
+    expect(file(dirs, 'component')).toContain(
+      'trackInventoryRows(_index: number, inventoryRow: InventoryRow): string {',
+    );
+    const missing = gen('inventory-list', { trackBy: 'sku' });
+    expect(file(missing, 'template')).toContain('track $index');
+    expect(missing.findings.map((f) => f.rule)).toContain('LC-REPEAT-002');
+  });
+  it('keeps runs of sibling buttons as individual actions', () => {
+    const r = gen('filter-toolbar');
+    expect(file(r, 'component')).toContain('applyClicked');
+    expect(file(r, 'template')).not.toContain('@for');
+  });
   it('handles form submission without navigating the page', () => {
     const plain = gen('login-form');
     expect(file(plain, 'component')).toContain(

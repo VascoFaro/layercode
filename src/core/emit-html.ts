@@ -9,7 +9,7 @@ import type { ViewAttr, ViewElement, ViewNode } from './view';
 
 const ATTR_NAME = /^(?:[*[(])?[A-Za-z][A-Za-z0-9-]*(?:[\])])?$/;
 const EXPR =
-  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\(\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
+  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\((?:[A-Za-z_$][\w$]*)?\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?(?:; trackBy: [A-Za-z_$][\w$]*)?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
 
 export function indentUnit(config: Pick<GeneratorConfig, 'indent'>): string {
   return config.indent === 'tab' ? '\t' : ' '.repeat(config.indent);
@@ -73,14 +73,14 @@ class HtmlWriter {
   private repeat(n: Extract<ViewNode, { type: 'repeat' }>, depth: number): void {
     const pad = this.unit.repeat(depth);
     if (this.flow === 'blocks') {
-      this.lines.push(`${pad}@for (${n.itemVar} of ${n.listExpr}; track $index) {`);
+      this.lines.push(`${pad}@for (${n.itemVar} of ${n.listExpr}; track ${n.track}) {`);
       n.children.forEach((c) => this.node(c, depth + 1));
       this.lines.push(`${pad}}`);
       return;
     }
     const attr: ViewAttr = {
       name: '*ngFor',
-      value: `let ${n.itemVar} of ${n.listExpr}`,
+      value: `let ${n.itemVar} of ${n.listExpr}${n.trackFn ? `; trackBy: ${n.trackFn}` : ''}`,
       kind: 'binding',
     };
     n.children.forEach((c, i) => this.node(c, depth, i === 0 ? [attr] : []));

@@ -28,6 +28,8 @@ export interface InputDef {
 }
 export interface OutputDef {
   name: string;
+  /** Payload type; omitted for outputs that carry no value. */
+  payload?: string;
 }
 /** Submit handling for generated forms. */
 export interface SubmitDef {
@@ -41,6 +43,13 @@ export interface ControlDef {
   key: string;
   type: 'string' | 'boolean';
 }
+/** A generated click handler that the generated spec exercises. */
+export interface ClickTarget {
+  selector: string;
+  output: string;
+  /** For buttons in repeated rows: the list whose first item is the expected payload. */
+  rowOf?: string;
+}
 export interface RepeatDef {
   listName: string;
   itemType: string;
@@ -48,6 +57,10 @@ export interface RepeatDef {
   /** True when the list is exposed as a component input (component mode). */
   asInput: boolean;
   fields: { name: string; values: string[] }[];
+  /** Expression used to track rows; a stable field when one is configured. */
+  track: string;
+  /** `*ngFor` tracking method name, present when rows are tracked by a field. */
+  trackFn?: string;
 }
 export interface TokenDef {
   name: string;
@@ -70,7 +83,7 @@ export interface BuildOutput {
   mode: ResolvedMode;
   findings: Finding[];
   /** Elements that emit an output on click, for generated tests: [className|tag, output]. */
-  clickTargets: { selector: string; output: string }[];
+  clickTargets: ClickTarget[];
   hiddenSkipped: number;
 }
 
@@ -115,6 +128,8 @@ interface Hints {
 
 interface RepeatState {
   itemVar: string;
+  itemType: string;
+  listName: string;
   fields: { name: string; path: number[]; values: string[] }[];
   names: NameRegistry;
   path: number[];
@@ -146,7 +161,7 @@ export class Builder {
   private readonly imports = new Map<string, MappingImport>();
   private readonly tokenDefs = new Map<string, TokenDef>();
   private readonly colorUse = new Map<string, number>();
-  private readonly clickTargets: { selector: string; output: string }[] = [];
+  private readonly clickTargets: ClickTarget[] = [];
   private readonly labelFor = new Map<string, { id: string; text: string }>();
   private repeat: RepeatState | null = null;
   private usesForms = false;
@@ -681,16 +696,25 @@ export class Builder {
     const sem = classify(node, this.config);
     const submit = hints.inForm && (sem.variant === 'primary' || sem.variant === 'submit');
     attrs.unshift({ name: 'type', value: submit ? 'submit' : 'button', kind: 'static' });
-    if (submit || hints.inRepeat) return;
+    if (submit) return;
     const label =
       text?.text?.characters ??
       (children.find((c) => c.type === 'text') as { text: string } | undefined)?.text ??
       node.name;
     const base = `${label}`.trim().slice(0, 40);
-    const name = this.members.member(`${base} clicked`, 'buttonClicked');
+    const row = hints.inRepeat ? this.repeat : null;
+    if (hints.inRepeat && !row) return;
+    const name = this.members.member(`${base} ${row ? 'requested' : 'clicked'}`, 'buttonClicked');
+    const selector = className ? `.${className}` : 'button';
+    if (row) {
+      this.outputs.push({ name, payload: row.itemType });
+      attrs.push({ name: '(click)', value: `${name}.emit(${row.itemVar})`, kind: 'binding' });
+      this.clickTargets.push({ selector, output: name, rowOf: row.listName });
+      return;
+    }
     this.outputs.push({ name });
     attrs.push({ name: '(click)', value: `${name}.emit()`, kind: 'binding' });
-    this.clickTargets.push({ selector: className ? `.${className}` : 'button', output: name });
+    this.clickTargets.push({ selector, output: name });
   }
 
   // ---- children ---------------------------------------------------------------------------
@@ -798,7 +822,15 @@ export class Builder {
       this.signature(ordered[start + n] as IRNode, true, false) === sig
     )
       n += 1;
-    if (n < threshold || first.children.length === 0 || this.hasInteractive(first)) return 1;
+    // A run of sibling buttons is a toolbar of distinct actions, not rows; only rows that
+    // contain buttons become lists.
+    if (
+      n < threshold ||
+      first.children.length === 0 ||
+      classify(first, this.config).role === 'button' ||
+      this.hasBlockingInteractive(first)
+    )
+      return 1;
     return n;
   }
 
@@ -809,6 +841,19 @@ export class Builder {
       sem.mapping !== undefined ||
       INTERACTIVE_ROLES.has(sem.role) ||
       n.children.some((c) => !c.hidden && this.hasInteractive(c))
+    );
+  }
+
+  /**
+   * Rows may contain buttons (they emit the row), but other widgets own per-row state or form
+   * controls, so rows containing them are kept as individual elements.
+   */
+  private hasBlockingInteractive(n: IRNode): boolean {
+    const sem = classify(n, this.config);
+    return (
+      sem.mapping !== undefined ||
+      (INTERACTIVE_ROLES.has(sem.role) && sem.role !== 'button') ||
+      n.children.some((c) => !c.hidden && this.hasBlockingInteractive(c))
     );
   }
 
@@ -829,7 +874,14 @@ export class Builder {
     const itemVar =
       /^[a-z][A-Za-z0-9]*$/.test(camel) && !isReservedIdentifier(camel) ? camel : 'item';
     const listName = this.members.member(plural(itemVar), 'items');
-    const state: RepeatState = { itemVar, fields: [], names: new NameRegistry(), path: [] };
+    const state: RepeatState = {
+      itemVar,
+      itemType,
+      listName,
+      fields: [],
+      names: new NameRegistry(),
+      path: [],
+    };
     this.repeat = state;
     const childPlan = planContainer(first, this.config, this.ctx);
     const view = this.buildNode(first, parentPlan, childPlan, false, { ...hints, inRepeat: true }, [
@@ -837,11 +889,25 @@ export class Builder {
       parentNode.children.indexOf(first),
     ]);
     this.repeat = null;
-    const fields = state.fields.map((f) => ({
+    let fields = state.fields.map((f) => ({
       name: f.name,
       values: items.map((it) => textAtPath(it, f.path.slice(path.length + 1)) ?? ''),
     }));
-    this.repeats.push({ listName, itemType, itemVar, asInput: this.mode === 'component', fields });
+    if (view) fields = this.inlineConstantButtonLabels(view, state.itemVar, fields);
+    const track = this.trackExpression(itemVar, fields, first);
+    const trackFn =
+      track !== '$index' && this.config.controlFlow === 'directives'
+        ? this.members.member(`track ${listName}`, 'trackRow')
+        : undefined;
+    this.repeats.push({
+      listName,
+      itemType,
+      itemVar,
+      asInput: this.mode === 'component',
+      fields,
+      track,
+      ...(trackFn ? { trackFn } : {}),
+    });
     this.finding(
       'LC-REPEAT-001',
       'info',
@@ -854,8 +920,64 @@ export class Builder {
       type: 'repeat',
       itemVar,
       listExpr: this.repeatListExpr(listName),
+      track,
+      ...(trackFn ? { trackFn } : {}),
       children: view ? [view] : [],
     };
+  }
+
+  /**
+   * An action label that is identical in every row ("Remove") is part of the template, not row
+   * data, so it is written as static text and dropped from the item interface.
+   */
+  private inlineConstantButtonLabels(
+    view: ViewNode,
+    itemVar: string,
+    fields: { name: string; values: string[] }[],
+  ): { name: string; values: string[] }[] {
+    const constant = new Map(
+      fields
+        .filter((f) => f.values.length > 1 && f.values.every((v) => v === f.values[0]))
+        .map((f) => [`${itemVar}.${f.name}`, f.values[0] ?? '']),
+    );
+    const used = new Set<string>();
+    const visit = (n: ViewNode, inButton: boolean): void => {
+      if (n.type !== 'element' && n.type !== 'repeat') return;
+      const button = n.type === 'element' && n.tag === 'button';
+      n.children.forEach((c, i) => {
+        if ((inButton || button) && c.type === 'interp' && constant.has(c.expr)) {
+          n.children[i] = { type: 'text', text: constant.get(c.expr) ?? '' };
+          used.add(c.expr);
+        } else visit(c, inButton || button);
+      });
+    };
+    visit(view, false);
+    // Keep the field when the same text is still referenced outside a button.
+    const stillUsed = new Set<string>();
+    const scan = (n: ViewNode): void => {
+      if (n.type === 'interp') stillUsed.add(n.expr);
+      else if (n.type === 'element' || n.type === 'repeat') n.children.forEach(scan);
+    };
+    scan(view);
+    return fields.filter((f) => {
+      const ref = `${itemVar}.${f.name}`;
+      return !used.has(ref) || stillUsed.has(ref);
+    });
+  }
+
+  /** Tracks rows by the configured identifier field; falls back to the index with a finding. */
+  private trackExpression(itemVar: string, fields: { name: string }[], at: IRNode): string {
+    const key = this.config.trackBy;
+    if (!key) return '$index';
+    if (fields.some((f) => f.name === key)) return `${itemVar}.${key}`;
+    this.finding(
+      'LC-REPEAT-002',
+      'warning',
+      `The configured tracking field "${key}" does not exist in this list; rows are tracked by index.`,
+      at,
+      'Name a text layer in the row after the field, or change "trackBy" in the settings.',
+    );
+    return '$index';
   }
 
   private repeatListExpr(listName: string): string {

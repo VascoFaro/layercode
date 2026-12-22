@@ -441,6 +441,31 @@ export const fixtures: Record<string, () => IRDocument> = {
       ]),
     );
   },
+  'inventory-list': () => {
+    resetIds();
+    const row = (name: string, qty: string, y: number) =>
+      node(
+        'Inventory row',
+        'board',
+        { y, w: 360, h: 40, layout: flex({ alignItems: 'center', columnGap: 12 }) },
+        [
+          text('Id', name.slice(0, 3).toUpperCase(), { w: 40 }),
+          text('Name', name, { w: 140 }),
+          text('Quantity', qty, { w: 60 }),
+          node('Button/Remove', 'board', { w: 72, h: 28, fill: '#d93025', layout: flex() }, [
+            text('Label', 'Remove', { color: '#ffffff' }),
+          ]),
+        ],
+      );
+    return doc(
+      node('Inventory', 'board', { w: 360, h: 160, layout: flex({ direction: 'column' }) }, [
+        row('Cable', '12', 0),
+        row('Adapter', '4', 40),
+        row('Monitor', '7', 80),
+        row('Keyboard', '19', 120),
+      ]),
+    );
+  },
   typography: () => {
     resetIds();
     return doc(
