@@ -15,23 +15,23 @@ export class SettingsPageComponent {
 <main class="settings-page">
   <h1 class="settings-page__heading-h1">Settings</h1>
   <div class="settings-page__row-notifications">
-    <label class="settings-page__label">Notifications</label>
+    <label class="settings-page__label" for="settings-page-notifications">Notifications</label>
     <label class="settings-page__checkbox-toggle">
-      <input type="checkbox" name="enabled" />
+      <input type="checkbox" id="settings-page-notifications" name="notifications" />
       <span class="settings-page__checkbox-toggle-label">Enabled</span>
     </label>
   </div>
   <div class="settings-page__row-dark-mode">
-    <label class="settings-page__label-2">Dark mode</label>
+    <label class="settings-page__label-2" for="settings-page-dark-mode">Dark mode</label>
     <label class="settings-page__checkbox-toggle-2">
-      <input type="checkbox" name="enabled2" />
+      <input type="checkbox" id="settings-page-dark-mode" name="darkMode" />
       <span class="settings-page__checkbox-toggle-2-label">Enabled</span>
     </label>
   </div>
   <div class="settings-page__row-auto-save">
-    <label class="settings-page__label-3">Auto-save</label>
+    <label class="settings-page__label-3" for="settings-page-auto-save">Auto-save</label>
     <label class="settings-page__checkbox-toggle-3">
-      <input type="checkbox" name="enabled3" />
+      <input type="checkbox" id="settings-page-auto-save" name="autoSave" />
       <span class="settings-page__checkbox-toggle-3-label">Enabled</span>
     </label>
   </div>

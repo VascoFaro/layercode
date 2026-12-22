@@ -1,6 +1,6 @@
 {
   "name": "layercode",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0-rc.2",
   "private": true,
   "description": "Penpot plugin that inspects designs and generates clean Angular source code.",
   "type": "module",

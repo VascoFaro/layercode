@@ -10,7 +10,8 @@
 - No `eval`, `Function`, `fetch`, XHR, WebSocket, storage, `innerHTML` (tests and ESLint enforce this on `src` and `dist`).
 - Plugin → UI and UI → plugin messages are validated; source tag and sequence numbers; stale messages ignored; UI accepts only `window.parent`; the standalone preview ignores all messages.
 - IR is re-validated in the UI; limits on nodes, depth, string lengths.
-- Output escaping: `escapeTemplateText` (`& < > " ' { } @`, strips control and bidi characters), `tsString`, identifier/class/selector validators, CSS value validators, binding regex.
+- Output escaping. Angular decodes HTML entities before it parses a template, so entity escaping alone cannot neutralise template syntax. `escapeTemplateText` entity-escapes `& < > " '`, writes `@` as `&#64;` and writes each brace as an interpolation of a string literal (`{{ '{' }}`); attribute values with braces are emitted as literal bindings (`templateStringLiteral`); control and bidi characters are stripped. Plus `tsString`, identifier/class/selector validators, CSS value validators and an allow-list regex for binding expressions.
+- Run-time verification: hostile fixtures are compiled and rendered under a strict CSP by `npm run compat*`; any evaluated expression fails the run (this is how an entity-decoding bug was found and fixed, see engineering-decisions.md).
 - Configuration: strict validator, forbidden keys, size cap, import path policy.
 - ZIP: rejects path traversal, absolute paths, executable types, duplicates, oversized archives.
 - Read-only access to Penpot data; selection is never modified (the only action is selecting a layer on user click in Inspect).

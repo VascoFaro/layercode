@@ -70,6 +70,8 @@ export interface BuildOutput {
 }
 
 const CONTROL_ROLES = new Set<Role>(['input', 'select', 'textarea']);
+/** Controls that a preceding label can name in addition to their own label text. */
+const LABELLABLE_ROLES = new Set<Role>([...CONTROL_ROLES, 'checkbox']);
 const TEXT_WIDGETS = new Set<Role>([
   'button',
   'heading',
@@ -853,7 +855,7 @@ export class Builder {
       if (!next || n.hidden || next.hidden) return;
       const nr = classify(n, this.config).role;
       const cr = classify(next, this.config).role;
-      if (nr !== 'label' || !CONTROL_ROLES.has(cr)) return;
+      if (nr !== 'label' || !LABELLABLE_ROLES.has(cr)) return;
       const text = n.kind === 'text' ? n.text?.characters : this.singleText(n)?.text?.characters;
       if (!text) return;
       const id = this.ids.unique(`${this.block}-${kebabCase(text).slice(0, 30) || 'field'}`);
@@ -1031,11 +1033,14 @@ export class Builder {
           ? 'choice'
           : (hints.parentName as string)
         : labelText || node.name;
+    // A preceding label ("Notifications") names the setting better than the inline text ("On").
+    const pair = role === 'radio' ? undefined : this.labelFor.get(node.id);
     const key =
       role === 'radio'
         ? this.radioKey(groupName)
-        : this.members.member(labelText || sem.variant || node.name, 'option');
+        : this.members.member(pair?.text || labelText || sem.variant || node.name, 'option');
     const inputAttrs: ViewAttr[] = [{ name: 'type', value: role, kind: 'static' }];
+    if (pair) inputAttrs.push({ name: 'id', value: pair.id, kind: 'static' });
     if (role === 'radio') {
       inputAttrs.push(
         { name: 'name', value: key, kind: 'static' },

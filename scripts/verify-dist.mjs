@@ -32,6 +32,11 @@ if (!html.includes("connect-src 'none'")) problems.push('CSP must contain connec
 if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(html)) problems.push('inline script found in ui.html');
 if (/\s(href|src)=["']https?:/i.test(html)) problems.push('remote reference in ui.html');
 
+for (const f of ['ui.css', 'icon.svg']) {
+  const text = readFileSync(join(dist, f), 'utf8');
+  if (/@import|url\(\s*['"]?(https?:)?\/\//i.test(text)) problems.push(`${f}: remote reference`);
+  if (/<script|\son[a-z]+=|href=["']https?:/i.test(text)) problems.push(`${f}: active content`);
+}
 for (const f of ['plugin.js', 'ui.js']) {
   const text = readFileSync(join(dist, f), 'utf8');
   for (const pat of [

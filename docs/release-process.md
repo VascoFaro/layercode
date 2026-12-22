@@ -1,6 +1,6 @@
 # Release process
 
-1. `npm run validate` (needs `compat/angular` installed) and, with a browser available, `REQUIRE_BROWSER=1 npm test`.
+1. `npm run validate` (needs `compat/angular` and `compat/angular-current` installed) and, with a browser available, `REQUIRE_BROWSER=1 npm test`.
 2. Update `package.json` version, `CHANGELOG.md`, and `docs/validation-results.md`.
 3. Commit; `npm run release` produces `release/` with the plugin zip, source archive (of `HEAD`), runtime and development CycloneDX SBOMs and `SHA256SUMS`. The plugin zip is reproducible (checked: two consecutive runs are byte-identical).
 4. Perform the manual Penpot checks in testing.md.

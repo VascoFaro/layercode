@@ -1,7 +1,7 @@
 # Contributing
 
-1. Use Node 20 or newer. Install with `npm ci` (and `npm ci` inside `compat/angular` for compatibility runs).
-2. Run `npm run validate` before opening a change. It runs typecheck, lint, format check, tests with coverage, the compatibility compile, the build, dist verification and an audit.
+1. Use Node 20 or newer. Install with `npm ci`, and `npm ci` inside `compat/angular` and `compat/angular-current` for the generated-code checks.
+2. Run `npm run validate` before opening a change. It runs typecheck, lint, format check, tests with coverage, the generated-code checks on both Angular environments, the build, dist verification and an audit.
 3. Add tests with every behaviour change. Generator changes update the snapshots in `tests/__snapshots__`; review those diffs deliberately.
 4. Keep `src/core` free of Penpot and DOM dependencies.
 5. Treat all design data as untrusted input. See [docs/security-model.md](docs/security-model.md).

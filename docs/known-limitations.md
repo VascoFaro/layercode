@@ -7,8 +7,7 @@
 - Penpot tokens API is not mapped to design tokens.
 - Settings are not persisted; import/export only. Config schema v1 has no migrations.
 - Inferred layout is heuristic; wrong guesses are reported as findings, not hidden.
-- Generated specs are compiled but not run.
-- Angular output was compiled only against the 18.2 baseline.
+- Generated output is compiled and run against Angular 18.2 and 22.3 only; majors 19–21 are inferred from those two.
 - Selections above 2000 nodes or depth 32 are truncated with a notice.
 - The preview mode in a plain browser uses a built-in sample and is not a substitute for Penpot.
 - No licence has been selected.

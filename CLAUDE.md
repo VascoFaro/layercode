@@ -10,18 +10,18 @@ Offline Penpot plugin: selection → versioned IR → deterministic Angular sour
 - `src/penpot` – adapter (`extract`), message protocol, plugin controller, bootstrap.
 - `src/ui` – inspector UI (plain DOM, `textContent` only).
 - `tests` – unit, snapshot (`tests/__snapshots__`), performance, offline-guard and Chromium E2E tests. `tests/fixtures.ts` are synthetic designs.
-- `compat/angular` – pinned Angular toolchain used only to compile generated output (`npm run compat`).
+- `compat/angular`, `compat/angular-current` – pinned Angular toolchains (baseline and current) used only to compile, run and render generated output.
 - `scripts` – build, serve, compat, bench, verify-dist, release, validate.
 
 ## Commands
 
-`npm ci` · `npm run typecheck` · `npm run lint` · `npm run format` · `npm test` · `npm run test:coverage` · `npm run compat` (needs `npm ci` in `compat/angular`) · `npm run build` · `npm run verify:dist` · `npm run bench` · `npm run release` · `npm run validate`.
+`npm ci` · `npm run typecheck` · `npm run lint` · `npm run format` · `npm test` · `npm run test:coverage` · `npm run compat` / `compat:current` / `compat:portable` (need `npm ci` in `compat/angular` and `compat/angular-current`) · `npm run build` · `npm run verify:dist` · `npm run bench` · `npm run release` · `npm run validate`.
 
 ## Rules that must not be broken
 
 1. Everything written in English; generic neutral examples only; no organisation, customer or personal references.
 2. README never states Angular version numbers; versions live in docs, manifests and tests.
-3. Design text and names are untrusted: always pass through `src/core/security.ts` escapers/validators. No `innerHTML`, `eval`, `fetch`, storage, remote URLs (enforced by tests and ESLint).
+3. Design text and names are untrusted: always pass through `src/core/security.ts` escapers/validators. Remember Angular decodes HTML entities before parsing templates: entity-escaped braces are NOT safe; use the escapers. No `innerHTML`, `eval`, `fetch`, storage, remote URLs (enforced by tests and ESLint).
 4. Output must be deterministic: sorted keys, no timestamps, no randomness.
 5. Permissions stay `content:read` unless documented in `docs/security-model.md`.
 6. Never weaken or delete tests to get green; never claim validation without evidence in `docs/validation-results.md`.

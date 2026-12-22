@@ -162,6 +162,14 @@ describe('forms', () => {
     expect(html).toContain('autocomplete="current-password"');
     expect(html).toContain('id="login-form-password"');
   });
+  it('associates a preceding label with a checkbox and names the control after it', () => {
+    const html = file(gen('settings-page'), 'template');
+    expect(html).toContain('for="settings-page-notifications"');
+    expect(html).toContain(
+      '<input type="checkbox" id="settings-page-notifications" name="notifications" />',
+    );
+    expect(html).toContain('name="darkMode"');
+  });
   it('handles form submission without navigating the page', () => {
     const plain = gen('login-form');
     expect(file(plain, 'component')).toContain(

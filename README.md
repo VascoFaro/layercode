@@ -18,6 +18,8 @@ Release candidate. The generator, inspector UI and Penpot adapter are implemente
 - Maps design components to your own Angular components through a validated JSON configuration.
 - Exports a deterministic ZIP, or copies individual files.
 
+Every generated variant in the test suite is compiled with strict template checking, its generated unit tests are run in a headless browser, and each component is rendered under a strict Content Security Policy without network access. This runs against both an older supported Angular release and the current one; see [docs/angular-compatibility.md](docs/angular-compatibility.md).
+
 ## Install (development build)
 
 ```bash

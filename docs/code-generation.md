@@ -7,28 +7,48 @@ Output per selection (names follow `fileNaming`):
 - `<name>.component.spec.ts` (when `generateTests` is on)
 - optionally `quality-report.md`, `quality-report.json` and `layercode.config.json` (export mode "component with reports").
 
-Guarantees:
+## Guarantees
 
 - Deterministic: identical input and configuration produce identical bytes.
-- All text, attributes, class names and CSS values are escaped or validated; see [security-model.md](security-model.md).
-- Templates use semantic elements; `@` and braces in design text are escaped so they cannot start control flow or interpolation.
-- Classes follow BEM (`block__element--modifier`); identical rules are consolidated; SCSS uses nesting.
+- Design text can never become template syntax. Angular decodes HTML entities before parsing templates, so escaping alone is not enough:
+  - `& < > " '` are entity-escaped and `@` is written as `&#64;` (rendered as text);
+  - literal braces are written as interpolations of string literals (`{{ '{' }}`), so no `{{ }}`, block or ICU expression can form;
+  - attribute values containing braces become literal bindings, e.g. `[attr.placeholder]="'…'"` (inputs of mapped components use `[input]`).
+- TypeScript strings go through `tsString`; identifiers, class names, selectors and CSS values are validated.
+- Generated code passes `ngc` with strict templates and extended diagnostics, its specs pass, and it renders under a strict CSP. See [angular-compatibility.md](angular-compatibility.md).
 
-Known gaps: images and icons are placeholders (no asset export), only the first fill is used, and generated code is a starting point that needs review. See [known-limitations.md](known-limitations.md).
+## Shape of the output
 
-Example (excerpt, from a synthetic login form):
+- OnPush change detection; `styleUrl`; BEM class names (`block__element--modifier`); identical rules consolidated; SCSS nesting.
+- Semantic elements: headings, labels bound to inputs with `for`/`id`, `type` and `autocomplete` on inputs, `type="button"`/`type="submit"` on buttons.
+- Buttons outside forms emit a named output (`saveClicked`) and get a spec that clicks them.
+- Forms always handle submission so the page never navigates: plain forms emit `submitted` and cancel the native submit; with Reactive Forms the component exposes a typed `FormGroup`, `(ngSubmit)` and a typed value interface:
 
-```html
-<form class="login-form">
-  <h1 class="login-form__heading-h1">Sign in</h1>
-  <label class="login-form__label-email" for="login-form-email">Email</label>
-  <input
-    class="login-form__input-email"
-    type="email"
-    id="login-form-email"
-    autocomplete="email"
-    name="email"
-  />
-  <button class="login-form__button-primary" type="submit">Sign in</button>
-</form>
+```ts
+export interface LoginFormValue {
+  readonly email: string;
+  readonly password: string;
+  readonly rememberMe: boolean;
+}
+
+export class LoginFormComponent {
+  readonly submitted = output<LoginFormValue>();
+
+  readonly form = new FormGroup({
+    email: new FormControl<string>('', { nonNullable: true }),
+    password: new FormControl<string>('', { nonNullable: true }),
+    rememberMe: new FormControl<boolean>(false, { nonNullable: true }),
+  });
+
+  onSubmit(): void {
+    this.submitted.emit(this.form.getRawValue());
+  }
+}
 ```
+
+- Repeated siblings become a typed, readonly list rendered with `@for` (or `*ngFor`).
+- NgModule output: the module declares and exports the component and imports what the template needs; the spec imports the module.
+
+## Known gaps
+
+Images and icons are placeholders (no asset export), only the first fill is used, layout inference is heuristic, and dimensions are fixed unless `responsive` is `fluid`. Generated code is a reviewed starting point, not a finished feature. See [known-limitations.md](known-limitations.md).

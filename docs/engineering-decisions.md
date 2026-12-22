@@ -9,7 +9,13 @@
 7. **Interactive subtrees are excluded from repeat folding** so repeated buttons stay real buttons.
 8. **Time-budgeted, NaN-safe extraction.** `Date.now` may be unusable in the plugin sandbox (assumed), so a NaN comparison never truncates and the scheduler is injectable.
 9. **CSP caught an inline-style bug** in the semantic tree view; the UI now uses the CSSOM only.
-10. **Angular baseline only in compat environment.** No runtime Angular dependency; README never names versions.
+10. **Angular versions only in test environments.** No runtime Angular dependency; README never names versions. A baseline environment (oldest supported) and a current environment are pinned side by side.
+11. **Generated code is executed, not only compiled.** Compiling with `ngc` proved insufficient: the generated specs run in Chromium and every component renders under a CSP without eval. Running the output found four real issues that compilation could not: an entity-decoding template injection, NgModule specs that failed under AOT, forms that navigated the page on submit, and NgModule output that would break on targets where components default to standalone.
+12. **Literal braces as string-literal interpolations.** Angular decodes HTML entities before it parses interpolations, so `&#123;&#123;` is not an escape. `{{ '{' }}` is the only form that is inert in every Angular version tested.
+
+## Release-candidate review (template injection)
+
+Running the generated components under a CSP without eval showed that design text such as `{{ constructor.constructor('alert(1)')() }}` was executed by the generated app: Angular decoded the `&#123;&#123;` entities back into an interpolation evaluated against the component (code execution in the user's application). The earlier static review had missed it because it reasoned about HTML escaping rather than Angular's parser. Fixed in `src/core/security.ts` and `src/core/emit-html.ts`; regression coverage: unit tests on the decoded template, snapshots, and the strict-render check that compares hostile text character for character in both Angular environments.
 
 ## Internal audit (M14) findings and actions
 
