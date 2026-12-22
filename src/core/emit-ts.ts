@@ -107,9 +107,16 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
     );
   }
+  const boundModels = [...new Set(out.repeats.flatMap((r) => (r.model ? [r.model] : [])))];
+  if (boundModels.length > 0)
+    L.add(
+      0,
+      importSpec(boundModels, './models', (s) => tsString(s, q)),
+    );
   L.add(0);
 
   for (const r of out.repeats) {
+    if (r.model) continue;
     L.add(0, `export interface ${r.itemType} {`);
     for (const f of r.fields) L.add(1, `readonly ${f.name}: string;`);
     L.add(0, '}');
@@ -158,13 +165,23 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       return `${u}{ ${props.join(', ')} },`;
     });
     const type = `readonly ${r.itemType}[]`;
+    if (!rows || rows.length === 0) {
+      members.push([
+        r.asInput
+          ? signals
+            ? `readonly ${r.listName} = input<${type}>([]);`
+            : `@Input() ${r.listName}: ${type} = [];`
+          : `readonly ${r.listName}: ${type} = [];`,
+      ]);
+      continue;
+    }
     const head = r.asInput
       ? signals
         ? `readonly ${r.listName} = input<${type}>([`
         : `@Input() ${r.listName}: ${type} = [`
       : `readonly ${r.listName}: ${type} = [`;
     const tail = r.asInput && signals ? ']);' : '];';
-    members.push([head, ...(rows ?? []), tail]);
+    members.push([head, ...rows, tail]);
   }
   for (const o of out.outputs) {
     members.push([
@@ -194,7 +211,7 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   for (const r of out.repeats) {
     if (!r.trackFn) continue;
     members.push([
-      `${r.trackFn}(_index: number, ${r.itemVar}: ${r.itemType}): string {`,
+      `${r.trackFn}(_index: number, ${r.itemVar}: ${r.itemType}): ${r.model ? 'string | number' : 'string'} {`,
       `${u}return ${r.itemVar}.${r.track.split('.')[1]};`,
       '}',
     ]);
@@ -276,7 +293,7 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     ...new Set(
       out.clickTargets.flatMap((t) => {
         const list = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;
-        return list ? [list.itemType] : [];
+        return list && !list.model ? [list.itemType] : [];
       }),
     ),
   ].sort();
@@ -312,6 +329,8 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
   L.add(2, 'expect(component).toBeTruthy();');
   L.add(1, '});');
   for (const t of out.clickTargets) {
+    // Bound lists carry no sample rows, so there is nothing to click in the default fixture.
+    if (t.rowOf && out.repeats.find((r) => r.listName === t.rowOf)?.model) continue;
     L.add(0);
     L.add(1, `it(${tsString(`should emit ${t.output} when clicked`, q)}, () => {`);
     const rowList = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;

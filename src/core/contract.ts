@@ -10,6 +10,15 @@ import { GENERATED_SYMBOLS } from './config';
 
 export type StringFormat = 'date' | 'date-time' | 'id' | 'email' | 'uri' | 'uuid';
 
+const STRING_FORMATS: ReadonlySet<string> = new Set([
+  'date',
+  'date-time',
+  'id',
+  'email',
+  'uri',
+  'uuid',
+]);
+
 export type TypeRef = (
   | {
       kind: 'string';
@@ -132,8 +141,21 @@ function validateType(t: unknown, depth: number, path: string, errors: string[])
     return;
   }
   const o = t as Record<string, unknown>;
+  if (o.nullable !== undefined && typeof o.nullable !== 'boolean')
+    errors.push(`${path}: nullable must be a boolean`);
   switch (o.kind) {
     case 'string':
+      if (o.enum !== undefined) {
+        if (
+          !Array.isArray(o.enum) ||
+          o.enum.length > CONTRACT_LIMITS.maxEnumValues ||
+          o.enum.some((v) => typeof v !== 'string' || v.length > 120)
+        )
+          errors.push(`${path}: enum must be a list of short strings`);
+      }
+      if (o.format !== undefined && !STRING_FORMATS.has(o.format as string))
+        errors.push(`${path}: unknown string format`);
+      return;
     case 'number':
     case 'boolean':
     case 'unknown':
@@ -164,7 +186,11 @@ function validateType(t: unknown, depth: number, path: string, errors: string[])
         const q = p as Record<string, unknown> | null;
         if (!q || typeof q.name !== 'string' || q.name.length === 0 || q.name.length > 120)
           errors.push(`${path}.properties[${i}]: invalid name`);
-        else validateType(q.type, depth + 1, `${path}.${q.name}`, errors);
+        else {
+          if (typeof q.required !== 'boolean' || typeof q.readonly !== 'boolean')
+            errors.push(`${path}.${q.name}: required and readonly must be booleans`);
+          validateType(q.type, depth + 1, `${path}.${q.name}`, errors);
+        }
       });
       return;
     }
@@ -290,4 +316,118 @@ export function inferFromSample(sample: unknown, rootName: string): Contract {
 
 function singular(name: string): string {
   return name.length > 3 && name.endsWith('s') ? name.slice(0, -1) : `${name}Item`;
+}
+
+const isRec = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Validates an untrusted contract value (e.g. from imported settings). */
+export function parseContract(raw: unknown): { contract: Contract; errors: string[] } {
+  const bad = (m: string): { contract: Contract; errors: string[] } => ({
+    contract: emptyContract(),
+    errors: [m],
+  });
+  if (!isRec(raw)) return bad('"contract" must be an object.');
+  if (raw.version !== 1) return bad('"contract.version" must be 1.');
+  if (!Array.isArray(raw.models) || !Array.isArray(raw.operations) || !Array.isArray(raw.warnings))
+    return bad('"contract" needs models, operations and warnings arrays.');
+  if (raw.models.length > CONTRACT_LIMITS.maxModels) return bad('Too many models.');
+  if (raw.operations.length > CONTRACT_LIMITS.maxOperations) return bad('Too many operations.');
+  const models: Model[] = [];
+  for (const m of raw.models) {
+    if (!isRec(m) || typeof m.name !== 'string' || !isRec(m.type))
+      return bad('Invalid model entry.');
+    models.push({
+      name: m.name,
+      type: m.type as unknown as TypeRef,
+      ...(typeof m.description === 'string' ? { description: m.description.slice(0, 200) } : {}),
+    });
+  }
+  const operations: Operation[] = [];
+  const param = (p: unknown): Parameter | null =>
+    isRec(p) && typeof p.name === 'string' && p.name.length <= 120 && isRec(p.type)
+      ? { name: p.name, type: p.type as unknown as TypeRef, required: p.required === true }
+      : null;
+  for (const o of raw.operations) {
+    if (
+      !isRec(o) ||
+      typeof o.id !== 'string' ||
+      typeof o.path !== 'string' ||
+      !['get', 'post', 'put', 'patch', 'delete'].includes(o.method as string) ||
+      !Array.isArray(o.pathParams) ||
+      !Array.isArray(o.queryParams)
+    )
+      return bad('Invalid operation entry.');
+    const pp = o.pathParams.map(param);
+    const qp = o.queryParams.map(param);
+    if (pp.includes(null) || qp.includes(null)) return bad('Invalid operation parameter.');
+    if (
+      (o.body !== undefined && !isRec(o.body)) ||
+      (o.response !== undefined && !isRec(o.response))
+    )
+      return bad('Invalid operation body or response.');
+    operations.push({
+      id: o.id,
+      method: o.method as HttpMethod,
+      path: o.path,
+      pathParams: pp as Parameter[],
+      queryParams: qp as Parameter[],
+      ...(o.body ? { body: o.body as unknown as TypeRef } : {}),
+      ...(o.response ? { response: o.response as unknown as TypeRef } : {}),
+    });
+  }
+  const contract: Contract = {
+    version: 1,
+    models,
+    operations,
+    warnings: raw.warnings.filter((w): w is string => typeof w === 'string').slice(0, 200),
+  };
+  const errors = validateContract(contract);
+  return errors.length > 0 ? { contract: emptyContract(), errors } : { contract, errors: [] };
+}
+
+/** Resolves a model's object properties (following one level of alias refs). */
+export function objectProperties(contract: Contract, type: TypeRef): Property[] | null {
+  let t = type;
+  for (let i = 0; i < 8; i++) {
+    if (t.kind === 'object') return t.properties;
+    if (t.kind !== 'ref') return null;
+    const name = t.name;
+    const m = contract.models.find((x) => x.name === name);
+    if (!m) return null;
+    t = m.type;
+  }
+  return null;
+}
+
+export interface ResolvedPath {
+  /** Template-safe expression suffix such as `address?.city`. */
+  expr: string;
+  type: TypeRef;
+  /** True when any segment is optional or nullable. */
+  maybeMissing: boolean;
+}
+
+/**
+ * Resolves a controlled property path ("address.city") against a model. Only identifier
+ * segments are accepted; no indexing, calls or arbitrary expressions exist.
+ */
+export function resolvePropertyPath(
+  contract: Contract,
+  model: string,
+  path: string,
+): ResolvedPath | null {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,5}$/.test(path)) return null;
+  let current: TypeRef = { kind: 'ref', name: model };
+  let expr = '';
+  let maybe = false;
+  for (const seg of path.split('.')) {
+    const props = objectProperties(contract, current);
+    const p = props?.find((x) => x.name === seg);
+    if (!p) return null;
+    expr += `${expr === '' ? '' : maybe ? '?.' : '.'}${seg}`;
+    if (!p.required || p.type.nullable) maybe = true;
+    current = p.type;
+  }
+  return { expr, type: current, maybeMissing: maybe };
 }

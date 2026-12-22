@@ -2,8 +2,11 @@ import {
   GENERATED_SYMBOLS,
   type ComponentMapping,
   type GeneratorConfig,
+  type ListBinding,
   type MappingImport,
 } from './config';
+import { resolvePropertyPath, type Contract } from './contract';
+import { renderType } from './models';
 import type { Finding } from './findings';
 import type { IRDocument, IRNode } from './ir';
 import { planContainer, placementDecls, type ContainerPlan } from './layout';
@@ -61,6 +64,8 @@ export interface RepeatDef {
   track: string;
   /** `*ngFor` tracking method name, present when rows are tracked by a field. */
   trackFn?: string;
+  /** Contract model the rows are typed with; no sample data or row interface is generated. */
+  model?: string;
 }
 export interface TokenDef {
   name: string;
@@ -87,6 +92,7 @@ export interface BuildOutput {
   hiddenSkipped: number;
 }
 
+const PRIMITIVE: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
 const CONTROL_ROLES = new Set<Role>(['input', 'select', 'textarea']);
 /** Controls that a preceding label can name in addition to their own label text. */
 const LABELLABLE_ROLES = new Set<Role>([...CONTROL_ROLES, 'checkbox']);
@@ -127,6 +133,8 @@ interface Hints {
 }
 
 interface RepeatState {
+  /** Binding-driven payload for row buttons; whole item when absent. */
+  emit?: { type: string; expr: string };
   itemVar: string;
   itemType: string;
   listName: string;
@@ -183,6 +191,7 @@ export class Builder {
     this.types.reserve(`${typeName.replace(/Component$/, '')}Module`);
     for (const s of GENERATED_SYMBOLS) this.types.reserve(s);
     for (const m of config.mappings) if (m.import) this.types.reserve(m.import.symbol);
+    for (const m of config.contract?.models ?? []) this.types.reserve(m.name);
     this.members.reserve('form');
     this.members.reserve('onSubmit');
     this.ctx = {
@@ -707,8 +716,12 @@ export class Builder {
     const name = this.members.member(`${base} ${row ? 'requested' : 'clicked'}`, 'buttonClicked');
     const selector = className ? `.${className}` : 'button';
     if (row) {
-      this.outputs.push({ name, payload: row.itemType });
-      attrs.push({ name: '(click)', value: `${name}.emit(${row.itemVar})`, kind: 'binding' });
+      this.outputs.push({ name, payload: row.emit?.type ?? row.itemType });
+      attrs.push({
+        name: '(click)',
+        value: `${name}.emit(${row.emit?.expr ?? row.itemVar})`,
+        kind: 'binding',
+      });
       this.clickTargets.push({ selector, output: name, rowOf: row.listName });
       return;
     }
@@ -866,10 +879,10 @@ export class Builder {
   ): ViewNode {
     const first = items[0] as IRNode;
     const base = isGenericName(first.name) ? 'item' : first.name;
-    const itemType = this.types.type(
-      GENERATED_SYMBOLS.has(pascalCase(base)) ? `${base} item` : base,
-      'Item',
-    );
+    const binding = this.config.contract ? this.config.bindings[first.name] : undefined;
+    const itemType =
+      binding?.model ??
+      this.types.type(GENERATED_SYMBOLS.has(pascalCase(base)) ? `${base} item` : base, 'Item');
     const camel = camelCase(base) || 'item';
     const itemVar =
       /^[a-z][A-Za-z0-9]*$/.test(camel) && !isReservedIdentifier(camel) ? camel : 'item';
@@ -882,6 +895,10 @@ export class Builder {
       names: new NameRegistry(),
       path: [],
     };
+    if (binding && binding.emit === 'property' && this.config.contract) {
+      const r = resolvePropertyPath(this.config.contract, binding.model, binding.emitProperty);
+      if (r) state.emit = { type: renderType(r.type), expr: `${itemVar}.${r.expr}` };
+    }
     this.repeat = state;
     const childPlan = planContainer(first, this.config, this.ctx);
     const view = this.buildNode(first, parentPlan, childPlan, false, { ...hints, inRepeat: true }, [
@@ -894,7 +911,20 @@ export class Builder {
       values: items.map((it) => textAtPath(it, f.path.slice(path.length + 1)) ?? ''),
     }));
     if (view) fields = this.inlineConstantButtonLabels(view, state.itemVar, fields);
-    const track = this.trackExpression(itemVar, fields, first);
+    let track: string;
+    if (binding && this.config.contract) {
+      if (view) this.bindFields(view, itemVar, binding, fields, first);
+      fields = [];
+      track = binding.trackBy ? `${itemVar}.${binding.trackBy}` : '$index';
+      if (!binding.trackBy)
+        this.finding(
+          'LC-REPEAT-002',
+          'info',
+          `The list "${listName}" is bound to "${binding.model}" without a tracking property; rows are tracked by index.`,
+          first,
+          'Set "trackBy" in the binding to a stable identifier property.',
+        );
+    } else track = this.trackExpression(itemVar, fields, first);
     const trackFn =
       track !== '$index' && this.config.controlFlow === 'directives'
         ? this.members.member(`track ${listName}`, 'trackRow')
@@ -907,6 +937,7 @@ export class Builder {
       fields,
       track,
       ...(trackFn ? { trackFn } : {}),
+      ...(binding ? { model: binding.model } : {}),
     });
     this.finding(
       'LC-REPEAT-001',
@@ -924,6 +955,55 @@ export class Builder {
       ...(trackFn ? { trackFn } : {}),
       children: view ? [view] : [],
     };
+  }
+
+  /**
+   * Rewrites row interpolations to contract property paths. A field without a valid primitive
+   * mapping keeps the design's sample text as static content so the output still compiles.
+   */
+  private bindFields(
+    view: ViewNode,
+    itemVar: string,
+    binding: ListBinding,
+    fields: { name: string; values: string[] }[],
+    at: IRNode,
+  ): void {
+    const contract = this.config.contract as Contract;
+    const map = new Map<string, string | null>();
+    for (const f of fields) {
+      const path = binding.fields[f.name] ?? f.name;
+      const r = resolvePropertyPath(contract, binding.model, path);
+      const ok = r && PRIMITIVE.has(r.type.kind) && r.type.kind !== 'unknown';
+      map.set(`${itemVar}.${f.name}`, ok ? `${itemVar}.${r.expr}` : null);
+      if (!ok)
+        this.finding(
+          'LC-BIND-002',
+          'warning',
+          `The row field "${f.name}" has no matching property in "${binding.model}"; the design text is kept as static content.`,
+          at,
+          `Map "${f.name}" to a model property in the binding's "fields".`,
+        );
+    }
+    const sample = new Map(fields.map((f) => [`${itemVar}.${f.name}`, f.values[0] ?? '']));
+    const visit = (n: ViewNode): void => {
+      if (n.type !== 'element' && n.type !== 'repeat') return;
+      n.children.forEach((c, i) => {
+        if (c.type === 'interp' && map.has(c.expr)) {
+          const to = map.get(c.expr);
+          n.children[i] = to
+            ? { type: 'interp', expr: to }
+            : { type: 'text', text: sample.get(c.expr) ?? '' };
+        } else visit(c);
+      });
+    };
+    visit(view);
+    this.finding(
+      'LC-BIND-001',
+      'info',
+      `The list is bound to the model "${binding.model}"; no sample data was generated.`,
+      at,
+      'Provide the items from your data source through the input.',
+    );
   }
 
   /**

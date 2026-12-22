@@ -1,6 +1,6 @@
 # Configuration
 
-Settings are edited in the settings dialog and can be imported/exported as JSON (schema version 1). Nothing is persisted automatically. Unknown keys, forbidden keys (such as `__proto__`), oversized files (over 256 KiB) and invalid values are rejected with a message.
+Settings are edited in the settings dialog and can be imported/exported as JSON (schema version 1). Nothing is persisted automatically. Unknown keys, forbidden keys (such as `__proto__`), oversized files (over 1 MiB) and invalid values are rejected with a message.
 
 | Key                            | Values                                                                                                   | Default          |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------- | ---------------- |

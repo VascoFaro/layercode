@@ -69,8 +69,16 @@ const ROLE_LABEL: Record<GeneratedFile['role'], string> = {
   component: 'TypeScript',
   module: 'Module',
   spec: 'Tests',
+  model: 'Models',
 };
-const ROLE_ORDER: GeneratedFile['role'][] = ['template', 'style', 'component', 'module', 'spec'];
+const ROLE_ORDER: GeneratedFile['role'][] = [
+  'template',
+  'style',
+  'component',
+  'module',
+  'spec',
+  'model',
+];
 
 // ---- theme -----------------------------------------------------------------------------------
 

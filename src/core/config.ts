@@ -1,4 +1,5 @@
 import { isReservedIdentifier, isSafeIdentifier } from './security';
+import { parseContract, resolvePropertyPath, type Contract } from './contract';
 
 export const CONFIG_SCHEMA_VERSION = 1 as const;
 /** Input names that would emit event handlers or raw markup attributes. */
@@ -6,7 +7,7 @@ export const CONFIG_SCHEMA_VERSION = 1 as const;
 export const GENERATED_MEMBERS: ReadonlySet<string> = new Set(['form', 'onSubmit', 'submitted']);
 const FORBIDDEN_INPUTS =
   /^(on[a-z]|srcdoc$|href$|src$|action$|formaction$|style$|innerhtml$|outerhtml$|xlink)/i;
-export const MAX_CONFIG_BYTES = 256 * 1024;
+export const MAX_CONFIG_BYTES = 1024 * 1024;
 
 /** Symbols generated files import from Angular; user mappings and generated types must not reuse them. */
 export const GENERATED_SYMBOLS: ReadonlySet<string> = new Set([
@@ -50,6 +51,19 @@ export interface ComponentMapping {
   projectText: boolean;
 }
 
+/** Declarative binding of a repeated row (matched by its layer name) to a contract model. */
+export interface ListBinding {
+  /** Name of a model in `contract`. */
+  model: string;
+  /** Row field (text layer name) → model property path, e.g. { "title": "address.city" }. */
+  fields: Record<string, string>;
+  /** Top-level primitive model property used to track rows; index tracking when empty. */
+  trackBy: string;
+  /** What row buttons emit: the whole item, or one primitive property of it. */
+  emit: 'item' | 'property';
+  emitProperty: string;
+}
+
 export interface GeneratorConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   profile: ProfileName;
@@ -78,6 +92,12 @@ export interface GeneratorConfig {
   /** Maps custom layer-name prefixes to built-in roles, e.g. { "Btn": "Button" }. */
   aliases: Record<string, string>;
   mappings: ComponentMapping[];
+  /** Data contract used for models and bindings; null when none is configured. */
+  contract: Contract | null;
+  /** Existing project models: model name → module specifier (not regenerated). */
+  modelImports: Record<string, string>;
+  /** Row layer name → binding. */
+  bindings: Record<string, ListBinding>;
   importPolicy: { allowedPrefixes: string[] };
 }
 
@@ -106,6 +126,9 @@ export const DEFAULT_CONFIG: GeneratorConfig = {
   accessibilityChecks: true,
   aliases: {},
   mappings: [],
+  contract: null,
+  modelImports: {},
+  bindings: {},
   importPolicy: { allowedPrefixes: ['./', '../', '@'] },
 };
 
@@ -152,7 +175,7 @@ function isPlainObject(v: unknown): v is Obj {
 }
 
 function hasForbiddenKey(v: unknown, depth = 0): boolean {
-  if (depth > 8) return true;
+  if (depth > 40) return true;
   if (Array.isArray(v)) return v.some((x) => hasForbiddenKey(x, depth + 1));
   if (isPlainObject(v)) {
     return Object.keys(v).some((k) => FORBIDDEN_KEYS.has(k) || hasForbiddenKey(v[k], depth + 1));
@@ -275,6 +298,74 @@ function parseMapping(
   };
 }
 
+const PRIMITIVE_KINDS = new Set(['string', 'number', 'boolean']);
+
+function parseBinding(
+  layer: string,
+  raw: unknown,
+  contract: Contract | null,
+  errors: string[],
+): ListBinding | null {
+  const at = `bindings["${layer.slice(0, 40)}"]`;
+  if (layer.length === 0 || layer.length > 120) {
+    errors.push(`${at}: the layer name must be 1-120 characters.`);
+    return null;
+  }
+  if (!isPlainObject(raw) || typeof raw['model'] !== 'string') {
+    errors.push(`${at} must be an object with a "model".`);
+    return null;
+  }
+  if (!contract) {
+    errors.push(`${at} needs a data contract.`);
+    return null;
+  }
+  const model = raw['model'];
+  if (!contract.models.some((m) => m.name === model)) {
+    errors.push(`${at}.model "${model.slice(0, 40)}" is not in the contract.`);
+    return null;
+  }
+  const fields: Record<string, string> = {};
+  const rawFields = raw['fields'] ?? {};
+  if (!isPlainObject(rawFields)) {
+    errors.push(`${at}.fields must be an object.`);
+    return null;
+  }
+  for (const [f, path] of Object.entries(rawFields)) {
+    if (typeof path !== 'string' || !resolvePropertyPath(contract, model, path)) {
+      errors.push(`${at}.fields.${f.slice(0, 40)} must be a property path of "${model}".`);
+      return null;
+    }
+    fields[f] = path;
+  }
+  const primitiveProp = (name: unknown, what: string): string | null => {
+    if (name === undefined || name === '') return '';
+    const r = typeof name === 'string' ? resolvePropertyPath(contract, model, name) : null;
+    if (!r || name === null || typeof name !== 'string' || name.includes('.')) {
+      errors.push(`${at}.${what} must be a top-level property of "${model}".`);
+      return null;
+    }
+    if (!PRIMITIVE_KINDS.has(r.type.kind) || r.type.nullable || r.maybeMissing) {
+      errors.push(`${at}.${what} must be a required, non-null string, number or boolean.`);
+      return null;
+    }
+    return name;
+  };
+  const trackBy = primitiveProp(raw['trackBy'], 'trackBy');
+  if (trackBy === null) return null;
+  const emit = raw['emit'] === undefined ? 'item' : raw['emit'];
+  if (emit !== 'item' && emit !== 'property') {
+    errors.push(`${at}.emit must be "item" or "property".`);
+    return null;
+  }
+  const emitProperty = primitiveProp(raw['emitProperty'], 'emitProperty');
+  if (emitProperty === null) return null;
+  if (emit === 'property' && emitProperty === '') {
+    errors.push(`${at}.emitProperty is required when emit is "property".`);
+    return null;
+  }
+  return { model, fields, trackBy, emit, emitProperty };
+}
+
 /**
  * Validates untrusted configuration. Unknown keys produce warnings, invalid values produce
  * errors and fall back to defaults; the returned config is always safe to use.
@@ -377,6 +468,36 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     });
   } else errors.push('"mappings" must be an array.');
 
+  let contract: Contract | null = b.contract;
+  if (raw['contract'] !== undefined) {
+    if (raw['contract'] === null) contract = null;
+    else {
+      const r = parseContract(raw['contract']);
+      if (r.errors.length > 0) errors.push(...r.errors.slice(0, 10).map((e) => `contract: ${e}`));
+      else contract = r.contract;
+    }
+  }
+  const modelImports: Record<string, string> = {};
+  const rawImports = raw['modelImports'] ?? b.modelImports;
+  if (isPlainObject(rawImports)) {
+    for (const [k, v] of Object.entries(rawImports)) {
+      if (!/^[A-Z][A-Za-z0-9]*$/.test(k) || GENERATED_SYMBOLS.has(k))
+        errors.push(`modelImports.${k} is not a valid model name.`);
+      else if (typeof v !== 'string' || !isImportAllowed(v, policy))
+        errors.push(`modelImports.${k} is rejected by the import policy.`);
+      else modelImports[k] = v;
+    }
+  } else errors.push('"modelImports" must be an object.');
+  const bindings: Record<string, ListBinding> = {};
+  const rawBindings = raw['bindings'] ?? b.bindings;
+  if (isPlainObject(rawBindings)) {
+    if (Object.keys(rawBindings).length > 100) errors.push('At most 100 bindings are supported.');
+    for (const [k, v] of Object.entries(rawBindings).slice(0, 100)) {
+      const parsed = parseBinding(k, v, contract, errors);
+      if (parsed) bindings[k] = parsed;
+    }
+  } else errors.push('"bindings" must be an object.');
+
   const config: GeneratorConfig = {
     schemaVersion: CONFIG_SCHEMA_VERSION,
     profile: pickEnum(
@@ -414,6 +535,9 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     accessibilityChecks: pickBool(raw, 'accessibilityChecks', b.accessibilityChecks, errors),
     aliases,
     mappings,
+    contract,
+    modelImports,
+    bindings,
     importPolicy: policy,
   };
   return { config, errors, warnings };

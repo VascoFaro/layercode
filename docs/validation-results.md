@@ -34,3 +34,9 @@ The GitHub Actions workflow has run on GitHub. For commit `53423ca` on `main`, a
 
 - Penpot itself: simulated by a fake host in `tests/plugin.test.ts`; screenshots are in preview mode. The manual procedure in testing.md has not been performed.
 - Angular majors 19–21 were not compiled separately.
+
+## M17-M22 evidence (this iteration)
+
+- 299 unit tests pass; eslint, prettier and tsc are clean.
+- `compat` on Angular 18.2 and 22.3: 122 cases, 170 specs, 122 strict renders each pass, 0 network requests. The cases include contract-bound lists with `models.ts`.
+- Real Penpot: **not verified**. An isolated Penpot could not be started because container image pulls were refused (Docker Hub rate limit; mirror host blocked by the network policy).

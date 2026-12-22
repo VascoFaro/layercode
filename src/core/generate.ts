@@ -2,13 +2,14 @@ import { Builder, type BuildOutput, type ResolvedMode } from './build';
 import type { GeneratorConfig } from './config';
 import { emitHtml } from './emit-html';
 import { emitStyles } from './emit-style';
+import { emitModels } from './models';
 import { emitComponent, emitModule, emitSpec, resolveNames, type Names } from './emit-ts';
 import { dedupeFindings, sortFindings, type Finding } from './findings';
 import type { IRDocument } from './ir';
 import { analyzeQuality } from './quality';
 import { safeBlockName } from './registry';
 
-export type FileRole = 'template' | 'style' | 'component' | 'module' | 'spec';
+export type FileRole = 'template' | 'style' | 'component' | 'module' | 'spec' | 'model';
 
 export interface GeneratedFile {
   path: string;
@@ -83,6 +84,12 @@ export function generate(req: GenerateRequest): GenerationResult {
       language: 'typescript',
       role: 'spec',
     });
+  }
+  const models = config.contract
+    ? emitModels(config.contract, { imports: config.modelImports })
+    : null;
+  if (models) {
+    files.push({ path: 'models.ts', content: models, language: 'typescript', role: 'model' });
   }
   const extra: Finding[] = [];
   const requested = req.componentName?.trim();

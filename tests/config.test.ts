@@ -17,7 +17,7 @@ describe('parseConfig', () => {
   it('rejects non-objects, bad JSON and oversized input', () => {
     expect(parseConfig(42).errors).toHaveLength(1);
     expect(parseConfigJson('{nope').errors).toContain('Configuration is not valid JSON.');
-    expect(parseConfigJson(' '.repeat(300_000)).errors).toContain(
+    expect(parseConfigJson(' '.repeat(1_100_000)).errors).toContain(
       'Configuration file is too large.',
     );
   });

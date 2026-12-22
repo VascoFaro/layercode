@@ -9,7 +9,13 @@ import type { ViewAttr, ViewElement, ViewNode } from './view';
 
 const ATTR_NAME = /^(?:[*[(])?[A-Za-z][A-Za-z0-9-]*(?:[\])])?$/;
 const EXPR =
-  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\((?:[A-Za-z_$][\w$]*)?\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?(?:; trackBy: [A-Za-z_$][\w$]*)?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
+  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\((?:[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)?\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?(?:; trackBy: [A-Za-z_$][\w$]*)?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
+
+const INTERP = /^[A-Za-z_$][\w$]*(?:\(\))?(?:\??\.[A-Za-z_$][\w$]*)*$/;
+function checkInterp(expr: string): string {
+  if (!INTERP.test(expr)) throw new Error(`Unsafe interpolation expression: ${expr}`);
+  return expr;
+}
 
 export function indentUnit(config: Pick<GeneratorConfig, 'indent'>): string {
   return config.indent === 'tab' ? '\t' : ' '.repeat(config.indent);
@@ -35,7 +41,7 @@ function inlineChildren(children: ViewNode[]): string | null {
   const parts: string[] = [];
   for (const c of children) {
     if (c.type === 'text') parts.push(escapeTemplateText(c.text));
-    else if (c.type === 'interp') parts.push(`{{ ${c.expr} }}`);
+    else if (c.type === 'interp') parts.push(`{{ ${checkInterp(c.expr)} }}`);
     else if (c.type === 'br') parts.push('<br />');
     else return null;
   }
@@ -57,7 +63,7 @@ class HtmlWriter {
         this.lines.push(pad + escapeTemplateText(n.text));
         return;
       case 'interp':
-        this.lines.push(`${pad}{{ ${n.expr} }}`);
+        this.lines.push(`${pad}{{ ${checkInterp(n.expr)} }}`);
         return;
       case 'br':
         this.lines.push(`${pad}<br />`);

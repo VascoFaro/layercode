@@ -7,6 +7,7 @@ import {
 import { generate } from '../src/core/generate';
 import { fixtureNames, fixtures } from '../tests/fixtures';
 import { mappedFixture } from '../tests/mapped';
+import { boundConfig } from '../tests/bound';
 
 export interface CompatCase {
   id: string;
@@ -58,6 +59,15 @@ export function buildCases(angularMajor: AngularMajor = 18): {
           files: r.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })),
         });
       }
+      const bound = generate({
+        document: fixtures['inventory-list']!(),
+        config: boundConfig(config),
+      });
+      const boundId = `bound-inventory--${arch}--${v.suffix}`;
+      cases.push({
+        id: boundId,
+        files: bound.files.map((f) => ({ path: `${boundId}/${f.path}`, content: f.content })),
+      });
       const mapped = generate({
         document: mappedFixture(),
         config: { ...config, ...mappedFixture.config(config) },
