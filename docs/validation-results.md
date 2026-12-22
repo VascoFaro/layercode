@@ -40,3 +40,7 @@ The GitHub Actions workflow has run on GitHub. For commit `53423ca` on `main`, a
 - 299 unit tests pass; eslint, prettier and tsc are clean.
 - `compat` on Angular 18.2 and 22.3: 122 cases, 170 specs, 122 strict renders each pass, 0 network requests. The cases include contract-bound lists with `models.ts`.
 - Real Penpot: **not verified**. An isolated Penpot could not be started because container image pulls were refused (Docker Hub rate limit; mirror host blocked by the network policy).
+
+## Final run for 0.1.0-rc.3
+
+`REQUIRE_BROWSER=1 npm run validate`: typecheck, lint, format, tests with coverage (338 tests including 15 browser tests; statements 92.09%, branches 84.98%), compat on both Angular environments (134 cases, 242 specs, 134 strict renders each, 0 network requests), default output on the current environment, build, verify:dist and both npm audits all pass. The `--major 18` run on the current environment also passes. Coverage is lower than the previous candidate because the new UI panel and integration emitters are covered mainly by compat and browser tests.
