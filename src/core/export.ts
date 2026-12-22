@@ -1,6 +1,7 @@
 import type { GeneratorConfig } from './config';
 import { serializeConfig } from './config';
 import type { GenerationResult } from './generate';
+import { buildManifest, manifestJson, MANIFEST_FILE } from './manifest';
 import { qualityReportJson, qualityReportMarkdown } from './report';
 import { isSafeFileName } from './security';
 import { createZip, type ZipEntry } from './zip';
@@ -19,8 +20,13 @@ export function exportEntries(
     return { path: `${dir}/${f.path}`, content: f.content };
   });
   if (mode === 'component-with-reports') {
+    const configText = serializeConfig(config);
     entries.push(
-      { path: `${dir}/layercode.config.json`, content: serializeConfig(config) },
+      { path: `${dir}/layercode.config.json`, content: configText },
+      {
+        path: `${dir}/${MANIFEST_FILE}`,
+        content: manifestJson(buildManifest(result.files, config, configText)),
+      },
       { path: `${dir}/quality-report.json`, content: qualityReportJson(result) },
       { path: `${dir}/quality-report.md`, content: qualityReportMarkdown(result) },
     );
