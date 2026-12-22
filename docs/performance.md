@@ -28,6 +28,6 @@ Measured with `npm run bench` (generator and ZIP export only; Penpot extraction 
 |   1000 |         12.76 |            0.37 |          61889 |
 |   2000 |          21.1 |            0.67 |         122857 |
 
-These numbers show how the pipeline scales, not real-design behaviour. The 2000-layer row is the selection limit. Memory was not measured reliably (garbage-collection noise dominated), so no memory figure is claimed. Bundle sizes: `plugin.js` 16 KB, `ui.js` 218 KB, `ui.css` 8 KB (check `npm run build`).
+These numbers show how the pipeline scales, not real-design behaviour. The 2000-layer row is the selection limit. Memory was not measured reliably (garbage-collection noise dominated), so no memory figure is claimed. Bundle sizes: `plugin.js` 16 KB, `ui.js` 255 KB, `ui.css` 8 KB (check `npm run build`).
 
 Not measured here: Penpot extraction time, UI rendering time in a real Penpot panel, listener leaks over repeated open/close (covered by unit tests with a fake host only).
