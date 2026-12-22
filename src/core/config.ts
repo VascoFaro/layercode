@@ -1,6 +1,9 @@
 import { isSafeIdentifier } from './security';
 
 export const CONFIG_SCHEMA_VERSION = 1 as const;
+/** Input names that would emit event handlers or raw markup attributes. */
+const FORBIDDEN_INPUTS =
+  /^(on[a-z]|srcdoc$|href$|src$|action$|formaction$|style$|innerhtml$|outerhtml$|xlink)/i;
 export const MAX_CONFIG_BYTES = 256 * 1024;
 
 export type Architecture = 'ngmodule' | 'standalone';
@@ -196,10 +199,14 @@ function parseMapping(
       for (const [k, v] of Object.entries(raw['inputs'])) {
         if (!/^[a-z][A-Za-z0-9]*$/.test(k))
           errors.push(`${at}.inputs.${k} is not a valid input name.`);
+        else if (FORBIDDEN_INPUTS.test(k))
+          errors.push(
+            `${at}.inputs.${k} is not allowed (event handlers and raw-markup attributes).`,
+          );
         else if (typeof v === 'string' && v.length <= 200) inputs[k] = v;
-        else if (typeof v === 'number' && Number.isFinite(v)) inputs[k] = v;
+        else if (typeof v === 'number' && /^-?\d+(\.\d+)?$/.test(String(v))) inputs[k] = v;
         else if (typeof v === 'boolean') inputs[k] = v;
-        else errors.push(`${at}.inputs.${k} must be a string, finite number or boolean.`);
+        else errors.push(`${at}.inputs.${k} must be a string, plain decimal number or boolean.`);
       }
     }
   }

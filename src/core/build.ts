@@ -4,7 +4,13 @@ import type { IRDocument, IRNode } from './ir';
 import { planContainer, placementDecls, type ContainerPlan } from './layout';
 import { humanize, nameLabel, NameRegistry } from './registry';
 import { classify, isGenericName, looksInteractive, type Role, type Semantic } from './semantic';
-import { camelCase, kebabCase, pascalCase, escapeTemplateText } from './security';
+import {
+  camelCase,
+  kebabCase,
+  pascalCase,
+  escapeTemplateText,
+  isReservedIdentifier,
+} from './security';
 import { appearanceDecls, textColor, typographyDecls, type StyleCtx } from './style';
 import type { Decl, StyleRule, ViewAttr, ViewElement, ViewNode } from './view';
 
@@ -777,7 +783,8 @@ export class Builder {
     const base = isGenericName(first.name) ? 'item' : first.name;
     const itemType = this.types.type(base, 'Item');
     const camel = camelCase(base) || 'item';
-    const itemVar = /^[a-z][A-Za-z0-9]*$/.test(camel) ? camel : 'item';
+    const itemVar =
+      /^[a-z][A-Za-z0-9]*$/.test(camel) && !isReservedIdentifier(camel) ? camel : 'item';
     const listName = this.members.member(plural(itemVar), 'items');
     const state: RepeatState = { itemVar, fields: [], names: new NameRegistry(), path: [] };
     this.repeat = state;

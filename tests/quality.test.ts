@@ -166,4 +166,13 @@ describe('quality reports', () => {
     expect(md).toContain('- Fix:');
     expect(qualityReportMarkdown({ ...r, findings: [] })).toContain('No findings.');
   });
+  it('neutralises untrusted element names in Markdown reports', () => {
+    const f = r.findings[0]!;
+    const md = qualityReportMarkdown({
+      ...r,
+      findings: [{ ...f, nodeName: 'x\n\n# Injected\n<img src=x onerror=1>' }],
+    });
+    expect(md).not.toMatch(/^# Injected/m);
+    expect(md).not.toMatch(/(^|[^\\])<img/);
+  });
 });

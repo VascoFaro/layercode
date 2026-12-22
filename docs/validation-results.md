@@ -2,18 +2,18 @@
 
 All results below come from runs in the development container on the dates and versions shown; nothing is simulated except where stated.
 
-| Check                                                     | Result                                                                                                                                            |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx tsc --noEmit` (TypeScript 5.9.3, strict)             | pass                                                                                                                                              |
-| `npm run lint`                                            | pass                                                                                                                                              |
-| `npm run format`                                          | pass                                                                                                                                              |
-| `npm test`                                                | 14 files, 274 tests passed (including 13 Chromium E2E tests with the system Chromium)                                                             |
-| `npm run test:coverage`                                   | statements 96.72%, branches 90.27%, functions 97.31%, lines 98.44% (thresholds 90/80/90/90)                                                       |
-| `npm run compat` (Angular 18.2.14, TS 5.5.4, Sass 1.83.4) | 110 cases, `ngc` pass, `sass` pass, 0 failures. `ngc` was shown to fail on an injected invalid binding, so it does detect template errors         |
-| `npm run build` + `verify:dist`                           | pass; `dist/` holds exactly 8 files; permissions `["content:read"]`; no forbidden patterns                                                        |
-| `npm audit` (root, after installing dev toolchain)        | 0 vulnerabilities at time of run                                                                                                                  |
-| `npm run bench`                                           | see performance.md                                                                                                                                |
-| `npm run release`                                         | produced plugin zip, source archive, two CycloneDX SBOMs, `SHA256SUMS`; runtime SBOM lists no components; plugin zip reproducible across two runs |
+| Check                                                     | Result                                                                                                                                                               |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx tsc --noEmit` (TypeScript 5.9.3, strict)             | pass                                                                                                                                                                 |
+| `npm run lint`                                            | pass                                                                                                                                                                 |
+| `npm run format`                                          | pass                                                                                                                                                                 |
+| `npm test`                                                | 14 files, 278 tests passed (including 13 Chromium E2E tests with the system Chromium)                                                                                |
+| `npm run test:coverage`                                   | statements 96.72%, branches 90.27%, functions 97.31%, lines 98.44% (thresholds 90/80/90/90)                                                                          |
+| `npm run compat` (Angular 18.2.14, TS 5.5.4, Sass 1.83.4) | 110 cases (re-run after audit fixes), `ngc` pass, `sass` pass, 0 failures. `ngc` was shown to fail on an injected invalid binding, so it does detect template errors |
+| `npm run build` + `verify:dist`                           | pass; `dist/` holds exactly 8 files; permissions `["content:read"]`; no forbidden patterns                                                                           |
+| `npm audit` (root, after installing dev toolchain)        | 0 vulnerabilities at time of run                                                                                                                                     |
+| `npm run bench`                                           | see performance.md                                                                                                                                                   |
+| `npm run release`                                         | produced plugin zip, source archive, two CycloneDX SBOMs, `SHA256SUMS`; runtime SBOM lists no components; plugin zip reproducible across two runs                    |
 
 ## Simulated or not verified
 

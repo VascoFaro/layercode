@@ -300,7 +300,21 @@ export function createSettings(
           return;
         }
         void file.text().then((text) => {
-          const r = parseConfigJson(text, DEFAULT_CONFIG);
+          // The import policy is a local trust decision: an imported file may not widen it.
+          let safeText = text;
+          try {
+            const parsed: unknown = JSON.parse(text);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              delete (parsed as Record<string, unknown>)['importPolicy'];
+              safeText = JSON.stringify(parsed);
+            }
+          } catch {
+            /* parseConfigJson reports the syntax error */
+          }
+          const r = parseConfigJson(safeText, {
+            ...DEFAULT_CONFIG,
+            importPolicy: getConfig().importPolicy,
+          });
           if (r.errors.length) status.textContent = `Not imported: ${r.errors.join(' ')}`;
           else {
             setConfig(r.config);
