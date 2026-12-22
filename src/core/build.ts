@@ -190,6 +190,9 @@ export class Builder {
     this.types.reserve(typeName);
     this.types.reserve(`${typeName.replace(/Component$/, '')}Module`);
     for (const s of GENERATED_SYMBOLS) this.types.reserve(s);
+    const stem = typeName.replace(/Component$/, '');
+    for (const suffix of ['Container', 'ContainerComponent', 'ApiService', 'MockApiService'])
+      this.types.reserve(`${stem}${suffix}`);
     for (const m of config.mappings) if (m.import) this.types.reserve(m.import.symbol);
     for (const m of config.contract?.models ?? []) this.types.reserve(m.name);
     this.members.reserve('form');

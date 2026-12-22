@@ -244,6 +244,9 @@ globalThis.afterEach(() => {
   for (const fixture of fixtures.splice(0)) {
     const rootEl = fixture.nativeElement.firstElementChild;
     if (!rootEl) continue;
+    // Containers carry no stylesheet of their own.
+    const def = fixture.componentRef.componentType.ɵcmp;
+    if (!def || !def.styles || def.styles.length === 0) continue;
     if (getComputedStyle(rootEl).boxSizing !== 'border-box') fail('component stylesheet was not applied');
     if (rootEl.getBoundingClientRect().width <= 0) fail('rendered root element has no width');
   }
@@ -302,8 +305,14 @@ jasmine.getEnv().addReporter({
     .sort();
   caseDirs.forEach((dir, i) => {
     const files = readdirSync(join(out, dir));
+    // The presentation component: not a spec, module, model, API/service, mock or container file.
     const comp = files.find(
-      (f) => f.endsWith('.js') && !f.endsWith('.spec.js') && !f.endsWith('.module.js'),
+      (f) =>
+        f.endsWith('.js') &&
+        !/(\.spec|\.module|\.service|-container(\.component)?|-mock|^models|^api-config)\.js$/.test(
+          f,
+        ) &&
+        !/^(models|api-config)\.js$/.test(f),
     );
     const mod = files.find((f) => f.endsWith('.module.js'));
     if (!comp) return;

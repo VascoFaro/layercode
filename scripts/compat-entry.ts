@@ -28,6 +28,17 @@ export class ButtonComponent {
 }
 `;
 
+const STUB_STOCK_SERVICE = `import { Injectable } from '@angular/core';
+import { Observable, of } from 'rxjs';
+
+@Injectable({ providedIn: 'root' })
+export class StockService {
+  list(): Observable<never[]> {
+    return of([]);
+  }
+}
+`;
+
 const variants: { suffix: string; patch: Partial<GeneratorConfig> }[] = [
   { suffix: 'plain', patch: {} },
   { suffix: 'forms-signals', patch: { reactiveForms: true, signals: true } },
@@ -68,6 +79,26 @@ export function buildCases(angularMajor: AngularMajor = 18): {
         id: boundId,
         files: bound.files.map((f) => ({ path: `${boundId}/${f.path}`, content: f.content })),
       });
+      for (const [label, integration] of [
+        ['generated', { strategy: 'generated-service', operation: 'listStock' }],
+        [
+          'existing',
+          {
+            strategy: 'existing-service',
+            serviceClass: 'StockService',
+            serviceImport: '../ui/stock.service',
+            serviceMethod: 'list',
+          },
+        ],
+      ] as const) {
+        const cfg = boundConfig({ ...config, mode: 'component' }, { integration });
+        const r = generate({ document: fixtures['inventory-list']!(), config: cfg });
+        const cid = `integrated-${label}--${arch}--${v.suffix}`;
+        cases.push({
+          id: cid,
+          files: r.files.map((f) => ({ path: `${cid}/${f.path}`, content: f.content })),
+        });
+      }
       const mapped = generate({
         document: mappedFixture(),
         config: { ...config, ...mappedFixture.config(config) },
@@ -79,5 +110,11 @@ export function buildCases(angularMajor: AngularMajor = 18): {
       });
     }
   }
-  return { cases, stubs: [{ path: 'ui/button.component.ts', content: STUB_BUTTON }] };
+  return {
+    cases,
+    stubs: [
+      { path: 'ui/button.component.ts', content: STUB_BUTTON },
+      { path: 'ui/stock.service.ts', content: STUB_STOCK_SERVICE },
+    ],
+  };
 }

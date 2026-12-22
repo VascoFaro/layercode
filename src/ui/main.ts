@@ -28,6 +28,7 @@ interface State {
   exportMode: ExportMode;
   view: View;
   fileRole: GeneratedFile['role'];
+  filePath: string | null;
   live: boolean;
   result: GenerationResult | null;
   error: string | null;
@@ -48,6 +49,7 @@ const state: State = {
   exportMode: 'component',
   view: 'code',
   fileRole: 'template',
+  filePath: null,
   live: true,
   result: null,
   error: null,
@@ -70,6 +72,9 @@ const ROLE_LABEL: Record<GeneratedFile['role'], string> = {
   module: 'Module',
   spec: 'Tests',
   model: 'Models',
+  integration: 'Integration',
+  'integration-spec': 'Integration tests',
+  'integration-template': 'Container HTML',
 };
 const ROLE_ORDER: GeneratedFile['role'][] = [
   'template',
@@ -202,7 +207,12 @@ function downloadBlob(name: string, data: BlobPart, type: string): void {
 
 function currentFile(): GeneratedFile | null {
   const files = state.result?.files ?? [];
-  return files.find((f) => f.role === state.fileRole) ?? files[0] ?? null;
+  return (
+    files.find((f) => f.path === state.filePath) ??
+    files.find((f) => f.role === state.fileRole) ??
+    files[0] ??
+    null
+  );
 }
 
 function renderAll(): void {
@@ -228,10 +238,14 @@ function renderTabs(): void {
   const bar = $('file-tabs');
   clear(bar);
   bar.hidden = state.view !== 'code';
-  ROLE_ORDER.forEach((role) => {
-    const f = files.find((x) => x.role === role);
-    if (!f) return;
-    const selected = currentFile()?.role === role;
+  const current = currentFile();
+  const ordered = ROLE_ORDER.flatMap((role) =>
+    files.filter((x) => x.role === role).sort((a, b) => a.path.localeCompare(b.path)),
+  );
+  ordered.forEach((f) => {
+    const role = f.role;
+    const unique = files.filter((x) => x.role === role).length === 1;
+    const selected = current?.path === f.path;
     bar.append(
       h(
         'button',
@@ -245,10 +259,11 @@ function renderTabs(): void {
           title: f.path,
           onclick: () => {
             state.fileRole = role;
+            state.filePath = f.path;
             renderAll();
           },
         },
-        ROLE_LABEL[role],
+        unique ? ROLE_LABEL[role] : f.path,
       ),
     );
   });

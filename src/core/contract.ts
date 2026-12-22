@@ -207,7 +207,11 @@ export function validateContract(c: Contract): string[] {
   if (c.operations.length > CONTRACT_LIMITS.maxOperations) errors.push('Too many operations.');
   const names = new Set<string>();
   for (const m of c.models) {
-    if (!/^[A-Z][A-Za-z0-9]*$/.test(m.name) || RESERVED_TYPES.has(m.name))
+    if (
+      !/^[A-Z][A-Za-z0-9]*$/.test(m.name) ||
+      RESERVED_TYPES.has(m.name) ||
+      GENERATED_SYMBOLS.has(m.name)
+    )
       errors.push(`Model "${m.name}" has an invalid type name.`);
     if (names.has(m.name)) errors.push(`Model "${m.name}" is defined twice.`);
     names.add(m.name);

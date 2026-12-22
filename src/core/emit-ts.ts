@@ -238,15 +238,21 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   return L.toString();
 }
 
-export function emitModule(out: BuildOutput, names: Names, config: GeneratorConfig): string {
+export function emitModule(
+  out: BuildOutput,
+  names: Names,
+  config: GeneratorConfig,
+  container: { className: string; file: string } | null = null,
+): string {
   const q: "'" | '"' = config.quote === 'single' ? "'" : '"';
   const u = indentUnit(config);
   const L = new Lines(u);
   const ng: string[] = [];
-  if (out.usesNgFor) ng.push('CommonModule');
+  const needsCommon = out.usesNgFor || (container !== null && config.controlFlow === 'directives');
+  if (needsCommon) ng.push('CommonModule');
   if (out.usesForms) ng.push('ReactiveFormsModule');
   ng.push(...out.imports.map((i) => i.symbol));
-  if (out.usesNgFor)
+  if (needsCommon)
     L.add(
       0,
       importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)),
@@ -270,11 +276,17 @@ export function emitModule(out: BuildOutput, names: Names, config: GeneratorConf
     0,
     importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
   );
+  if (container)
+    L.add(
+      0,
+      importSpec([container.className], `./${stripExt(container.file)}`, (s) => tsString(s, q)),
+    );
   L.add(0);
+  const declared = [names.className, ...(container ? [container.className] : [])].join(', ');
   L.add(0, '@NgModule({');
-  L.add(1, `declarations: [${names.className}],`);
+  L.add(1, `declarations: [${declared}],`);
   if (ng.length) L.add(1, `imports: [${ng.join(', ')}],`);
-  L.add(1, `exports: [${names.className}],`);
+  L.add(1, `exports: [${declared}],`);
   L.add(0, '})');
   L.add(0, `export class ${names.moduleName} {}`);
   return L.toString();

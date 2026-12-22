@@ -24,6 +24,13 @@ export const GENERATED_SYMBOLS: ReadonlySet<string> = new Set([
   'Output',
   'ReactiveFormsModule',
   'TestBed',
+  'DestroyRef',
+  'HttpClient',
+  'HttpParams',
+  'Injectable',
+  'InjectionToken',
+  'Observable',
+  'HttpTestingController',
 ]);
 
 /** Angular major versions the generator can target. */
@@ -64,6 +71,39 @@ export interface ListBinding {
   emitProperty: string;
 }
 
+export type IntegrationStrategy = 'presentation' | 'existing-service' | 'generated-service';
+
+/** Optional data-loading container around a component whose list is bound to a model. */
+export interface IntegrationConfig {
+  /** presentation (default): no container; existing-service: call your service; generated-service: generate an HttpClient service. */
+  strategy: IntegrationStrategy;
+  /** Contract operation that loads the bound list (generated-service). */
+  operation: string;
+  /** Existing service class, module specifier and no-argument method (existing-service). */
+  serviceClass: string;
+  serviceImport: string;
+  serviceMethod: string;
+  /** Emit deterministic mock rows (and a mock service for generated-service). */
+  mocks: boolean;
+  /** Visible, configurable state labels. */
+  labels: { loading: string; empty: string; error: string; retry: string };
+}
+
+export const DEFAULT_INTEGRATION: IntegrationConfig = {
+  strategy: 'presentation',
+  operation: '',
+  serviceClass: '',
+  serviceImport: '',
+  serviceMethod: '',
+  mocks: true,
+  labels: {
+    loading: 'Loading…',
+    empty: 'Nothing to show',
+    error: 'Something went wrong',
+    retry: 'Retry',
+  },
+};
+
 export interface GeneratorConfig {
   schemaVersion: typeof CONFIG_SCHEMA_VERSION;
   profile: ProfileName;
@@ -98,6 +138,7 @@ export interface GeneratorConfig {
   modelImports: Record<string, string>;
   /** Row layer name → binding. */
   bindings: Record<string, ListBinding>;
+  integration: IntegrationConfig;
   importPolicy: { allowedPrefixes: string[] };
 }
 
@@ -129,6 +170,7 @@ export const DEFAULT_CONFIG: GeneratorConfig = {
   contract: null,
   modelImports: {},
   bindings: {},
+  integration: DEFAULT_INTEGRATION,
   importPolicy: { allowedPrefixes: ['./', '../', '@'] },
 };
 
@@ -296,6 +338,99 @@ function parseMapping(
     ...(imp ? { import: imp } : {}),
     projectText,
   };
+}
+
+function hasControlChars(v: string): boolean {
+  for (let i = 0; i < v.length; i++) if (v.charCodeAt(i) < 32) return true;
+  return false;
+}
+
+function parseIntegration(
+  raw: unknown,
+  base: IntegrationConfig,
+  contract: Contract | null,
+  policy: { allowedPrefixes: string[] },
+  errors: string[],
+): IntegrationConfig {
+  if (raw === undefined) return base;
+  if (!isPlainObject(raw)) {
+    errors.push('"integration" must be an object.');
+    return base;
+  }
+  const out: IntegrationConfig = { ...base, labels: { ...base.labels } };
+  const known = new Set([
+    'strategy',
+    'operation',
+    'serviceClass',
+    'serviceImport',
+    'serviceMethod',
+    'mocks',
+    'labels',
+  ]);
+  for (const k of Object.keys(raw))
+    if (!known.has(k)) errors.push(`integration.${k} is not a known setting.`);
+  out.strategy = pickEnum(
+    raw,
+    'strategy',
+    ['presentation', 'existing-service', 'generated-service'],
+    base.strategy,
+    errors,
+  );
+  out.mocks = pickBool(raw, 'mocks', base.mocks, errors);
+  const operation = raw['operation'];
+  if (operation !== undefined) {
+    if (
+      typeof operation === 'string' &&
+      (operation === '' || contract?.operations.some((o) => o.id === operation))
+    )
+      out.operation = operation;
+    else errors.push('integration.operation must name an operation of the contract.');
+  }
+  const cls = raw['serviceClass'];
+  if (cls !== undefined) {
+    if (
+      typeof cls === 'string' &&
+      (cls === '' || (/^[A-Z][A-Za-z0-9]{0,60}$/.test(cls) && !GENERATED_SYMBOLS.has(cls)))
+    )
+      out.serviceClass = cls;
+    else errors.push('integration.serviceClass must be a PascalCase class name.');
+  }
+  const method = raw['serviceMethod'];
+  if (method !== undefined) {
+    if (
+      typeof method === 'string' &&
+      (method === '' || (isSafeIdentifier(method) && /^[a-z]/.test(method)))
+    )
+      out.serviceMethod = method;
+    else errors.push('integration.serviceMethod must be a camelCase method name.');
+  }
+  const from = raw['serviceImport'];
+  if (from !== undefined) {
+    if (typeof from === 'string' && (from === '' || isImportAllowed(from, policy)))
+      out.serviceImport = from;
+    else errors.push('integration.serviceImport is rejected by the import policy.');
+  }
+  if (raw['labels'] !== undefined) {
+    if (!isPlainObject(raw['labels'])) errors.push('integration.labels must be an object.');
+    else {
+      for (const [k, v] of Object.entries(raw['labels'])) {
+        if (!(k in base.labels)) errors.push(`integration.labels.${k} is not a known label.`);
+        else if (typeof v !== 'string' || v.trim() === '' || v.length > 80 || hasControlChars(v))
+          errors.push(`integration.labels.${k} must be 1-80 characters of plain text.`);
+        else (out.labels as Record<string, string>)[k] = v;
+      }
+    }
+  }
+  if (
+    out.strategy === 'existing-service' &&
+    (!out.serviceClass || !out.serviceImport || !out.serviceMethod)
+  )
+    errors.push(
+      'integration "existing-service" needs serviceClass, serviceImport and serviceMethod.',
+    );
+  if (out.strategy === 'generated-service' && !out.operation)
+    errors.push('integration "generated-service" needs an operation from the contract.');
+  return out;
 }
 
 const PRIMITIVE_KINDS = new Set(['string', 'number', 'boolean']);
@@ -498,6 +633,8 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     }
   } else errors.push('"bindings" must be an object.');
 
+  const integration = parseIntegration(raw['integration'], b.integration, contract, policy, errors);
+
   const config: GeneratorConfig = {
     schemaVersion: CONFIG_SCHEMA_VERSION,
     profile: pickEnum(
@@ -538,6 +675,7 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     contract,
     modelImports,
     bindings,
+    integration,
     importPolicy: policy,
   };
   return { config, errors, warnings };

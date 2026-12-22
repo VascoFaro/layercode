@@ -3,13 +3,23 @@ import type { GeneratorConfig } from './config';
 import { emitHtml } from './emit-html';
 import { emitStyles } from './emit-style';
 import { emitModels } from './models';
+import { emitIntegration } from './emit-integration';
 import { emitComponent, emitModule, emitSpec, resolveNames, type Names } from './emit-ts';
 import { dedupeFindings, sortFindings, type Finding } from './findings';
 import type { IRDocument } from './ir';
 import { analyzeQuality } from './quality';
 import { safeBlockName } from './registry';
 
-export type FileRole = 'template' | 'style' | 'component' | 'module' | 'spec' | 'model';
+export type FileRole =
+  | 'template'
+  | 'style'
+  | 'component'
+  | 'module'
+  | 'spec'
+  | 'model'
+  | 'integration'
+  | 'integration-spec'
+  | 'integration-template';
 
 export interface GeneratedFile {
   path: string;
@@ -49,6 +59,7 @@ export function generate(req: GenerateRequest): GenerationResult {
   const builder = new Builder(document, config, block, names.className);
   const out: BuildOutput = builder.build();
 
+  const integration = emitIntegration(out, names, config);
   const files: GeneratedFile[] = [
     {
       path: names.files.component,
@@ -72,7 +83,7 @@ export function generate(req: GenerateRequest): GenerationResult {
   if (config.architecture === 'ngmodule') {
     files.push({
       path: names.files.module,
-      content: emitModule(out, names, config),
+      content: emitModule(out, names, config, integration.container),
       language: 'typescript',
       role: 'module',
     });
@@ -91,7 +102,11 @@ export function generate(req: GenerateRequest): GenerationResult {
   if (models) {
     files.push({ path: 'models.ts', content: models, language: 'typescript', role: 'model' });
   }
-  const extra: Finding[] = [];
+  for (const f of integration.files) {
+    if (!config.generateTests && f.role === 'integration-spec') continue;
+    files.push(f);
+  }
+  const extra: Finding[] = [...integration.findings];
   const requested = req.componentName?.trim();
   if (requested && requested !== block) {
     extra.push({
