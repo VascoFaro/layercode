@@ -19,3 +19,13 @@
 ## Residual risks
 
 See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour (for example CSP applied by the host, clipboard permission) is unverified.
+
+## Data contract inputs (0.1.0-rc.3)
+
+New untrusted inputs: pasted OpenAPI/Swagger/JSON/YAML text and an imported `contract`, `bindings` and `integration` in settings.
+
+- Pasted documents are parsed locally; limits are 2 MiB, 500 models, 200 properties per object, depth 32, 500 operations. YAML goes through a restricted subset parser that rejects anchors, aliases, tags, merge keys, tabs, multiple documents and prototype keys, and creates null-prototype objects.
+- References are only followed when local (`#/components/schemas/…`, `#/definitions/…`); nothing is ever fetched. External references are ignored with a warning.
+- Imported settings pass the same validation as everything else: contract structure and type names, binding property paths (identifier segments only, resolved against the contract), service class/method names and import paths (import policy applies; an imported file cannot widen it), state labels (plain text, escaped at emission).
+- Schema, property and operation names are untrusted: type names go through `safeTypeName`, operation ids through `safeMemberName`, property names that are not identifiers are emitted as escaped quoted keys, URL path text is emitted as an escaped string literal and never inside a template literal.
+- Generated services contain no credentials, no authentication headers and no interceptors; the plugin itself performs no HTTP request. Permissions remain `content:read` only.
