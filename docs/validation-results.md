@@ -16,6 +16,10 @@ Results of `REQUIRE_BROWSER=1 npm run validate` in the development container (No
 | `npm audit` in `compat/angular-current`                             | 0 vulnerabilities                                                                                                                                                                 |
 | `npm run release`                                                   | plugin zip, source archive, CycloneDX SBOMs and `SHA256SUMS`; the runtime SBOM lists no components                                                                                |
 
+## Continuous integration
+
+The GitHub Actions workflow has run on GitHub. For commit `53423ca` on `main`, all 8 jobs passed: typecheck/lint/format, unit and snapshot tests with coverage, browser tests (Google Chrome on the runner), the three generated-Angular-code jobs (baseline, current, default output on current), dependency audit, and the release-candidate package. The baseline environment's audit step is advisory (see below). An earlier run failed in the browser tests because one test read asynchronous `postMessage` traffic too early; the test now waits for delivery.
+
 ## Detection evidence
 
 - The strict-render check found a real template injection on its first run: hostile design text was evaluated by the generated component (CSP `unsafe-eval` violation inside the component template). Fixed; the same check now compares the hostile text in the DOM character for character.
@@ -29,5 +33,4 @@ Results of `REQUIRE_BROWSER=1 npm run validate` in the development container (No
 ## Simulated or not verified
 
 - Penpot itself: simulated by a fake host in `tests/plugin.test.ts`; screenshots are in preview mode. The manual procedure in testing.md has not been performed.
-- GitHub Actions workflow: written but has **not run**. Action SHAs were resolved with `git ls-remote` against upstream tags.
 - Angular majors 19–21 were not compiled separately.
