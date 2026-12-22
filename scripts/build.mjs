@@ -4,7 +4,11 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const dist = join(root, 'dist');
+// LAYERCODE_OUT_DIR lets tests build into their own folder (a directory name under the repo).
+const outName = process.env.LAYERCODE_OUT_DIR ?? 'dist';
+if (!/^[a-z][a-z0-9-]*$/.test(outName))
+  throw new Error('LAYERCODE_OUT_DIR must be a plain folder name.');
+const dist = join(root, outName);
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
@@ -49,4 +53,4 @@ const manifest = {
 };
 writeFileSync(join(dist, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 writeFileSync(join(dist, 'VERSION'), `${pkg.version}\n`);
-console.log(`Built LayerCode ${pkg.version} into dist/`);
+console.log(`Built LayerCode ${pkg.version} into ${outName}/`);

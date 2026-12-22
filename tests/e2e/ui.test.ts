@@ -77,8 +77,12 @@ const inFrame = async (page: Page) => (await (await page.waitForSelector('#f')).
 
 runner('inspector UI (Chromium)', () => {
   beforeAll(async () => {
-    execFileSync('node', [join(root, 'scripts/build.mjs')], { stdio: 'pipe' });
-    server = spawn('node', [join(root, 'scripts/serve.mjs')], {
+    // Build into a separate folder so this suite never races the tests that read dist/.
+    execFileSync('node', [join(root, 'scripts/build.mjs')], {
+      stdio: 'pipe',
+      env: { ...process.env, LAYERCODE_OUT_DIR: 'dist-e2e' },
+    });
+    server = spawn('node', [join(root, 'scripts/serve.mjs'), 'dist-e2e'], {
       env: { ...process.env, PORT: String(PORT) },
       stdio: 'pipe',
     });
@@ -233,6 +237,11 @@ runner('inspector UI (Chromium)', () => {
   it('follows Penpot messages: handshake, selection, live updates, stale and invalid messages, clearing', async () => {
     const { page, send, readySeen } = await embedded();
     const f = await inFrame(page);
+    await page.waitForFunction(() =>
+      (window as unknown as { received: { type: string }[] }).received.some(
+        (m) => m.type === 'ui-ready',
+      ),
+    );
     expect(await readySeen()).toBe(1);
     expect(await f.textContent('#selection-label')).toBe('Waiting for Penpot…');
 
@@ -370,6 +379,12 @@ runner('inspector UI (Chromium)', () => {
     await f.waitForSelector('.viewer');
     await f.uncheck('#live');
     await f.click('#refresh');
+    // postMessage is asynchronous: wait for delivery instead of reading the log immediately.
+    await page.waitForFunction(() =>
+      (window as unknown as { received: { type: string }[] }).received.some(
+        (m) => m.type === 'refresh',
+      ),
+    );
     const types = await page.evaluate(() =>
       (window as unknown as { received: { type: string; enabled?: boolean }[] }).received.map(
         (m) => m.type + (m.enabled === undefined ? '' : `:${m.enabled}`),

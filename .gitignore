@@ -7,3 +7,4 @@ compat/angular/.work/
 *.log
 compat/angular-current/node_modules/
 compat/angular-current/.work/
+dist-e2e/

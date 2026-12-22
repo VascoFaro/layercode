@@ -6,3 +6,7 @@ compat/angular/package-lock.json
 compat/angular/node_modules
 compat/angular/.work
 tests/__snapshots__
+dist-e2e
+compat/angular-current/package-lock.json
+compat/angular-current/node_modules
+compat/angular-current/.work
