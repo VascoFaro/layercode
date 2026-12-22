@@ -1,11 +1,18 @@
 // Builds a release candidate package under release/: plugin zip, source archive, SBOMs, checksums, manifest.
 // It never publishes anything.
-import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, dirname } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const rel = join(root, 'release');
@@ -19,25 +26,18 @@ mkdirSync(rel, { recursive: true });
 run('node', ['scripts/build.mjs']);
 run('node', ['scripts/verify-dist.mjs']);
 
-// Plugin package: deterministic stored zip of dist/.
-const tmp = join(root, 'coverage', 'zip-entry.mjs');
-mkdirSync(dirname(tmp), { recursive: true });
-await build({
-  entryPoints: [join(root, 'src/core/zip.ts')],
-  bundle: true,
-  format: 'esm',
-  platform: 'node',
-  outfile: tmp,
-  logLevel: 'error',
-});
-const { createZip } = await import(pathToFileURL(tmp).href);
-const entries = readdirSync(join(root, 'dist'))
-  .sort()
-  .map((f) => ({
-    path: `${name}/${f}`,
-    content: new Uint8Array(readFileSync(join(root, 'dist', f))),
-  }));
-writeFileSync(join(rel, `${name}-plugin.zip`), createZip(entries));
+// Plugin package: staged copy with fixed mtimes, zipped in sorted order without extra attributes.
+const stage = join(root, 'coverage', 'stage');
+rmSync(stage, { recursive: true, force: true });
+mkdirSync(join(stage, name), { recursive: true });
+const files = readdirSync(join(root, 'dist')).sort();
+for (const f of files) copyFileSync(join(root, 'dist', f), join(stage, name, f));
+for (const f of files) utimesSync(join(stage, name, f), 315532800, 315532800);
+execFileSync(
+  'zip',
+  ['-X', '-q', join(rel, `${name}-plugin.zip`), ...files.map((f) => `${name}/${f}`)],
+  { cwd: stage },
+);
 
 // Source archive of the committed tree (HEAD).
 run('git', [
