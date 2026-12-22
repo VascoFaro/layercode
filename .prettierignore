@@ -1,0 +1,8 @@
+dist
+release
+coverage
+package-lock.json
+compat/angular/package-lock.json
+compat/angular/node_modules
+compat/angular/.work
+tests/__snapshots__

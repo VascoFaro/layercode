@@ -1,0 +1,49 @@
+import { DEFAULT_CONFIG, profileConfig, type GeneratorConfig } from '../src/core/config';
+import { generate } from '../src/core/generate';
+import { fixtureNames, fixtures } from '../tests/fixtures';
+import { mappedFixture } from '../tests/mapped';
+
+export interface CompatCase {
+  id: string;
+  files: { path: string; content: string }[];
+}
+
+const STUB_BUTTON = `import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+@Component({
+  selector: 'app-button',
+  standalone: true,
+  template: '<button type="button" (click)="clicked.emit()"><ng-content /></button>',
+})
+export class ButtonComponent {
+  @Input() variant = 'primary';
+  @Input() size = 1;
+  @Output() readonly clicked = new EventEmitter<void>();
+}
+`;
+
+const variants: { suffix: string; patch: Partial<GeneratorConfig> }[] = [
+  { suffix: 'plain', patch: {} },
+  { suffix: 'forms-signals', patch: { reactiveForms: true, signals: true } },
+  { suffix: 'css-directives', patch: { styleFormat: 'css', controlFlow: 'directives', quote: 'double', indent: 4 } },
+];
+
+export function buildCases(): { cases: CompatCase[]; stubs: { path: string; content: string }[] } {
+  const cases: CompatCase[] = [];
+  const skip = new Set(['empty-board']);
+  for (const arch of ['ngmodule', 'standalone'] as const) {
+    for (const v of variants) {
+      const config: GeneratorConfig = { ...profileConfig(arch, DEFAULT_CONFIG), ...v.patch };
+      for (const name of fixtureNames) {
+        if (skip.has(name) && v.suffix !== 'plain') continue;
+        const r = generate({ document: fixtures[name]!(), config });
+        const id = `${name}--${arch}--${v.suffix}`;
+        cases.push({ id, files: r.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })) });
+      }
+      const mapped = generate({ document: mappedFixture(), config: { ...config, ...mappedFixture.config(config) } });
+      const id = `mapped-button--${arch}--${v.suffix}`;
+      cases.push({ id, files: mapped.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })) });
+    }
+  }
+  return { cases, stubs: [{ path: 'ui/button.component.ts', content: STUB_BUTTON }] };
+}

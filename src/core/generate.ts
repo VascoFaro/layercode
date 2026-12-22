@@ -1,0 +1,88 @@
+import { Builder, type BuildOutput, type ResolvedMode } from './build';
+import type { GeneratorConfig } from './config';
+import { emitHtml } from './emit-html';
+import { emitStyles } from './emit-style';
+import { emitComponent, emitModule, emitSpec, resolveNames, type Names } from './emit-ts';
+import { dedupeFindings, sortFindings, type Finding } from './findings';
+import type { IRDocument } from './ir';
+import { analyzeQuality } from './quality';
+import { safeBlockName } from './registry';
+
+export type FileRole = 'template' | 'style' | 'component' | 'module' | 'spec';
+
+export interface GeneratedFile {
+  path: string;
+  content: string;
+  language: 'html' | 'scss' | 'css' | 'typescript';
+  role: FileRole;
+}
+
+export interface GenerationResult {
+  names: Names;
+  mode: ResolvedMode;
+  files: GeneratedFile[];
+  findings: Finding[];
+  stats: { nodes: number; classes: number; inputs: number; outputs: number; hiddenSkipped: number };
+}
+
+export interface GenerateRequest {
+  document: IRDocument;
+  config: GeneratorConfig;
+  /** Optional user-supplied component name; defaults to the root layer name. */
+  componentName?: string;
+}
+
+function countNodes(n: IRDocument['root']): number {
+  return 1 + n.children.reduce((a, c) => a + countNodes(c), 0);
+}
+
+export function defaultComponentName(doc: IRDocument): string {
+  return safeBlockName(doc.root.name);
+}
+
+/** Pure, deterministic generation: same document and configuration always yield identical files. */
+export function generate(req: GenerateRequest): GenerationResult {
+  const { document, config } = req;
+  const block = safeBlockName(req.componentName?.trim() || document.root.name);
+  const names = resolveNames(block, config);
+  const builder = new Builder(document, config, block, names.className);
+  const out: BuildOutput = builder.build();
+
+  const files: GeneratedFile[] = [
+    { path: names.files.component, content: emitComponent(out, names, config), language: 'typescript', role: 'component' },
+    { path: names.files.template, content: emitHtml(out.root, config), language: 'html', role: 'template' },
+    { path: names.files.style, content: emitStyles(out.rules, out.tokens, block, config), language: config.styleFormat, role: 'style' },
+  ];
+  if (config.architecture === 'ngmodule') {
+    files.push({ path: names.files.module, content: emitModule(out, names, config), language: 'typescript', role: 'module' });
+  }
+  if (config.generateTests) {
+    files.push({ path: names.files.spec, content: emitSpec(out, names, config), language: 'typescript', role: 'spec' });
+  }
+  const extra: Finding[] = [];
+  const requested = req.componentName?.trim();
+  if (requested && requested !== block) {
+    extra.push({
+      rule: 'LC-NAME-002',
+      severity: 'info',
+      message: `The component name "${requested}" was normalised to "${block}".`,
+      fix: 'Use lowercase letters, digits and hyphens, starting with a letter.',
+      profile: 'all',
+    });
+  }
+  const quality = analyzeQuality(document, out, config);
+  const findings = sortFindings(dedupeFindings([...out.findings, ...quality, ...extra]));
+  return {
+    names,
+    mode: out.mode,
+    files,
+    findings,
+    stats: {
+      nodes: countNodes(document.root),
+      classes: out.rules.length,
+      inputs: out.inputs.length,
+      outputs: out.outputs.length,
+      hiddenSkipped: out.hiddenSkipped,
+    },
+  };
+}

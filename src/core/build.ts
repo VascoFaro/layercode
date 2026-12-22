@@ -1,0 +1,748 @@
+import type { ComponentMapping, GeneratorConfig, MappingImport } from './config';
+import type { Finding } from './findings';
+import type { IRDocument, IRNode } from './ir';
+import { planContainer, placementDecls, type ContainerPlan } from './layout';
+import { humanize, NameRegistry } from './registry';
+import { classify, isGenericName, looksInteractive, type Role, type Semantic } from './semantic';
+import { camelCase, kebabCase, pascalCase, escapeTemplateText } from './security';
+import { appearanceDecls, textColor, typographyDecls, type StyleCtx } from './style';
+import type { Decl, StyleRule, ViewAttr, ViewElement, ViewNode } from './view';
+
+export type ResolvedMode = 'element' | 'component' | 'screen';
+
+export interface InputDef {
+  name: string;
+  type: 'string' | 'boolean' | 'number';
+  value: string | boolean | number;
+}
+export interface OutputDef {
+  name: string;
+}
+export interface ControlDef {
+  key: string;
+  type: 'string' | 'boolean';
+}
+export interface RepeatDef {
+  listName: string;
+  itemType: string;
+  itemVar: string;
+  /** True when the list is exposed as a component input (component mode). */
+  asInput: boolean;
+  fields: { name: string; values: string[] }[];
+}
+export interface TokenDef {
+  name: string;
+  value: string;
+}
+
+export interface BuildOutput {
+  root: ViewElement;
+  rules: StyleRule[];
+  tokens: TokenDef[];
+  inputs: InputDef[];
+  outputs: OutputDef[];
+  controls: ControlDef[];
+  repeats: RepeatDef[];
+  imports: MappingImport[];
+  usesForms: boolean;
+  hasFormElement: boolean;
+  usesNgFor: boolean;
+  mode: ResolvedMode;
+  findings: Finding[];
+  /** Elements that emit an output on click, for generated tests: [className|tag, output]. */
+  clickTargets: { selector: string; output: string }[];
+  hiddenSkipped: number;
+}
+
+const CONTROL_ROLES = new Set<Role>(['input', 'select', 'textarea']);
+const TEXT_WIDGETS = new Set<Role>(['button', 'heading', 'paragraph', 'link', 'label', 'badge', 'status', 'tab', 'listitem']);
+const AUTOCOMPLETE: Record<string, string> = { email: 'email', password: 'current-password', tel: 'tel', url: 'url' };
+
+interface Hints {
+  inForm: boolean;
+  inRepeat: boolean;
+  forceTag?: string;
+  ariaRole?: string;
+  rowIndex?: number;
+  parentName?: string;
+}
+
+interface RepeatState {
+  itemVar: string;
+  fields: { name: string; path: number[]; values: string[] }[];
+  names: NameRegistry;
+  path: number[];
+}
+
+function fixed(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function resolveMode(doc: IRDocument, config: GeneratorConfig): ResolvedMode {
+  if (config.mode !== 'auto') return config.mode;
+  if (doc.root.component?.isInstance || doc.root.component?.isMain) return 'component';
+  if (doc.rootIsScreen) return 'screen';
+  return 'element';
+}
+
+export class Builder {
+  private readonly classes = new NameRegistry();
+  private readonly members = new NameRegistry();
+  private readonly types = new NameRegistry();
+  private readonly ids = new NameRegistry();
+  private readonly rules: StyleRule[] = [];
+  private readonly findings: Finding[] = [];
+  private readonly inputs: InputDef[] = [];
+  private readonly outputs: OutputDef[] = [];
+  private readonly controls: ControlDef[] = [];
+  private readonly repeats: RepeatDef[] = [];
+  private readonly imports = new Map<string, MappingImport>();
+  private readonly tokenDefs = new Map<string, TokenDef>();
+  private readonly colorUse = new Map<string, number>();
+  private readonly clickTargets: { selector: string; output: string }[] = [];
+  private readonly labelFor = new Map<string, { id: string; text: string }>();
+  private repeat: RepeatState | null = null;
+  private usesForms = false;
+  private hasFormElement = false;
+  private usesNgFor = false;
+  private hiddenSkipped = 0;
+  private mode: ResolvedMode = 'element';
+  private rootId = '';
+  private readonly ctx: StyleCtx;
+
+  constructor(
+    private readonly doc: IRDocument,
+    private readonly config: GeneratorConfig,
+    private readonly block: string,
+    typeName: string,
+  ) {
+    this.types.reserve(typeName);
+    this.members.reserve('form');
+    this.ctx = {
+      color: (hex, opacity, tokenName) => this.color(hex, opacity, tokenName),
+      len: (n) => this.len(n),
+    };
+  }
+
+  // ---- public API -------------------------------------------------------------------------
+
+  build(): BuildOutput {
+    this.mode = resolveMode(this.doc, this.config);
+    this.rootId = this.doc.root.id;
+    this.countColors(this.doc.root);
+    const rootPlan = planContainer(this.doc.root, this.config, this.ctx);
+    this.classes.reserve(this.block);
+    const root = this.buildNode(this.doc.root, null, rootPlan, true, { inForm: false, inRepeat: false });
+    const rootEl = root && root.type === 'element' ? root : this.emptyRoot();
+    if (this.doc.truncatedNodes > 0) {
+      this.finding('LC-LIMIT-001', 'warning', `${this.doc.truncatedNodes} node(s) were skipped because a processing limit was reached.`, this.doc.root, 'Select a smaller part of the design or split the screen into components.');
+    }
+    return {
+      root: rootEl,
+      rules: this.rules,
+      tokens: [...this.tokenDefs.values()],
+      inputs: this.inputs,
+      outputs: this.outputs,
+      controls: this.controls,
+      repeats: this.repeats,
+      imports: [...this.imports.values()],
+      usesForms: this.usesForms,
+      hasFormElement: this.hasFormElement,
+      usesNgFor: this.usesNgFor,
+      mode: this.mode,
+      findings: this.findings,
+      clickTargets: this.clickTargets,
+      hiddenSkipped: this.hiddenSkipped,
+    };
+  }
+
+  // ---- helpers ----------------------------------------------------------------------------
+
+  private len(n: number): string {
+    if (n === 0) return '0';
+    const v = fixed(n);
+    return this.config.units === 'rem' ? `${Math.round((v / 16) * 10000) / 10000}rem` : `${v}px`;
+  }
+
+  private colorKey(hex: string, opacity: number): string {
+    return `${hex.toLowerCase()}|${Math.round(opacity * 100)}`;
+  }
+
+  private countColors(node: IRNode): void {
+    const add = (hex: string | undefined, op: number) => {
+      if (hex) this.colorUse.set(this.colorKey(hex, op), (this.colorUse.get(this.colorKey(hex, op)) ?? 0) + 1);
+    };
+    const f = node.fills[0];
+    if (f) {
+      add(f.color, f.opacity);
+      f.gradient?.stops.forEach((s) => add(s.color, s.opacity));
+    }
+    const s = node.strokes[0];
+    if (s) add(s.color, s.opacity);
+    node.shadows.forEach((sh) => add(sh.color, sh.opacity));
+    node.children.forEach((c) => this.countColors(c));
+  }
+
+  private color(hex: string, opacity: number, tokenName?: string): string {
+    const h = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex.toLowerCase();
+    const r = parseInt(h.slice(1, 3), 16);
+    const g = parseInt(h.slice(3, 5), 16);
+    const b = parseInt(h.slice(5, 7), 16);
+    const literal = opacity >= 0.995 ? h : `rgba(${r}, ${g}, ${b}, ${Math.round(opacity * 100) / 100})`;
+    if (!this.config.designTokens) return literal;
+    const named = tokenName ? kebabCase(tokenName) : '';
+    const uses = this.colorUse.get(this.colorKey(h, opacity)) ?? 0;
+    if (!named && uses < 2) return literal;
+    const name = named ? `--color-${named}` : `--color-${h.slice(1)}${opacity < 0.995 ? `-a${Math.round(opacity * 100)}` : ''}`;
+    if (!this.tokenDefs.has(name)) this.tokenDefs.set(name, { name, value: literal });
+    return `var(${name})`;
+  }
+
+  private finding(rule: string, severity: Finding['severity'], message: string, node: IRNode | null, fix: string): void {
+    this.findings.push({
+      rule,
+      severity,
+      message,
+      ...(node ? { nodeId: node.id, nodeName: node.name } : {}),
+      fix,
+      profile: 'all',
+    });
+  }
+
+  private emptyRoot(): ViewElement {
+    return { type: 'element', tag: 'div', irId: this.rootId, classes: [], attrs: [], children: [], void: false };
+  }
+
+  private elementName(node: IRNode, sem: Semantic): string {
+    if (isGenericName(node.name)) return sem.role;
+    return kebabCase(node.name).slice(0, 40) || sem.role;
+  }
+
+  private register(node: IRNode, sem: Semantic, isRoot: boolean, decls: Decl[]): { classes: string[]; className: string | null } {
+    if (decls.length === 0 && !isRoot) return { classes: [], className: null };
+    const className = isRoot ? this.block : this.classes.unique(`${this.block}__${this.elementName(node, sem)}`);
+    this.rules.push({ className, suffix: '', decls });
+    return { classes: [className], className };
+  }
+
+  private slotName(node: IRNode, fallback: string): string {
+    return isGenericName(node.name) ? fallback : node.name;
+  }
+
+  private read(name: string): string {
+    return this.config.signals ? `${name}()` : name;
+  }
+
+  // ---- text -------------------------------------------------------------------------------
+
+  private textNodes(characters: string, node: IRNode, path: number[]): ViewNode[] {
+    if (this.repeat) {
+      const rs = this.repeat;
+      const base = this.slotName(node, 'text');
+      const field = rs.names.member(base, 'text');
+      rs.fields.push({ name: field, path: [...path], values: [] });
+      return [{ type: 'interp', expr: `${rs.itemVar}.${field}` }];
+    }
+    if (this.mode === 'component' && node.name.startsWith('@') && node.kind === 'text') {
+      const name = this.members.member(node.name.slice(1), 'text');
+      this.inputs.push({ name, type: 'string', value: characters });
+      return [{ type: 'interp', expr: this.read(name) }];
+    }
+    const out: ViewNode[] = [];
+    characters.split(/\r?\n/).forEach((line, i) => {
+      if (i > 0) out.push({ type: 'br' });
+      if (line.length > 0) out.push({ type: 'text', text: line });
+    });
+    return out;
+  }
+
+  private singleText(node: IRNode): IRNode | null {
+    const kids = node.children.filter((c) => !c.hidden);
+    const only = kids.length === 1 ? kids[0] : undefined;
+    return only && only.kind === 'text' && only.text ? only : null;
+  }
+
+  private textStyle(textNode: IRNode): Decl[] {
+    const t = textNode.text;
+    if (!t) return [];
+    if (t.typography.mixed) {
+      this.finding('LC-STYLE-005', 'warning', 'Text mixes several styles; only the first style is generated.', textNode, 'Split the text into separate layers or accept the first style.');
+    }
+    return typographyDecls(t.typography, textColor(textNode, this.ctx), this.ctx);
+  }
+
+  // ---- node dispatch ----------------------------------------------------------------------
+
+  private buildNode(node: IRNode, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, hints: Hints, path: number[] = []): ViewNode | null {
+    if (node.hidden) {
+      this.hiddenSkipped += 1;
+      return null;
+    }
+    const sem = classify(node, this.config);
+    if (sem.source === 'default' && looksInteractive(node, sem)) {
+      this.finding('LC-SEM-001', 'suggestion', 'This element looks interactive but its name does not say so, so it is generated as a plain container.', node, 'Rename the layer to "Button/Primary" (or map it in the settings) to generate a native button.');
+    }
+    if (sem.mapping) return this.buildMapped(node, sem.mapping, parent, plan, isRoot, hints, path);
+
+    const role: Role = this.effectiveRole(node, sem);
+    switch (role) {
+      case 'input':
+      case 'select':
+      case 'textarea':
+        return this.buildControl(node, sem, role, parent, plan, isRoot, hints);
+      case 'checkbox':
+      case 'radio':
+        return this.buildChoice(node, sem, role, parent, plan, isRoot, hints, path);
+      case 'image':
+        return this.buildImage(node, sem, parent, plan, isRoot);
+      case 'divider':
+        return this.buildDivider(node, sem, parent, plan, isRoot);
+      case 'icon':
+      case 'graphic':
+        return this.buildGraphic(node, sem, role, parent, plan, isRoot);
+      default:
+        return this.buildGeneral(node, sem, role, parent, plan, isRoot, hints, path);
+    }
+  }
+
+  private effectiveRole(node: IRNode, sem: Semantic): Role {
+    if (node.kind === 'rectangle' && node.fills[0]?.image && sem.role === 'shape') return 'image';
+    return sem.role;
+  }
+
+  private baseDecls(node: IRNode, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, widthAuto = false): Decl[] {
+    const d: Decl[] = [];
+    if (isRoot && this.mode !== 'element') d.push(['box-sizing', 'border-box']);
+    d.push(...placementDecls(node, parent, plan, this.config, this.ctx, { isRoot, ...(widthAuto ? { widthOverride: 'auto' as const } : {}) }));
+    const extra = parent?.childExtra.get(node.id);
+    if (extra) d.push(...extra);
+    return d;
+  }
+
+  private warnFills(node: IRNode): void {
+    if (node.fills.length > 1) {
+      this.finding('LC-STYLE-002', 'warning', 'The element has several fills; only the first fill is generated.', node, 'Flatten the fills in the design or adjust the generated background manually.');
+    }
+    const s = node.strokes[0];
+    if (s && !s.color) {
+      this.finding('LC-STYLE-001', 'warning', 'Gradient and image strokes are not supported; the stroke was omitted.', node, 'Use a solid stroke colour.');
+    }
+    if (node.strokes.length > 1) {
+      this.finding('LC-STYLE-006', 'info', 'Only the first stroke is generated.', node, 'Combine strokes in the design if more are needed.');
+    }
+    if (node.fills[0]?.image && node.kind !== 'rectangle' && node.kind !== 'image') {
+      this.finding('LC-ASSET-001', 'info', 'Image fills are not exported; the background image is omitted.', node, 'Export the image from the design and add it as a background-image manually.');
+    }
+  }
+
+  private buildGeneral(node: IRNode, sem: Semantic, role: Role, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, hints: Hints, path: number[]): ViewNode {
+    const isText = node.kind === 'text';
+    const consumed = !isText && TEXT_WIDGETS.has(role) ? this.singleText(node) : null;
+    const tag = this.tagFor(node, sem, role, parent, isRoot, hints, isText);
+    const decls: Decl[] = [];
+    if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'ul', 'hr'].includes(tag)) decls.push(['margin', '0']);
+    if (tag === 'ul') decls.push(['padding', '0'], ['list-style', 'none']);
+    if (tag === 'button') decls.push(['cursor', 'pointer']);
+    if (tag === 'button' && !node.strokes[0]) decls.push(['border', '0']);
+    if (isText && node.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+    decls.push(...this.baseDecls(node, parent, plan, isRoot));
+    if (!isText) {
+      this.warnFills(node);
+      if (node.children.some((c) => !c.hidden) || isRoot || consumed) decls.push(...plan.decls);
+      decls.push(...appearanceDecls(node, this.ctx));
+    } else {
+      decls.push(...this.textStyle(node), ...appearanceDecls(node, this.ctx).filter(([p]) => p !== 'overflow'));
+    }
+    if (consumed) {
+      decls.push(...this.textStyle(consumed));
+      if (consumed.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+    }
+    const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    const attrs: ViewAttr[] = [];
+    const children: ViewNode[] = [];
+
+    if (isText) {
+      children.push(...this.textNodes(node.text?.characters ?? '', node, path));
+      if (tag === 'label') this.attachLabelFor(node, attrs);
+    } else if (consumed) {
+      const textPath = [...path, node.children.indexOf(consumed)];
+      children.push(...this.textNodes(consumed.text?.characters ?? '', consumed, textPath));
+      if (tag === 'label') this.attachLabelFor(node, attrs);
+    } else {
+      children.push(...this.buildChildren(node, plan, role, hints, path, tag));
+    }
+
+    this.roleAttrs(node, sem, role, tag, attrs, children);
+    if (tag === 'form') {
+      this.hasFormElement = true;
+      if (this.config.reactiveForms) {
+        this.usesForms = true;
+        attrs.push({ name: '[formGroup]', value: 'form', kind: 'binding' });
+      }
+    }
+    if (tag === 'button') this.wireButton(node, consumed ?? null, attrs, children, hints, classes[0]);
+    if (hints.ariaRole && !attrs.some((a) => a.name === 'role')) attrs.push({ name: 'role', value: hints.ariaRole, kind: 'static' });
+    return { type: 'element', tag, irId: node.id, classes, attrs, children, void: false };
+  }
+
+  private tagFor(node: IRNode, sem: Semantic, role: Role, parent: ContainerPlan | null, isRoot: boolean, hints: Hints, isText: boolean): string {
+    if (hints.forceTag) return hints.forceTag;
+    switch (role) {
+      case 'button': return 'button';
+      case 'tab': return 'button';
+      case 'heading': return `h${sem.level ?? 2}`;
+      case 'paragraph': return 'p';
+      case 'link': return 'a';
+      case 'label': return 'label';
+      case 'badge':
+      case 'status': return 'span';
+      case 'nav': return 'nav';
+      case 'header': return 'header';
+      case 'footer': return 'footer';
+      case 'section': return 'section';
+      case 'form': return 'form';
+      case 'list': return 'ul';
+      case 'listitem': return 'li';
+      default:
+        break;
+    }
+    if (isText) return parent?.flow === 'row' ? 'span' : 'p';
+    if (isRoot && this.mode === 'screen' && role === 'container' && node.kind === 'board') return 'main';
+    return 'div';
+  }
+
+  private roleAttrs(node: IRNode, sem: Semantic, role: Role, tag: string, attrs: ViewAttr[], children: ViewNode[]): void {
+    if (role === 'link') {
+      attrs.push({ name: 'href', value: '#', kind: 'static' });
+      this.finding('LC-SEM-005', 'info', 'Link destinations are not part of the design; href="#" is a placeholder.', node, 'Replace href with the real destination or a routerLink.');
+    }
+    if (role === 'nav') attrs.push({ name: 'aria-label', value: humanize(sem.variant ?? node.name) || 'Navigation', kind: 'static' });
+    if (role === 'dialog') {
+      const heading = firstText(node);
+      attrs.push({ name: 'role', value: 'dialog', kind: 'static' }, { name: 'aria-modal', value: 'true', kind: 'static' });
+      attrs.push({ name: 'aria-label', value: heading ?? humanize(node.name), kind: 'static' });
+    }
+    if (role === 'status') attrs.push({ name: 'role', value: 'status', kind: 'static' });
+    if (role === 'tab') attrs.push({ name: 'role', value: 'tab', kind: 'static' }, { name: 'type', value: 'button', kind: 'static' });
+    if (role === 'tabs') attrs.push({ name: 'role', value: 'tablist', kind: 'static' });
+    if (role === 'table') attrs.push({ name: 'role', value: 'table', kind: 'static' });
+    if (tag === 'button' && !children.some((c) => c.type !== 'br') && !attrs.some((a) => a.name === 'aria-label')) {
+      attrs.push({ name: 'aria-label', value: humanize(node.name) || 'Button', kind: 'static' });
+      this.finding('LC-A11Y-004', 'warning', 'The button has no text; an aria-label was derived from the layer name.', node, 'Give the button a visible label or confirm the generated aria-label.');
+    }
+  }
+
+  private wireButton(node: IRNode, text: IRNode | null, attrs: ViewAttr[], children: ViewNode[], hints: Hints, className: string | undefined): void {
+    if (attrs.some((a) => a.name === 'type')) return;
+    const sem = classify(node, this.config);
+    const submit = hints.inForm && (sem.variant === 'primary' || sem.variant === 'submit');
+    attrs.unshift({ name: 'type', value: submit ? 'submit' : 'button', kind: 'static' });
+    if (submit || hints.inRepeat) return;
+    const label = text?.text?.characters ?? (children.find((c) => c.type === 'text') as { text: string } | undefined)?.text ?? node.name;
+    const base = `${label}`.trim().slice(0, 40);
+    const name = this.members.member(`${base} clicked`, 'buttonClicked');
+    this.outputs.push({ name });
+    attrs.push({ name: '(click)', value: `${name}.emit()`, kind: 'binding' });
+    this.clickTargets.push({ selector: className ? `.${className}` : 'button', output: name });
+  }
+
+  // ---- children ---------------------------------------------------------------------------
+
+  private buildChildren(node: IRNode, plan: ContainerPlan, role: Role, hints: Hints, path: number[], parentTag: string): ViewNode[] {
+    const ordered = plan.ordered;
+    const out: ViewNode[] = [];
+    const childHints = (child: IRNode, index: number): Hints => {
+      const h: Hints = { ...hints, inForm: hints.inForm || role === 'form', parentName: node.name };
+      if (role === 'list') h.forceTag = 'li';
+      else delete h.forceTag;
+      if (role === 'table') {
+        h.ariaRole = 'row';
+        h.rowIndex = index;
+        if (/header|head/i.test(child.name)) h.rowIndex = 0;
+        else if (index === 0) h.rowIndex = 1;
+      } else if (hints.ariaRole === 'row') h.ariaRole = hints.rowIndex === 0 ? 'columnheader' : 'cell';
+      else delete h.ariaRole;
+      return h;
+    };
+    this.pairLabels(ordered, hints);
+    let i = 0;
+    while (i < ordered.length) {
+      const child = ordered[i] as IRNode;
+      const run = this.repeatRun(ordered, i, parentTag);
+      if (run > 1 && !hints.inRepeat) {
+        out.push(this.buildRepeat(node, plan, ordered.slice(i, i + run), childHints(child, i), path));
+        i += run;
+        continue;
+      }
+      const childPlan = planContainer(child, this.config, this.ctx);
+      const view = this.buildNode(child, plan, childPlan, false, childHints(child, i), [...path, node.children.indexOf(child)]);
+      if (view) out.push(view);
+      i += 1;
+    }
+    if (plan.inferred && ordered.length > 1) {
+      this.finding('LC-LAYOUT-002', 'info', 'The flex layout of this container was inferred from child positions (the design has no layout).', node, 'Add an auto layout to the board in the design for an exact result.');
+    }
+    if (plan.flow === 'absolute' && ordered.length > 1 && plan.inferenceNote) {
+      this.finding('LC-LAYOUT-001', 'warning', plan.inferenceNote, node, 'Apply an auto layout (flex or grid) to this board in the design.');
+    }
+    return out;
+  }
+
+  // ---- repeated elements ------------------------------------------------------------------
+
+  private signature(n: IRNode, top: boolean, insideControl: boolean): string {
+    const role = classify(n, this.config).role;
+    const ctl = insideControl || CONTROL_ROLES.has(role);
+    return JSON.stringify([
+      n.kind, n.name.replace(/\d+/g, '#'), top ? 0 : [n.box.x, n.box.y], n.box.width, n.box.height, n.hidden ?? false,
+      n.fills, n.strokes, n.radius, n.opacity, n.shadows, n.layout, n.childLayout, n.component?.name,
+      n.text ? [n.text.typography, n.text.grow, ctl ? n.text.characters : ''] : 0,
+      n.children.map((c) => this.signature(c, false, ctl)),
+    ]);
+  }
+
+  private repeatRun(ordered: IRNode[], start: number, parentTag: string): number {
+    const threshold = this.config.repeatThreshold;
+    const first = ordered[start] as IRNode;
+    if (ordered.length - start < threshold || first.kind === 'text' || parentTag === 'select') return 1;
+    const sig = this.signature(first, true, false);
+    let n = 1;
+    while (start + n < ordered.length && this.signature(ordered[start + n] as IRNode, true, false) === sig) n += 1;
+    if (n < threshold || first.children.length === 0) return 1;
+    return n;
+  }
+
+  private buildRepeat(parentNode: IRNode, parentPlan: ContainerPlan, items: IRNode[], hints: Hints, path: number[]): ViewNode {
+    const first = items[0] as IRNode;
+    const base = isGenericName(first.name) ? 'item' : first.name;
+    const itemType = this.types.type(base, 'Item');
+    const camel = camelCase(base) || 'item';
+    const itemVar = /^[a-z][A-Za-z0-9]*$/.test(camel) ? camel : 'item';
+    const listName = this.members.member(`${itemVar}s`, 'items');
+    const state: RepeatState = { itemVar, fields: [], names: new NameRegistry(), path: [] };
+    this.repeat = state;
+    const childPlan = planContainer(first, this.config, this.ctx);
+    const view = this.buildNode(first, parentPlan, childPlan, false, { ...hints, inRepeat: true }, [...path, parentNode.children.indexOf(first)]);
+    this.repeat = null;
+    const fields = state.fields.map((f) => ({ name: f.name, values: items.map((it) => textAtPath(it, f.path.slice(path.length + 1)) ?? '') }));
+    this.repeats.push({ listName, itemType, itemVar, asInput: this.mode === 'component', fields });
+    this.finding('LC-REPEAT-001', 'info', `${items.length} similar elements were generated as a list ("${listName}") rendered with a loop.`, first, 'Replace the sample data with your own source of items.');
+    if (this.config.controlFlow === 'directives') this.usesNgFor = true;
+    return { type: 'repeat', itemVar, listExpr: this.repeatListExpr(listName), children: view ? [view] : [] };
+  }
+
+  private repeatListExpr(listName: string): string {
+    return this.mode === 'component' ? this.read(listName) : listName;
+  }
+
+  // ---- label pairing ----------------------------------------------------------------------
+
+  private pairLabels(ordered: IRNode[], hints: Hints): void {
+    if (hints.inRepeat) return;
+    ordered.forEach((n, i) => {
+      const next = ordered[i + 1];
+      if (!next || n.hidden || next.hidden) return;
+      const nr = classify(n, this.config).role;
+      const cr = classify(next, this.config).role;
+      if (nr !== 'label' || !CONTROL_ROLES.has(cr)) return;
+      const text = n.kind === 'text' ? n.text?.characters : this.singleText(n)?.text?.characters;
+      if (!text) return;
+      const id = this.ids.unique(`${this.block}-${kebabCase(text).slice(0, 30) || 'field'}`);
+      this.labelFor.set(n.id, { id, text });
+      this.labelFor.set(next.id, { id, text });
+    });
+  }
+
+  private attachLabelFor(node: IRNode, attrs: ViewAttr[]): void {
+    const pair = this.labelFor.get(node.id);
+    if (pair) attrs.push({ name: 'for', value: pair.id, kind: 'static' });
+  }
+
+  // ---- controls ---------------------------------------------------------------------------
+
+  private controlName(node: IRNode, sem: Semantic, placeholder: string | null): { key: string; label: string | null } {
+    const pair = this.labelFor.get(node.id);
+    const raw = pair?.text ?? placeholder ?? sem.variant ?? (isGenericName(node.name) ? '' : node.name);
+    return { key: this.members.member(raw || 'field', 'field'), label: pair?.text ?? null };
+  }
+
+  private buildControl(node: IRNode, sem: Semantic, role: Role, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, hints: Hints): ViewNode {
+    const textChild = node.children.find((c) => !c.hidden && c.kind === 'text' && c.text);
+    const placeholder = textChild?.text?.characters.split(/\r?\n/)[0]?.trim() || null;
+    const tag = role === 'input' ? 'input' : role;
+    const decls: Decl[] = [];
+    if (!node.strokes[0]) decls.push(['border', '0']);
+    decls.push(...this.baseDecls(node, parent, { ...plan, autoWidth: false, autoHeight: false }, isRoot));
+    this.warnFills(node);
+    const lay = node.layout?.padding;
+    const padLeft = lay ? lay.left : textChild ? Math.max(0, textChild.box.x) : 0;
+    const padTop = lay ? lay.top : textChild && role === 'textarea' ? Math.max(0, textChild.box.y) : 0;
+    if (padLeft > 0 || padTop > 0) decls.push(['padding', `${padTop > 0 ? this.len(padTop) : '0'} ${padLeft > 0 ? this.len(padLeft) : '0'}`]);
+    decls.push(...appearanceDecls(node, this.ctx));
+    if (textChild) decls.push(...this.textStyle(textChild));
+    const { classes, className } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    if (textChild && className && role !== 'select') {
+      const color = textColor(textChild, this.ctx);
+      if (color) this.rules.push({ className, suffix: '::placeholder', decls: [['color', color], ['opacity', '1']] });
+    }
+    const attrs: ViewAttr[] = [];
+    const { key, label } = this.controlName(node, sem, placeholder);
+    const pair = this.labelFor.get(node.id);
+    if (pair) attrs.push({ name: 'id', value: pair.id, kind: 'static' });
+    const accessible = label ?? placeholder ?? humanize(node.name);
+    if (!label) {
+      attrs.push({ name: 'aria-label', value: accessible || 'Field', kind: 'static' });
+      if (this.config.accessibilityChecks) {
+        this.finding('LC-A11Y-001', 'warning', 'The form control has no visible label; an aria-label was derived from its placeholder or name.', node, 'Add a Label layer directly before the control so a real <label> is generated.');
+      }
+    }
+    if (role === 'input') {
+      const type = sem.inputType ?? 'text';
+      attrs.unshift({ name: 'type', value: type, kind: 'static' });
+      const ac = AUTOCOMPLETE[type];
+      if (ac) attrs.push({ name: 'autocomplete', value: ac, kind: 'static' });
+    }
+    if (role === 'select') this.finding('LC-SEM-004', 'suggestion', 'Dropdown options are not part of the design; only a placeholder option was generated.', node, 'Add the real <option> elements or bind them to your data.');
+    if (placeholder && role !== 'select') attrs.push({ name: 'placeholder', value: placeholder, kind: 'static' });
+    this.wireControl(attrs, key, 'string', hints);
+    const children: ViewNode[] = [];
+    if (role === 'select') {
+      const sel = this.config.reactiveForms && !hints.inRepeat ? [] : [{ name: 'selected', value: null, kind: 'static' as const }];
+      children.push({ type: 'element', tag: 'option', irId: node.id, classes: [], attrs: [{ name: 'value', value: '', kind: 'static' }, { name: 'disabled', value: null, kind: 'static' }, ...sel], children: placeholder ? [{ type: 'text', text: placeholder }] : [], void: false });
+    }
+    return { type: 'element', tag, irId: node.id, classes, attrs, children, void: role === 'input' };
+  }
+
+  private wireControl(attrs: ViewAttr[], key: string, type: 'string' | 'boolean', hints: Hints): void {
+    if (hints.inRepeat) return;
+    attrs.push({ name: 'name', value: key, kind: 'static' });
+    if (!this.config.reactiveForms) return;
+    this.usesForms = true;
+    const existing = this.controls.find((c) => c.key === key);
+    if (!existing) this.controls.push({ key, type });
+    if (hints.inForm) attrs.push({ name: 'formControlName', value: key, kind: 'static' });
+    else attrs.push({ name: '[formControl]', value: `form.controls.${key}`, kind: 'binding' });
+  }
+
+  private buildChoice(node: IRNode, sem: Semantic, role: Role, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, hints: Hints, path: number[]): ViewNode {
+    const textChild = node.children.find((c) => !c.hidden && c.kind === 'text' && c.text);
+    const decls: Decl[] = [];
+    decls.push(...this.baseDecls(node, parent, { ...plan, autoWidth: false, autoHeight: false }, isRoot), ...plan.decls, ...appearanceDecls(node, this.ctx));
+    const { classes, className } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    const labelText = textChild?.text?.characters.trim() ?? '';
+    const groupName = role === 'radio' ? (isGenericName(hints.parentName ?? '') ? 'choice' : (hints.parentName as string)) : labelText || node.name;
+    const key = role === 'radio' ? this.radioKey(groupName) : this.members.member(labelText || sem.variant || node.name, 'option');
+    const inputAttrs: ViewAttr[] = [{ name: 'type', value: role, kind: 'static' }];
+    if (role === 'radio') {
+      inputAttrs.push({ name: 'name', value: key, kind: 'static' }, { name: 'value', value: labelText || key, kind: 'static' });
+      if (this.config.reactiveForms && !hints.inRepeat) {
+        this.usesForms = true;
+        if (!this.controls.some((c) => c.key === key)) this.controls.push({ key, type: 'string' });
+        inputAttrs.push(hints.inForm ? { name: 'formControlName', value: key, kind: 'static' } : { name: '[formControl]', value: `form.controls.${key}`, kind: 'binding' });
+      }
+    } else this.wireControl(inputAttrs, key, 'boolean', hints);
+    const labelDecls = textChild ? dedupeDecls(this.textStyle(textChild)) : [];
+    let labelClass: string[] = [];
+    if (labelDecls.length > 0 && className) {
+      const lc = this.classes.unique(`${className}-label`);
+      this.rules.push({ className: lc, suffix: '', decls: labelDecls });
+      labelClass = [lc];
+    }
+    this.finding('LC-CTRL-001', 'info', `The ${role} uses the browser's native control; custom box styling from the design is not generated.`, node, 'Style the native control (accent-color, appearance) if the design needs a custom look.');
+    const textView = textChild ? this.textNodes(labelText, textChild, [...path, node.children.indexOf(textChild)]) : [];
+    const children: ViewNode[] = [
+      { type: 'element', tag: 'input', irId: node.id, classes: [], attrs: inputAttrs, children: [], void: true },
+      { type: 'element', tag: 'span', irId: textChild?.id ?? node.id, classes: labelClass, attrs: [], children: textView, void: false },
+    ];
+    return { type: 'element', tag: 'label', irId: node.id, classes, attrs: [], children, void: false };
+  }
+
+  private radioGroups = new Map<string, string>();
+  private radioKey(group: string): string {
+    const existing = this.radioGroups.get(group);
+    if (existing) return existing;
+    const key = this.members.member(group, 'choice');
+    this.radioGroups.set(group, key);
+    return key;
+  }
+
+  // ---- graphics ---------------------------------------------------------------------------
+
+  private buildImage(node: IRNode, sem: Semantic, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean): ViewNode {
+    const decls: Decl[] = [...this.baseDecls(node, parent, plan, isRoot)];
+    decls.push(['display', 'block'], ['object-fit', 'cover'], ...appearanceDecls(node, this.ctx).filter(([p]) => p !== 'background-color' && p !== 'background'));
+    const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    const alt = isGenericName(node.name) ? '' : humanize(node.name);
+    const file = kebabCase(node.name) || 'image';
+    if (!alt && this.config.accessibilityChecks) {
+      this.finding('LC-A11Y-002', 'warning', 'The image has no description; alt="" marks it as decorative.', node, 'Name the layer descriptively (for example "Image/Team photo") or set the alt text manually.');
+    }
+    this.finding('LC-ASSET-002', 'info', `The image source assets/${file}.png is a placeholder; the image file is not exported.`, node, 'Export the image from the design and place it at the referenced path.');
+    return { type: 'element', tag: 'img', irId: node.id, classes, attrs: [{ name: 'src', value: `assets/${file}.png`, kind: 'static' }, { name: 'alt', value: alt, kind: 'static' }], children: [], void: true };
+  }
+
+  private buildDivider(node: IRNode, sem: Semantic, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean): ViewNode {
+    const decls: Decl[] = [['border', '0'], ['margin', '0'], ...this.baseDecls(node, parent, plan, isRoot), ...appearanceDecls(node, this.ctx)];
+    const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    return { type: 'element', tag: 'hr', irId: node.id, classes, attrs: [], children: [], void: true };
+  }
+
+  private buildGraphic(node: IRNode, sem: Semantic, role: Role, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean): ViewNode {
+    const decls: Decl[] = [...this.baseDecls(node, parent, plan, isRoot), ...appearanceDecls(node, this.ctx)];
+    const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
+    this.finding('LC-STYLE-003', 'info', role === 'icon' ? 'Icon artwork is not exported; an empty placeholder element was generated.' : 'Vector artwork is not exported; an empty placeholder element was generated.', node, 'Export the vector as SVG and insert it, or use your icon system.');
+    return { type: 'element', tag: 'span', irId: node.id, classes, attrs: [{ name: 'aria-hidden', value: 'true', kind: 'static' }], children: [], void: false };
+  }
+
+  // ---- mapped components ------------------------------------------------------------------
+
+  private buildMapped(node: IRNode, mapping: ComponentMapping, parent: ContainerPlan | null, plan: ContainerPlan, isRoot: boolean, hints: Hints, path: number[]): ViewNode {
+    const placement = this.baseDecls(node, parent, plan, isRoot).filter(([p]) => p !== 'width' && p !== 'height');
+    const sem: Semantic = { role: 'container', source: 'mapping', mapping };
+    const { classes } = this.register(node, sem, isRoot, placement);
+    const attrs: ViewAttr[] = [];
+    for (const [k, v] of Object.entries(mapping.inputs)) {
+      attrs.push(typeof v === 'string' ? { name: k, value: v, kind: 'static' } : { name: `[${k}]`, value: String(v), kind: 'binding' });
+    }
+    for (const [childOut, parentOut] of Object.entries(mapping.outputs)) {
+      if (!hints.inRepeat && !this.outputs.some((o) => o.name === parentOut)) {
+        this.members.reserve(parentOut);
+        this.outputs.push({ name: parentOut });
+      }
+      attrs.push({ name: `(${childOut})`, value: `${parentOut}.emit()`, kind: 'binding' });
+    }
+    if (mapping.import) this.imports.set(mapping.import.symbol, mapping.import);
+    else {
+      this.finding('LC-MAP-001', 'info', `Mapped component <${mapping.selector}> has no import definition.`, node, 'Declare or import the component in the surrounding module, or add an "import" to the mapping.');
+    }
+    const text = mapping.projectText ? this.singleText(node) : null;
+    const children = text ? this.textNodes(text.text?.characters ?? '', text, [...path, node.children.indexOf(text)]) : [];
+    return { type: 'element', tag: mapping.selector, irId: node.id, classes, attrs, children, void: false };
+  }
+}
+
+function dedupeDecls(decls: Decl[]): Decl[] {
+  const map = new Map<string, string>();
+  for (const [p, v] of decls) {
+    map.delete(p);
+    map.set(p, v);
+  }
+  return [...map.entries()].map(([p, v]) => [p, v] as Decl);
+}
+
+function firstText(node: IRNode): string | null {
+  if (node.kind === 'text' && node.text) return node.text.characters.trim() || null;
+  for (const c of node.children) {
+    const t = c.hidden ? null : firstText(c);
+    if (t) return t;
+  }
+  return null;
+}
+
+function textAtPath(root: IRNode, path: number[]): string | null {
+  let cur: IRNode | undefined = root;
+  for (const i of path) cur = cur?.children[i];
+  return cur?.text?.characters ?? null;
+}
+
+export { escapeTemplateText, pascalCase };
