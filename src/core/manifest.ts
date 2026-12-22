@@ -4,7 +4,7 @@ import { sha256Hex } from './sha256';
 
 export const GENERATOR_NAME = 'layercode';
 /** Kept in step with package.json by a unit test. */
-export const GENERATOR_VERSION = '0.1.0-rc.2';
+export const GENERATOR_VERSION = '0.1.0-rc.3';
 export const MANIFEST_FILE = 'layercode.manifest.json';
 export const MANIFEST_SCHEMA = 1;
 

@@ -1,6 +1,8 @@
 // Builds a release candidate package under release/: plugin zip, source archive, SBOMs, checksums, manifest.
 // It never publishes anything.
 import { execFileSync } from 'node:child_process';
+import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
@@ -48,6 +50,55 @@ run('git', [
   join(rel, `${name}-source.tar.gz`),
   'HEAD',
 ]);
+
+// Example generated output (deterministic, produced by the generator itself).
+const exampleOut = join(root, 'coverage', 'example-entry.mjs');
+await build({
+  entryPoints: [join(root, 'scripts/example-entry.ts')],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  outfile: exampleOut,
+  logLevel: 'error',
+});
+const { exampleFiles } = await import(pathToFileURL(exampleOut).href);
+const exStage = join(root, 'coverage', 'stage-example');
+rmSync(exStage, { recursive: true, force: true });
+mkdirSync(join(exStage, `${name}-example`), { recursive: true });
+const exNames = [];
+for (const f of exampleFiles()) {
+  writeFileSync(join(exStage, `${name}-example`, f.path), f.content);
+  utimesSync(join(exStage, `${name}-example`, f.path), 315532800, 315532800);
+  exNames.push(`${name}-example/${f.path}`);
+}
+execFileSync('zip', ['-X', '-q', join(rel, `${name}-example-output.zip`), ...exNames.sort()], {
+  cwd: exStage,
+});
+
+// Security review pack: the documents a reviewer needs, with fixed mtimes.
+const secStage = join(root, 'coverage', 'stage-security');
+rmSync(secStage, { recursive: true, force: true });
+mkdirSync(join(secStage, `${name}-security-review`), { recursive: true });
+const secDocs = [
+  'SECURITY.md',
+  'docs/security-model.md',
+  'docs/threat-model.md',
+  'docs/dependency-policy.md',
+  'docs/known-limitations.md',
+  'docs/validation-results.md',
+  'docs/penpot-compatibility.md',
+  'THIRD_PARTY_NOTICES.md',
+];
+const secNames = [];
+for (const d of secDocs) {
+  const target = join(secStage, `${name}-security-review`, d.split('/').pop());
+  copyFileSync(join(root, d), target);
+  utimesSync(target, 315532800, 315532800);
+  secNames.push(`${name}-security-review/${d.split('/').pop()}`);
+}
+execFileSync('zip', ['-X', '-q', join(rel, `${name}-security-review.zip`), ...secNames.sort()], {
+  cwd: secStage,
+});
 
 // SBOMs: runtime bundle has no runtime dependencies; the dev SBOM lists the build toolchain.
 const sbom = (file, extra) =>
