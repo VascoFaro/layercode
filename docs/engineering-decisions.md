@@ -22,3 +22,13 @@ Running the generated components under a CSP without eval showed that design tex
 An independent read-only review by a separate subagent (same model family, fresh context, so independent in context but not in capability) confirmed no design-data injection into generated HTML/CSS/TS, messaging, ZIP or offline rules, and reported five findings, all fixed with regression tests: (F1) mapping input names allowing event-handler/raw-markup attributes are now rejected; (F2) imported configuration can no longer widen the import policy; (F3) exponent-format numbers in mapping inputs are rejected instead of failing generation; (F4) Markdown report text is neutralised; (F5) reserved words no longer become loop variables. Remaining accepted nits: `postMessage` uses target `*` (carries only node ids), duplicate ZIP names are compared case-sensitively, `verify-dist` does not scan CSS/SVG for remote references.
 
 Earlier self-review of security-sensitive paths (escaping, message handling, config parsing, zip) found no unaddressed issue; tests cover hostile input in names, text, configuration and messages. A stale-sequence bug in an E2E scenario turned out to be a test error (an invalid selection message legitimately advances the sequence). This audit was performed by the author, not an independent party.
+
+## Maturation decisions (0.1.0-rc.3)
+
+13. **Contract and bindings are declarative data.** Property paths contain identifier segments only and are resolved against the contract at validation time; nothing in a binding is evaluated. A binding that cannot be honoured degrades to static design text with a finding instead of producing code that does not compile.
+14. **Bound lists generate no sample data.** Fabricating rows for a typed model would be a lie; the list starts empty and the container or the parent supplies rows. The default spec therefore skips row clicks for bound lists.
+15. **Containers are separate files.** Data loading lives next to, not inside, the presentation component, so regenerating the presentation never touches data code.
+16. **YAML is parsed by a restricted subset parser** rather than a general library: no new runtime dependency, and anchors, tags, merge keys and prototype keys are rejected by construction.
+17. **No persistent settings yet.** Persistence needs the `allow:localstorage` permission; keeping `content:read` only was judged more valuable than convenience. Settings stay exportable and importable.
+18. **Asset export deferred.** It depends on Penpot export APIs that cannot be exercised here; shipping it unverified would contradict the project's evidence rules.
+19. **Manifest instead of merge.** The manifest lets teams detect local edits; automatic merging was rejected as unsafe.

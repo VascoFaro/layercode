@@ -6,7 +6,7 @@ Offline Penpot plugin: selection → versioned IR → deterministic Angular sour
 
 ## Layout
 
-- `src/core` – pure, Penpot-independent logic (IR, validation, semantics, layout, builder, emitters, quality, zip). Must not import from `src/penpot` or `src/ui`.
+- `src/core` – pure, Penpot-independent logic (IR, validation, semantics, layout, builder, emitters, contract/OpenAPI/YAML/models, integration emitters, manifest, quality, zip). Must not import from `src/penpot` or `src/ui`.
 - `src/penpot` – adapter (`extract`), message protocol, plugin controller, bootstrap.
 - `src/ui` – inspector UI (plain DOM, `textContent` only).
 - `tests` – unit, snapshot (`tests/__snapshots__`), performance, offline-guard and Chromium E2E tests. `tests/fixtures.ts` are synthetic designs.
