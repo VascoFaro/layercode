@@ -2,9 +2,28 @@ import { isSafeIdentifier } from './security';
 
 export const CONFIG_SCHEMA_VERSION = 1 as const;
 /** Input names that would emit event handlers or raw markup attributes. */
+/** Member names the generated component uses itself. */
+export const GENERATED_MEMBERS: ReadonlySet<string> = new Set(['form', 'onSubmit', 'submitted']);
 const FORBIDDEN_INPUTS =
   /^(on[a-z]|srcdoc$|href$|src$|action$|formaction$|style$|innerhtml$|outerhtml$|xlink)/i;
 export const MAX_CONFIG_BYTES = 256 * 1024;
+
+/** Symbols generated files import from Angular; user mappings and generated types must not reuse them. */
+export const GENERATED_SYMBOLS: ReadonlySet<string> = new Set([
+  'ChangeDetectionStrategy',
+  'CommonModule',
+  'Component',
+  'ComponentFixture',
+  'EventEmitter',
+  'FormControl',
+  'FormGroup',
+  'Input',
+  'NgFor',
+  'NgModule',
+  'Output',
+  'ReactiveFormsModule',
+  'TestBed',
+]);
 
 /** Angular major versions the generator can target. */
 export const ANGULAR_MAJORS = [18, 19, 20, 21, 22] as const;
@@ -221,6 +240,10 @@ function parseMapping(
       for (const [k, v] of Object.entries(raw['outputs'])) {
         if (!/^[a-z][A-Za-z0-9]*$/.test(k) || typeof v !== 'string' || !isSafeIdentifier(v)) {
           errors.push(`${at}.outputs.${k} must map an output name to a safe identifier.`);
+        } else if (GENERATED_MEMBERS.has(v)) {
+          errors.push(
+            `${at}.outputs.${k} uses "${v}", which the generated component defines itself.`,
+          );
         } else outputs[k] = v;
       }
     }
@@ -232,6 +255,8 @@ function parseMapping(
       errors.push(`${at}.import must be { "symbol": string, "from": string }.`);
     } else if (!/^[A-Z][A-Za-z0-9]*$/.test(i['symbol'])) {
       errors.push(`${at}.import.symbol must be a PascalCase identifier.`);
+    } else if (GENERATED_SYMBOLS.has(i['symbol'])) {
+      errors.push(`${at}.import.symbol clashes with a symbol the generated code imports.`);
     } else if (!isImportAllowed(i['from'], policy)) {
       errors.push(`${at}.import.from "${i['from']}" is rejected by the import policy.`);
     } else imp = { symbol: i['symbol'], from: i['from'] };

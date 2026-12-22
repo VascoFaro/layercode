@@ -86,6 +86,11 @@ describe('component mappings', () => {
     ['bad input name', { ...good, inputs: { 'a-b': 'x' } }],
     ['object input value', { ...good, inputs: { a: {} } }],
     ['event handler input', { ...good, inputs: { onclick: 'x' } }],
+    ['output clashing with a generated member', { ...good, outputs: { clicked: 'onSubmit' } }],
+    [
+      'import symbol clashing with an Angular symbol',
+      { ...good, import: { symbol: 'EventEmitter', from: './x' } },
+    ],
     ['raw markup input', { ...good, inputs: { innerHTML: 'x' } }],
     ['exponent number input', { ...good, inputs: { size: 1e-7 } }],
     ['unsafe output handler', { ...good, outputs: { clicked: 'alert(1)' } }],

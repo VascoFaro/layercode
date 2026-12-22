@@ -6,11 +6,11 @@ Measured with `npm run bench` (generator and ZIP export only; Penpot extraction 
 
 | Layers | Generate (ms) | Export ZIP (ms) | Output (chars) |
 | -----: | ------------: | --------------: | -------------: |
-|     10 |          0.53 |            0.14 |           2209 |
-|     50 |          0.65 |            0.06 |           3328 |
-|    100 |          0.64 |            0.06 |           4373 |
-|    250 |          2.24 |            0.10 |           7324 |
-|    500 |          3.13 |            0.13 |          12171 |
-|   1000 |          3.24 |            0.16 |          22412 |
+|     10 |          0.47 |            0.14 |           2276 |
+|     50 |          0.74 |            0.07 |           3395 |
+|    100 |          1.09 |            0.08 |           4440 |
+|    250 |          3.21 |            0.10 |           7391 |
+|    500 |          2.56 |            0.11 |          12238 |
+|   1000 |          3.28 |            0.18 |          22479 |
 
-The synthetic selection consists of identical rows, which the generator folds into repeated lists, so output is small. These numbers show scaling of the pipeline, not real-design behaviour. Bundle sizes: `plugin.js` 16 KB, `ui.js` 156 KB, `ui.css` 8 KB.
+The synthetic selection consists of identical rows, which the generator folds into repeated lists, so output is small. These numbers show scaling of the pipeline, not real-design behaviour. Bundle sizes: `plugin.js` 16 KB, `ui.js` 161 KB, `ui.css` 8 KB.

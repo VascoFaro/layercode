@@ -1,4 +1,9 @@
-import type { ComponentMapping, GeneratorConfig, MappingImport } from './config';
+import {
+  GENERATED_SYMBOLS,
+  type ComponentMapping,
+  type GeneratorConfig,
+  type MappingImport,
+} from './config';
 import type { Finding } from './findings';
 import type { IRDocument, IRNode } from './ir';
 import { planContainer, placementDecls, type ContainerPlan } from './layout';
@@ -135,6 +140,7 @@ export class Builder {
   private readonly findings: Finding[] = [];
   private readonly inputs: InputDef[] = [];
   private readonly outputs: OutputDef[] = [];
+  private readonly mappedOutputs = new Map<string, string>();
   private readonly controls: ControlDef[] = [];
   private readonly repeats: RepeatDef[] = [];
   private readonly imports = new Map<string, MappingImport>();
@@ -159,6 +165,9 @@ export class Builder {
     typeName: string,
   ) {
     this.types.reserve(typeName);
+    this.types.reserve(`${typeName.replace(/Component$/, '')}Module`);
+    for (const s of GENERATED_SYMBOLS) this.types.reserve(s);
+    for (const m of config.mappings) if (m.import) this.types.reserve(m.import.symbol);
     this.members.reserve('form');
     this.members.reserve('onSubmit');
     this.ctx = {
@@ -254,9 +263,13 @@ export class Builder {
     const named = tokenName ? kebabCase(tokenName) : '';
     const uses = this.colorUse.get(this.colorKey(h, opacity)) ?? 0;
     if (!named && uses < 2) return literal;
-    const name = named
-      ? `--color-${named}`
+    // Named design tokens and automatic colour variables live in separate namespaces, and a name
+    // is never rebound to a different value.
+    let name = named
+      ? `--token-${named}`
       : `--color-${h.slice(1)}${opacity < 0.995 ? `-a${Math.round(opacity * 100)}` : ''}`;
+    for (let i = 2; this.tokenDefs.has(name) && this.tokenDefs.get(name)?.value !== literal; i += 1)
+      name = `${name.replace(/-v\d+$/, '')}-v${i}`;
     if (!this.tokenDefs.has(name)) this.tokenDefs.set(name, { name, value: literal });
     return `var(${name})`;
   }
@@ -808,7 +821,10 @@ export class Builder {
   ): ViewNode {
     const first = items[0] as IRNode;
     const base = isGenericName(first.name) ? 'item' : first.name;
-    const itemType = this.types.type(base, 'Item');
+    const itemType = this.types.type(
+      GENERATED_SYMBOLS.has(pascalCase(base)) ? `${base} item` : base,
+      'Item',
+    );
     const camel = camelCase(base) || 'item';
     const itemVar =
       /^[a-z][A-Za-z0-9]*$/.test(camel) && !isReservedIdentifier(camel) ? camel : 'item';
@@ -1245,12 +1261,28 @@ export class Builder {
           : { name: `[${k}]`, value: String(v), kind: 'binding' },
       );
     }
-    for (const [childOut, parentOut] of Object.entries(mapping.outputs)) {
-      if (!hints.inRepeat && !this.outputs.some((o) => o.name === parentOut)) {
-        this.members.reserve(parentOut);
+    for (const [childOut, requested] of Object.entries(mapping.outputs)) {
+      // Several mapped instances may share one output; anything else must get a free member name.
+      let parentOut = this.mappedOutputs.get(requested);
+      if (!parentOut && !hints.inRepeat) {
+        parentOut = this.members.member(requested, 'action');
+        if (parentOut !== requested) {
+          this.finding(
+            'LC-NAME-003',
+            'warning',
+            `The mapped output "${requested}" collides with another member and was renamed to "${parentOut}".`,
+            node,
+            'Choose a unique output name in the component mapping.',
+          );
+        }
+        this.mappedOutputs.set(requested, parentOut);
         this.outputs.push({ name: parentOut });
       }
-      attrs.push({ name: `(${childOut})`, value: `${parentOut}.emit()`, kind: 'binding' });
+      attrs.push({
+        name: `(${childOut})`,
+        value: `${parentOut ?? requested}.emit()`,
+        kind: 'binding',
+      });
     }
     if (mapping.import) this.imports.set(mapping.import.symbol, mapping.import);
     else {

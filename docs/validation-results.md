@@ -1,22 +1,33 @@
 # Validation results
 
-All results below come from runs in the development container on the dates and versions shown; nothing is simulated except where stated.
+Results of `REQUIRE_BROWSER=1 npm run validate` in the development container (Node 22.24.0, Linux, system Chromium) for version 0.1.0-rc.2. Nothing below is simulated unless listed under "Simulated or not verified".
 
-| Check                                                     | Result                                                                                                                                                               |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx tsc --noEmit` (TypeScript 5.9.3, strict)             | pass                                                                                                                                                                 |
-| `npm run lint`                                            | pass                                                                                                                                                                 |
-| `npm run format`                                          | pass                                                                                                                                                                 |
-| `npm test`                                                | 14 files, 278 tests passed (including 13 Chromium E2E tests with the system Chromium)                                                                                |
-| `npm run test:coverage`                                   | statements 96.72%, branches 90.27%, functions 97.31%, lines 98.44% (thresholds 90/80/90/90)                                                                          |
-| `npm run compat` (Angular 18.2.14, TS 5.5.4, Sass 1.83.4) | 110 cases (re-run after audit fixes), `ngc` pass, `sass` pass, 0 failures. `ngc` was shown to fail on an injected invalid binding, so it does detect template errors |
-| `npm run build` + `verify:dist`                           | pass; `dist/` holds exactly 8 files; permissions `["content:read"]`; no forbidden patterns                                                                           |
-| `npm audit` (root, after installing dev toolchain)        | 0 vulnerabilities at time of run                                                                                                                                     |
-| `npm run bench`                                           | see performance.md                                                                                                                                                   |
-| `npm run release`                                         | produced plugin zip, source archive, two CycloneDX SBOMs, `SHA256SUMS`; runtime SBOM lists no components; plugin zip reproducible across two runs                    |
+| Check                                                               | Result                                                                                                                                                                            |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck` (TypeScript 5.9.3, strict)                      | pass                                                                                                                                                                              |
+| `npm run lint`                                                      | pass                                                                                                                                                                              |
+| `npm run format`                                                    | pass                                                                                                                                                                              |
+| `npm run test:coverage`                                             | 286 tests passed in 14 files, including 13 Chromium E2E tests of the plugin UI. Coverage: statements 96.57%, branches 90%, functions 97.34%, lines 98.2% (thresholds 90/80/90/90) |
+| `npm run compat` (Angular 18.2.14)                                  | 110 cases: Sass pass, strict `ngc` pass, 152/152 generated specs pass in Chromium, 110/110 components render under a CSP without eval, 0 network requests                         |
+| `npm run compat:current` (Angular 22.3.4)                           | same: 110 cases, 152/152 specs, 110/110 strict renders, 0 network requests                                                                                                        |
+| `npm run compat:portable` (default-target output on Angular 22.3.4) | same: 110 cases, 152/152 specs, 110/110 strict renders                                                                                                                            |
+| `npm run build` + `verify:dist`                                     | pass; `dist/` holds exactly 8 files; permissions `["content:read"]`; no forbidden patterns or remote references                                                                   |
+| `npm audit` (root toolchain)                                        | 0 vulnerabilities                                                                                                                                                                 |
+| `npm audit` in `compat/angular-current`                             | 0 vulnerabilities                                                                                                                                                                 |
+| `npm run release`                                                   | plugin zip, source archive, CycloneDX SBOMs and `SHA256SUMS`; the runtime SBOM lists no components                                                                                |
+
+## Detection evidence
+
+- The strict-render check found a real template injection on its first run: hostile design text was evaluated by the generated component (CSP `unsafe-eval` violation inside the component template). Fixed; the same check now compares the hostile text in the DOM character for character.
+- An independent review fuzzed the template escapers with 20,000 random and 37 hand-written strings through Angular's own template parser (both versions) and confirmed that only plain text and string-literal interpolations or bindings come out. It also reported three non-security bugs (type names clashing with Angular imports, mapped outputs clashing with members, a named token rebinding a colour variable), all fixed with regression tests.
+- `ngc` was shown to fail on an injected invalid binding, so the compile step does detect template errors.
+
+## Known audit findings
+
+`npm audit` in `compat/angular` (Angular 18 baseline test harness, never shipped) reports 8 advisories (1 low, 4 moderate, 3 high) in Angular 18 packages and `@babel/core` that are fixed only in later majors. See dependency-policy.md.
 
 ## Simulated or not verified
 
-- Penpot itself: simulated by a fake host in `tests/plugin.test.ts`; screenshots are in preview mode.
-- GitHub Actions workflow: written and linted by Prettier only; it has **not run**. Action SHAs were resolved with `git ls-remote` against the upstream tags and have not been executed.
-- `npm audit` in `compat/angular` reports 8 vulnerabilities (1 low, 4 moderate, 3 high), mainly advisories fixed after the pinned Angular 18.2 baseline (`@angular/common`, `compiler`, `core` ≤19.2.25 and `@babel/core`). That environment is a test harness only: it is never shipped, never loads untrusted code except generated output compiled offline, and the root audit (shipped toolchain) is clean. The CI step is advisory for this reason. Upgrading the baseline is a deliberate compatibility decision, see angular-compatibility.md.
+- Penpot itself: simulated by a fake host in `tests/plugin.test.ts`; screenshots are in preview mode. The manual procedure in testing.md has not been performed.
+- GitHub Actions workflow: written but has **not run**. Action SHAs were resolved with `git ls-remote` against upstream tags.
+- Angular majors 19–21 were not compiled separately.

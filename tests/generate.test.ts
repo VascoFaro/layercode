@@ -499,8 +499,46 @@ describe('styles', () => {
       fills: [{ color: '#112233', opacity: 1, tokenName: 'Brand/Primary' }],
     });
     const css = file(generate({ document: doc(n), config: DEFAULT_CONFIG }), 'style');
-    expect(css).toContain('--color-brand-primary: #112233;');
-    expect(css).toContain('background-color: var(--color-brand-primary);');
+    expect(css).toContain('--token-brand-primary: #112233;');
+    expect(css).toContain('background-color: var(--token-brand-primary);');
+  });
+  it('never lets a named token rebind an automatic colour variable', () => {
+    resetIds();
+    const box = (name: string, color: string, tokenName?: string) =>
+      node(name, 'board', {
+        w: 10,
+        h: 10,
+        fills: [{ color, opacity: 1, ...(tokenName ? { tokenName } : {}) }],
+      });
+    const d = doc(
+      node('Swatches', 'board', { w: 100, h: 100, layout: flex({ direction: 'column' }) }, [
+        box('Green', '#00ff00', 'ff0000'),
+        box('Red A', '#ff0000'),
+        box('Red B', '#ff0000'),
+      ]),
+    );
+    const css = file(generate({ document: d, config: DEFAULT_CONFIG }), 'style');
+    expect(css).toContain('--token-ff0000: #00ff00;');
+    expect(css).toContain('--color-ff0000: #ff0000;');
+    expect(css).not.toMatch(/--color-ff0000: #00ff00/);
+  });
+  it('keeps generated type names clear of imported symbols', () => {
+    resetIds();
+    const row = () =>
+      node('Event Emitter', 'board', { w: 100, h: 20, layout: flex() }, [text('T', 'x')]);
+    const d = doc(
+      node('List', 'board', { w: 100, h: 100, layout: flex({ direction: 'column' }) }, [
+        row(),
+        row(),
+        row(),
+        node('Button/Go', 'board', { w: 80, h: 30, fill: '#111111', layout: flex() }, [
+          text('L', 'Go'),
+        ]),
+      ]),
+    );
+    const ts = file(generate({ document: d, config: DEFAULT_CONFIG }), 'component');
+    expect(ts).toContain('export interface EventEmitterItem {');
+    expect(ts).not.toMatch(/interface EventEmitter \{/);
   });
 });
 

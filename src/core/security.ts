@@ -130,6 +130,10 @@ export function cssFontFamily(family: string): string | null {
 }
 
 const RESERVED = new Set([
+  'hasOwnProperty',
+  'onSubmit',
+  'toString',
+  'valueOf',
   'abstract',
   'any',
   'as',
