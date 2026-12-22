@@ -34,14 +34,26 @@ describe('zip', () => {
       for (const f of result.files) {
         expect(readFileSync(join(dir, 'out', result.names.block, f.path), 'utf8')).toBe(f.content);
       }
-      expect(readFileSync(join(dir, 'out', result.names.block, 'layercode.config.json'), 'utf8')).toContain('"schemaVersion": 1');
+      expect(
+        readFileSync(join(dir, 'out', result.names.block, 'layercode.config.json'), 'utf8'),
+      ).toContain('"schemaVersion": 1');
     });
   });
   it('is deterministic and order independent', () => {
-    const a = createZip([{ path: 'b/x.txt', content: '1' }, { path: 'a/y.txt', content: '2' }]);
-    const b = createZip([{ path: 'a/y.txt', content: '2' }, { path: 'b/x.txt', content: '1' }]);
+    const a = createZip([
+      { path: 'b/x.txt', content: '1' },
+      { path: 'a/y.txt', content: '2' },
+    ]);
+    const b = createZip([
+      { path: 'a/y.txt', content: '2' },
+      { path: 'b/x.txt', content: '1' },
+    ]);
     expect(Buffer.from(a).equals(Buffer.from(b))).toBe(true);
-    expect(Buffer.from(exportZip(result, DEFAULT_CONFIG, 'component')).equals(Buffer.from(exportZip(result, DEFAULT_CONFIG, 'component')))).toBe(true);
+    expect(
+      Buffer.from(exportZip(result, DEFAULT_CONFIG, 'component')).equals(
+        Buffer.from(exportZip(result, DEFAULT_CONFIG, 'component')),
+      ),
+    ).toBe(true);
   });
   it('stores binary content and non-ASCII names safely', () => {
     const bytes = new Uint8Array([0, 1, 2, 255]);
@@ -50,20 +62,34 @@ describe('zip', () => {
       expect([...readFileSync(join(dir, 'o', 'dir', 'data.bin'))]).toEqual([...bytes]);
     });
   });
-  it.each(['../evil.txt', '/abs.txt', 'a/../b.txt', 'a\\b.txt', '', 'a//b.txt', '.hidden'])('rejects unsafe path %j', (path) => {
-    expect(() => createZip([{ path, content: 'x' }])).toThrow(/Unsafe/);
-  });
+  it.each(['../evil.txt', '/abs.txt', 'a/../b.txt', 'a\\b.txt', '', 'a//b.txt', '.hidden'])(
+    'rejects unsafe path %j',
+    (path) => {
+      expect(() => createZip([{ path, content: 'x' }])).toThrow(/Unsafe/);
+    },
+  );
   it('rejects executable file types, duplicates and oversized archives', () => {
     expect(() => createZip([{ path: 'a/run.sh', content: '#!/bin/sh' }])).toThrow(/Executable/);
     expect(() => createZip([{ path: 'a/x.js', content: '' }])).toThrow(/Executable/);
-    expect(() => createZip([{ path: 'a.txt', content: '1' }, { path: 'a.txt', content: '2' }])).toThrow(/Duplicate/);
-    expect(() => createZip(Array.from({ length: 501 }, (_, i) => ({ path: `f${i}.txt`, content: '' })))).toThrow(/Too many/);
-    expect(() => createZip([{ path: 'big.bin', content: new Uint8Array(33 * 1024 * 1024) }])).toThrow(/too large/);
+    expect(() =>
+      createZip([
+        { path: 'a.txt', content: '1' },
+        { path: 'a.txt', content: '2' },
+      ]),
+    ).toThrow(/Duplicate/);
+    expect(() =>
+      createZip(Array.from({ length: 501 }, (_, i) => ({ path: `f${i}.txt`, content: '' }))),
+    ).toThrow(/Too many/);
+    expect(() =>
+      createZip([{ path: 'big.bin', content: new Uint8Array(33 * 1024 * 1024) }]),
+    ).toThrow(/too large/);
   });
   it('places everything under a single component folder', () => {
     const entries = exportEntries(result, DEFAULT_CONFIG, 'component');
     expect(entries.every((e) => e.path.startsWith(`${result.names.block}/`))).toBe(true);
     expect(entries.map((e) => e.path)).not.toContain(`${result.names.block}/quality-report.md`);
-    expect(exportEntries(result, DEFAULT_CONFIG, 'component-with-reports').map((e) => e.path)).toEqual(expect.arrayContaining([`${result.names.block}/quality-report.json`]));
+    expect(
+      exportEntries(result, DEFAULT_CONFIG, 'component-with-reports').map((e) => e.path),
+    ).toEqual(expect.arrayContaining([`${result.names.block}/quality-report.json`]));
   });
 });

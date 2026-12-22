@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  camelCase, cssFontFamily, escapeTemplateText, isHexColor, isSafeEntryPath, isSafeFileName, isSafeIdentifier,
-  kebabCase, num, pascalCase, px, stripControlChars, tsString, words,
+  camelCase,
+  cssFontFamily,
+  escapeTemplateText,
+  isHexColor,
+  isSafeEntryPath,
+  isSafeFileName,
+  isSafeIdentifier,
+  kebabCase,
+  num,
+  pascalCase,
+  px,
+  stripControlChars,
+  tsString,
+  words,
 } from '../src/core/security';
 
 describe('escapeTemplateText', () => {
@@ -64,10 +76,12 @@ describe('css helpers', () => {
 describe('file and archive paths', () => {
   it('accepts plain names only', () => {
     expect(isSafeFileName('task-list.component.ts')).toBe(true);
-    for (const bad of ['../x', '.hidden', 'a/b', 'a\\b', '', 'a..b', ' x']) expect(isSafeFileName(bad)).toBe(false);
+    for (const bad of ['../x', '.hidden', 'a/b', 'a\\b', '', 'a..b', ' x'])
+      expect(isSafeFileName(bad)).toBe(false);
   });
   it('rejects traversal in entry paths', () => {
     expect(isSafeEntryPath('comp/file.ts')).toBe(true);
-    for (const bad of ['/abs', '../x', 'a/../b', 'a//b', 'a\\b', 'a/./b', '', 'a/\u0001']) expect(isSafeEntryPath(bad)).toBe(false);
+    for (const bad of ['/abs', '../x', 'a/../b', 'a//b', 'a\\b', 'a/./b', '', 'a/\u0001'])
+      expect(isSafeEntryPath(bad)).toBe(false);
   });
 });

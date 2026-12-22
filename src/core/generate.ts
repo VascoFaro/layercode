@@ -49,15 +49,40 @@ export function generate(req: GenerateRequest): GenerationResult {
   const out: BuildOutput = builder.build();
 
   const files: GeneratedFile[] = [
-    { path: names.files.component, content: emitComponent(out, names, config), language: 'typescript', role: 'component' },
-    { path: names.files.template, content: emitHtml(out.root, config), language: 'html', role: 'template' },
-    { path: names.files.style, content: emitStyles(out.rules, out.tokens, block, config), language: config.styleFormat, role: 'style' },
+    {
+      path: names.files.component,
+      content: emitComponent(out, names, config),
+      language: 'typescript',
+      role: 'component',
+    },
+    {
+      path: names.files.template,
+      content: emitHtml(out.root, config),
+      language: 'html',
+      role: 'template',
+    },
+    {
+      path: names.files.style,
+      content: emitStyles(out.rules, out.tokens, block, config),
+      language: config.styleFormat,
+      role: 'style',
+    },
   ];
   if (config.architecture === 'ngmodule') {
-    files.push({ path: names.files.module, content: emitModule(out, names, config), language: 'typescript', role: 'module' });
+    files.push({
+      path: names.files.module,
+      content: emitModule(out, names, config),
+      language: 'typescript',
+      role: 'module',
+    });
   }
   if (config.generateTests) {
-    files.push({ path: names.files.spec, content: emitSpec(out, names, config), language: 'typescript', role: 'spec' });
+    files.push({
+      path: names.files.spec,
+      content: emitSpec(out, names, config),
+      language: 'typescript',
+      role: 'spec',
+    });
   }
   const extra: Finding[] = [];
   const requested = req.componentName?.trim();

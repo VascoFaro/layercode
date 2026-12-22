@@ -1,4 +1,5 @@
-export type TokenClass = 'tag' | 'attr' | 'str' | 'num' | 'kw' | 'com' | 'type' | 'prop' | 'punc' | 'var' | 'plain';
+export type TokenClass =
+  'tag' | 'attr' | 'str' | 'num' | 'kw' | 'com' | 'type' | 'prop' | 'punc' | 'var' | 'plain';
 export interface Token {
   text: string;
   cls: TokenClass;
@@ -22,7 +23,10 @@ const RULES: Record<Language, Rule[]> = {
     [/\/\/[^\n]*|\/\*[\s\S]*?\*\//y, 'com'],
     [/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/y, 'str'],
     [/@[A-Za-z]\w*/y, 'attr'],
-    [/\b(?:import|from|export|class|interface|readonly|const|let|new|implements|extends|standalone|true|false|void|null|undefined|async|await|return|if|else|private|public|protected)\b/y, 'kw'],
+    [
+      /\b(?:import|from|export|class|interface|readonly|const|let|new|implements|extends|standalone|true|false|void|null|undefined|async|await|return|if|else|private|public|protected)\b/y,
+      'kw',
+    ],
     [/\b(?:string|number|boolean|unknown|any)\b/y, 'type'],
     [/\b[A-Z][A-Za-z0-9]*\b/y, 'type'],
     [/\b\d+(?:\.\d+)?\b/y, 'num'],

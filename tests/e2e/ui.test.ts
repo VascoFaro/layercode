@@ -25,7 +25,8 @@ function findChromium(): string | undefined {
 }
 
 const executablePath = findChromium();
-if (!executablePath && process.env['REQUIRE_BROWSER']) throw new Error('REQUIRE_BROWSER is set but no Chromium was found (set CHROMIUM_PATH).');
+if (!executablePath && process.env['REQUIRE_BROWSER'])
+  throw new Error('REQUIRE_BROWSER is set but no Chromium was found (set CHROMIUM_PATH).');
 const runner = executablePath ? describe : describe.skip;
 
 let server: ChildProcess;
@@ -34,11 +35,19 @@ let context: BrowserContext;
 
 const selectionMessage = (seq: number, name: string, count = 1) => {
   resetIds();
-  const d = doc(node(name, 'board', { w: 200, h: 80, layout: flex({ direction: 'column' }) }, [text('Title', `Hello ${name}`)]));
+  const d = doc(
+    node(name, 'board', { w: 200, h: 80, layout: flex({ direction: 'column' }) }, [
+      text('Title', `Hello ${name}`),
+    ]),
+  );
   return toUi.selection(seq, d, count);
 };
 
-async function embedded(): Promise<{ page: Page; send: (m: unknown) => Promise<void>; readySeen: () => Promise<number> }> {
+async function embedded(): Promise<{
+  page: Page;
+  send: (m: unknown) => Promise<void>;
+  readySeen: () => Promise<number>;
+}> {
   const page = await context.newPage();
   await page.setContent(`<iframe id="f" title="plugin" style="width:460px;height:680px" src="${BASE}/ui.html?theme=light"></iframe>
     <script>window.received = []; window.addEventListener('message', (e) => window.received.push(e.data));</script>`);
@@ -47,8 +56,20 @@ async function embedded(): Promise<{ page: Page; send: (m: unknown) => Promise<v
   await frame.waitForSelector('#main');
   return {
     page,
-    send: async (m) => { await page.evaluate((msg) => (document.getElementById('f') as HTMLIFrameElement).contentWindow!.postMessage(msg, '*'), m as never); },
-    readySeen: () => page.evaluate(() => (window as unknown as { received: { type: string }[] }).received.filter((m) => m.type === 'ui-ready').length),
+    send: async (m) => {
+      await page.evaluate(
+        (msg) =>
+          (document.getElementById('f') as HTMLIFrameElement).contentWindow!.postMessage(msg, '*'),
+        m as never,
+      );
+    },
+    readySeen: () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { received: { type: string }[] }).received.filter(
+            (m) => m.type === 'ui-ready',
+          ).length,
+      ),
   };
 }
 
@@ -57,14 +78,20 @@ const inFrame = async (page: Page) => (await (await page.waitForSelector('#f')).
 runner('inspector UI (Chromium)', () => {
   beforeAll(async () => {
     execFileSync('node', [join(root, 'scripts/build.mjs')], { stdio: 'pipe' });
-    server = spawn('node', [join(root, 'scripts/serve.mjs')], { env: { ...process.env, PORT: String(PORT) }, stdio: 'pipe' });
+    server = spawn('node', [join(root, 'scripts/serve.mjs')], {
+      env: { ...process.env, PORT: String(PORT) },
+      stdio: 'pipe',
+    });
     await new Promise<void>((res, rej) => {
       server.stdout?.on('data', (d: Buffer) => d.toString().includes('served') && res());
       server.on('error', rej);
       setTimeout(() => rej(new Error('server did not start')), 5000);
     });
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
-    context = await browser.newContext({ viewport: { width: 460, height: 680 }, acceptDownloads: true });
+    context = await browser.newContext({
+      viewport: { width: 460, height: 680 },
+      acceptDownloads: true,
+    });
   });
   afterAll(async () => {
     await browser?.close();
@@ -107,11 +134,15 @@ runner('inspector UI (Chromium)', () => {
     await page.goto(`${BASE}/ui.html`);
     await page.selectOption('#arch', 'standalone');
     await page.click('[data-role=component]');
-    await page.waitForFunction(() => document.querySelector('.viewer')?.textContent?.includes('standalone: true'));
+    await page.waitForFunction(() =>
+      document.querySelector('.viewer')?.textContent?.includes('standalone: true'),
+    );
     await page.click('#open-settings');
     await page.selectOption('#set-styleFormat', 'css');
     await page.click('.settings__actions .primary');
-    await page.waitForFunction(() => document.querySelector('[data-role=style]')?.getAttribute('title')?.endsWith('.css'));
+    await page.waitForFunction(() =>
+      document.querySelector('[data-role=style]')?.getAttribute('title')?.endsWith('.css'),
+    );
     await page.close();
   });
 
@@ -120,7 +151,9 @@ runner('inspector UI (Chromium)', () => {
     await page.goto(`${BASE}/ui.html`);
     await page.waitForSelector('.viewer');
     await page.click('#copy');
-    await page.waitForFunction(() => /Copied|Copy failed/.test(document.getElementById('copy')?.textContent ?? ''));
+    await page.waitForFunction(() =>
+      /Copied|Copy failed/.test(document.getElementById('copy')?.textContent ?? ''),
+    );
     const [file] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
     expect(file.suggestedFilename()).toBe('form-login.component.html');
     const [zip] = await Promise.all([page.waitForEvent('download'), page.click('#zip')]);
@@ -130,7 +163,9 @@ runner('inspector UI (Chromium)', () => {
       const p = join(dir, 'x.zip');
       await zip.saveAs(p);
       expect(execFileSync('unzip', ['-tq', p]).toString()).toMatch(/No errors detected/);
-      expect(execFileSync('unzip', ['-Z1', p]).toString()).toContain('form-login/form-login.component.ts');
+      expect(execFileSync('unzip', ['-Z1', p]).toString()).toContain(
+        'form-login/form-login.component.ts',
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -143,7 +178,11 @@ runner('inspector UI (Chromium)', () => {
     await page.goto(`${BASE}/ui.html?theme=dark`);
     await page.waitForSelector('.viewer');
     expect(await page.evaluate(() => document.documentElement.dataset['theme'])).toBe('dark');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
     await page.close();
   });
 
@@ -152,11 +191,16 @@ runner('inspector UI (Chromium)', () => {
     await page.goto(`${BASE}/ui.html`);
     await page.waitForSelector('.viewer');
     const unnamed = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('button, select, input, textarea')].filter((el) => {
-        if (el.hasAttribute('hidden') || (el as HTMLInputElement).type === 'file') return false;
-        const labelled = (el as HTMLInputElement).labels?.length || el.getAttribute('aria-label') || el.textContent?.trim();
-        return !labelled;
-      }).map((el) => el.outerHTML.slice(0, 80)),
+      [...document.querySelectorAll<HTMLElement>('button, select, input, textarea')]
+        .filter((el) => {
+          if (el.hasAttribute('hidden') || (el as HTMLInputElement).type === 'file') return false;
+          const labelled =
+            (el as HTMLInputElement).labels?.length ||
+            el.getAttribute('aria-label') ||
+            el.textContent?.trim();
+          return !labelled;
+        })
+        .map((el) => el.outerHTML.slice(0, 80)),
     );
     expect(unnamed).toEqual([]);
     expect(await page.getAttribute('#status', 'aria-live')).toBe('polite');
@@ -180,7 +224,9 @@ runner('inspector UI (Chromium)', () => {
     expect(await f.inputValue('#name')).toBe('alpha');
 
     await send(selectionMessage(3, 'Gamma'));
-    await f.waitForFunction(() => document.querySelector('.viewer')?.textContent?.includes('Hello Gamma'));
+    await f.waitForFunction(() =>
+      document.querySelector('.viewer')?.textContent?.includes('Hello Gamma'),
+    );
     await send(selectionMessage(2, 'Stale'));
     await send({ type: 'selection', seq: 100 });
     await send('garbage');
@@ -188,11 +234,19 @@ runner('inspector UI (Chromium)', () => {
     expect(await f.textContent('.viewer')).toContain('Hello Gamma');
     expect(await f.textContent('.viewer')).not.toContain('Stale');
 
-    await send({ source: 'layercode', type: 'selection', seq: 99, selectionCount: 1, document: { version: 7 } });
+    await send({
+      source: 'layercode',
+      type: 'selection',
+      seq: 99,
+      selectionCount: 1,
+      document: { version: 7 },
+    });
     await f.waitForSelector('.state');
     expect(await f.locator('.viewer').count()).toBe(0);
     await send(toUi.selection(101, null, 0));
-    await f.waitForFunction(() => document.querySelector('#main')?.textContent?.includes('Select an element in Penpot'));
+    await f.waitForFunction(() =>
+      document.querySelector('#main')?.textContent?.includes('Select an element in Penpot'),
+    );
     await f.waitForSelector('.state');
     expect(await f.textContent('#main')).toContain('Select an element in Penpot');
     expect(await f.locator('.viewer').count()).toBe(0);
@@ -211,15 +265,22 @@ runner('inspector UI (Chromium)', () => {
     const { page: host, send } = await embedded();
     const f = await inFrame(host);
     await send(selectionMessage(1, 'Legit'));
-    await f.waitForFunction(() => document.querySelector('.viewer')?.textContent?.includes('Legit'));
-    await host.evaluate((m) => {
-      const sibling = document.createElement('iframe');
-      document.body.append(sibling);
-      const target = (document.getElementById('f') as HTMLIFrameElement).contentWindow!;
-      // Posted with the sibling frame's window as the apparent source.
-      (sibling.contentWindow as Window & { eval: (s: string) => void }).eval(`window.top.frames[0].postMessage(${JSON.stringify(m)}, '*')`);
-      void target;
-    }, selectionMessage(2, 'Sibling'));
+    await f.waitForFunction(() =>
+      document.querySelector('.viewer')?.textContent?.includes('Legit'),
+    );
+    await host.evaluate(
+      (m) => {
+        const sibling = document.createElement('iframe');
+        document.body.append(sibling);
+        const target = (document.getElementById('f') as HTMLIFrameElement).contentWindow!;
+        // Posted with the sibling frame's window as the apparent source.
+        (sibling.contentWindow as Window & { eval: (s: string) => void }).eval(
+          `window.top.frames[0].postMessage(${JSON.stringify(m)}, '*')`,
+        );
+        void target;
+      },
+      selectionMessage(2, 'Sibling'),
+    );
     await f.waitForTimeout(150);
     expect(await f.textContent('.viewer')).toContain('Legit');
     expect(await f.textContent('.viewer')).not.toContain('Sibling');
@@ -230,10 +291,18 @@ runner('inspector UI (Chromium)', () => {
     const { page, send } = await embedded();
     const f = await inFrame(page);
     let dialogs = 0;
-    page.on('dialog', async (d) => { dialogs += 1; await d.dismiss(); });
+    page.on('dialog', async (d) => {
+      dialogs += 1;
+      await d.dismiss();
+    });
     resetIds();
     const evil = '<img src=x onerror=alert(1)><script>alert(2)</script>';
-    const d = doc(node(`Card/${evil}`, 'board', { w: 100, h: 40, layout: flex() }, [text(evil, evil), node(`Button/${evil}`, 'board', { w: 60, h: 24, fill: '#111111' }, [text('l', evil)])]));
+    const d = doc(
+      node(`Card/${evil}`, 'board', { w: 100, h: 40, layout: flex() }, [
+        text(evil, evil),
+        node(`Button/${evil}`, 'board', { w: 60, h: 24, fill: '#111111' }, [text('l', evil)]),
+      ]),
+    );
     await send(toUi.selection(1, d, 1));
     await f.waitForSelector('.viewer');
     for (const tab of ['inspect', 'quality']) {
@@ -251,7 +320,11 @@ runner('inspector UI (Chromium)', () => {
     const { page, send } = await embedded();
     const f = await inFrame(page);
     resetIds();
-    const d = doc(node('Misc', 'board', { w: 100, h: 100, fill: '#ffffff' }, [node('Mystery', 'unknown', { x: 10, y: 10, w: 10, h: 10 })]));
+    const d = doc(
+      node('Misc', 'board', { w: 100, h: 100, fill: '#ffffff' }, [
+        node('Mystery', 'unknown', { x: 10, y: 10, w: 10, h: 10 }),
+      ]),
+    );
     await send(toUi.selection(1, d, 1));
     await f.waitForSelector('.viewer');
     expect(await f.textContent('#quality-count')).toBe('1');
@@ -261,7 +334,11 @@ runner('inspector UI (Chromium)', () => {
     expect(await f.textContent('#main')).toContain('No findings in this category.');
     await f.selectOption('select[aria-label="Filter findings"]', 'warning');
     await f.click('.finding .link');
-    await page.waitForFunction(() => (window as unknown as { received: { type: string }[] }).received.some((m) => m.type === 'select-node'));
+    await page.waitForFunction(() =>
+      (window as unknown as { received: { type: string }[] }).received.some(
+        (m) => m.type === 'select-node',
+      ),
+    );
     await page.close();
   });
 
@@ -272,7 +349,11 @@ runner('inspector UI (Chromium)', () => {
     await f.waitForSelector('.viewer');
     await f.uncheck('#live');
     await f.click('#refresh');
-    const types = await page.evaluate(() => (window as unknown as { received: { type: string; enabled?: boolean }[] }).received.map((m) => m.type + (m.enabled === undefined ? '' : `:${m.enabled}`)));
+    const types = await page.evaluate(() =>
+      (window as unknown as { received: { type: string; enabled?: boolean }[] }).received.map(
+        (m) => m.type + (m.enabled === undefined ? '' : `:${m.enabled}`),
+      ),
+    );
     expect(types).toEqual(expect.arrayContaining(['ui-ready', 'live:false', 'refresh']));
     expect(await f.textContent('#status')).toMatch(/live paused/);
     await page.close();
@@ -281,7 +362,10 @@ runner('inspector UI (Chromium)', () => {
   it('makes no network requests beyond its own origin', async () => {
     const page = await context.newPage();
     const external: string[] = [];
-    page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('blob:') && !r.url().startsWith('data:')) external.push(r.url()); });
+    page.on('request', (r) => {
+      if (!r.url().startsWith(BASE) && !r.url().startsWith('blob:') && !r.url().startsWith('data:'))
+        external.push(r.url());
+    });
     await page.goto(`${BASE}/ui.html`);
     await page.waitForSelector('.viewer');
     await page.click('#open-settings');
@@ -294,12 +378,31 @@ runner('inspector UI (Chromium)', () => {
     const page = await context.newPage();
     await page.goto(`${BASE}/ui.html`);
     await page.click('#open-settings');
-    await page.setInputFiles('#set-import', { name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ schemaVersion: 1, prefix: 'kit', architecture: 'standalone' })) });
-    await page.waitForFunction(() => document.querySelector('.settings__status')?.textContent?.includes('imported'));
+    await page.setInputFiles('#set-import', {
+      name: 'c.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({ schemaVersion: 1, prefix: 'kit', architecture: 'standalone' }),
+      ),
+    });
+    await page.waitForFunction(() =>
+      document.querySelector('.settings__status')?.textContent?.includes('imported'),
+    );
     expect(await page.inputValue('#set-prefix')).toBe('kit');
-    await page.setInputFiles('#set-import', { name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":1,"mappings":[{"designComponent":"A","selector":"x"}]}') });
-    await page.waitForFunction(() => document.querySelector('.settings__status')?.textContent?.startsWith('Not imported'));
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('text=Export settings')]);
+    await page.setInputFiles('#set-import', {
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        '{"schemaVersion":1,"mappings":[{"designComponent":"A","selector":"x"}]}',
+      ),
+    });
+    await page.waitForFunction(() =>
+      document.querySelector('.settings__status')?.textContent?.startsWith('Not imported'),
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('text=Export settings'),
+    ]);
     expect(download.suggestedFilename()).toBe('layercode.config.json');
     await page.close();
   });

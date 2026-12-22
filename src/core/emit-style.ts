@@ -4,13 +4,58 @@ import type { TokenDef } from './build';
 import type { Decl, StyleRule } from './view';
 
 const ORDER = [
-  'position', 'left', 'top', 'z-index', 'display', 'flex-direction', 'flex-wrap', 'flex', 'grid-template-columns',
-  'grid-template-rows', 'grid-area', 'justify-content', 'align-items', 'align-self', 'justify-self', 'gap',
-  'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height', 'box-sizing', 'margin', 'padding',
-  'overflow', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing',
-  'text-transform', 'text-decoration', 'text-align', 'white-space', 'color', 'background-color', 'background',
-  'border', 'border-style', 'border-color', 'border-width', 'outline', 'outline-offset', 'border-radius',
-  'box-shadow', 'text-shadow', 'opacity', 'filter', 'transform', 'cursor',
+  'position',
+  'left',
+  'top',
+  'z-index',
+  'display',
+  'flex-direction',
+  'flex-wrap',
+  'flex',
+  'grid-template-columns',
+  'grid-template-rows',
+  'grid-area',
+  'justify-content',
+  'align-items',
+  'align-self',
+  'justify-self',
+  'gap',
+  'width',
+  'min-width',
+  'max-width',
+  'height',
+  'min-height',
+  'max-height',
+  'box-sizing',
+  'margin',
+  'padding',
+  'overflow',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'line-height',
+  'letter-spacing',
+  'text-transform',
+  'text-decoration',
+  'text-align',
+  'white-space',
+  'color',
+  'background-color',
+  'background',
+  'border',
+  'border-style',
+  'border-color',
+  'border-width',
+  'outline',
+  'outline-offset',
+  'border-radius',
+  'box-shadow',
+  'text-shadow',
+  'opacity',
+  'filter',
+  'transform',
+  'cursor',
 ];
 
 const SAFE_VALUE = /^[^;{}<>\\]*$/;
@@ -42,7 +87,10 @@ function consolidate(rules: StyleRule[], block: string): Group[] {
   for (const r of rules) {
     const decls = sortDecls(r.decls);
     if (decls.length === 0) continue;
-    const key = r.className === block && r.suffix === '' ? '<root>' : `${r.suffix}|${decls.map(([p, v]) => `${p}:${v}`).join(';')}`;
+    const key =
+      r.className === block && r.suffix === ''
+        ? '<root>'
+        : `${r.suffix}|${decls.map(([p, v]) => `${p}:${v}`).join(';')}`;
     const existing = index.get(key);
     if (existing) existing.names.push(r.className);
     else {
@@ -54,24 +102,37 @@ function consolidate(rules: StyleRule[], block: string): Group[] {
   return groups;
 }
 
-export function emitStyles(rules: StyleRule[], tokens: TokenDef[], block: string, config: GeneratorConfig): string {
+export function emitStyles(
+  rules: StyleRule[],
+  tokens: TokenDef[],
+  block: string,
+  config: GeneratorConfig,
+): string {
   const u = indentUnit(config);
   const out: string[] = [];
   const hostDecls = (decls: Decl[], pad: string) => decls.map(([p, v]) => `${pad}${p}: ${v};`);
   out.push(':host {', ...hostDecls([['display', 'block']], u));
   for (const t of tokens) {
-    if (/^--[a-z0-9-]+$/.test(t.name) && SAFE_VALUE.test(t.value)) out.push(`${u}${t.name}: ${t.value};`);
+    if (/^--[a-z0-9-]+$/.test(t.name) && SAFE_VALUE.test(t.value))
+      out.push(`${u}${t.name}: ${t.value};`);
   }
   out.push('}', '', '*,', '*::before,', '*::after {', `${u}box-sizing: border-box;`, '}');
 
   const groups = consolidate(rules, block);
   if (config.styleFormat === 'css') {
     for (const g of groups) {
-      out.push('', `${g.names.map((n) => `.${n}${g.suffix}`).join(',\n')} {`, ...hostDecls(g.decls, u), '}');
+      out.push(
+        '',
+        `${g.names.map((n) => `.${n}${g.suffix}`).join(',\n')} {`,
+        ...hostDecls(g.decls, u),
+        '}',
+      );
     }
     return `${out.join('\n')}\n`;
   }
-  const rootGroup = groups.find((g) => g.names.length === 1 && g.names[0] === block && g.suffix === '');
+  const rootGroup = groups.find(
+    (g) => g.names.length === 1 && g.names[0] === block && g.suffix === '',
+  );
   out.push('', `.${block} {`);
   if (rootGroup) out.push(...hostDecls(rootGroup.decls, u));
   let first = !rootGroup;

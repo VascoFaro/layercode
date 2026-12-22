@@ -3,7 +3,8 @@ import { DEFAULT_CONFIG, parseConfig } from '../src/core/config';
 import { classify, isGenericName, looksInteractive } from '../src/core/semantic';
 import { flex, node, text } from './builders';
 
-const c = (name: string, kind: Parameters<typeof node>[1] = 'board', cfg = DEFAULT_CONFIG) => classify(node(name, kind), cfg);
+const c = (name: string, kind: Parameters<typeof node>[1] = 'board', cfg = DEFAULT_CONFIG) =>
+  classify(node(name, kind), cfg);
 
 describe('classify', () => {
   it.each([
@@ -59,25 +60,55 @@ describe('classify', () => {
   });
 
   it('prefers explicit mappings, then component metadata, then names', () => {
-    const cfg = parseConfig({ schemaVersion: 1, mappings: [{ designComponent: 'Button/*', selector: 'app-button' }], aliases: { Cta: 'Link' } }).config;
+    const cfg = parseConfig({
+      schemaVersion: 1,
+      mappings: [{ designComponent: 'Button/*', selector: 'app-button' }],
+      aliases: { Cta: 'Link' },
+    }).config;
     expect(classify(node('Button/Primary', 'board'), cfg).mapping?.selector).toBe('app-button');
-    expect(classify(node('Whatever', 'board', { component: { name: 'Button/Secondary', isInstance: true, isMain: false } }), cfg)).toMatchObject({ source: 'mapping' });
-    expect(classify(node('Layer', 'board', { component: { name: 'Card/Default', isInstance: true, isMain: false } }), DEFAULT_CONFIG)).toMatchObject({ role: 'card', source: 'component' });
+    expect(
+      classify(
+        node('Whatever', 'board', {
+          component: { name: 'Button/Secondary', isInstance: true, isMain: false },
+        }),
+        cfg,
+      ),
+    ).toMatchObject({ source: 'mapping' });
+    expect(
+      classify(
+        node('Layer', 'board', {
+          component: { name: 'Card/Default', isInstance: true, isMain: false },
+        }),
+        DEFAULT_CONFIG,
+      ),
+    ).toMatchObject({ role: 'card', source: 'component' });
     expect(classify(node('Cta/Main', 'board'), cfg).role).toBe('link');
-    const exact = parseConfig({ schemaVersion: 1, mappings: [{ designComponent: 'Special', selector: 'app-special' }] }).config;
+    const exact = parseConfig({
+      schemaVersion: 1,
+      mappings: [{ designComponent: 'Special', selector: 'app-special' }],
+    }).config;
     expect(classify(node('special', 'board'), exact).mapping?.selector).toBe('app-special');
   });
 
   it('detects generic names', () => {
-    for (const n of ['Rectangle 4', 'Frame', 'Group 12', 'Vector', 'Text 3', '']) expect(isGenericName(n)).toBe(true);
-    for (const n of ['Title', 'Card/Default', 'Rectangle Button']) expect(isGenericName(n)).toBe(false);
+    for (const n of ['Rectangle 4', 'Frame', 'Group 12', 'Vector', 'Text 3', ''])
+      expect(isGenericName(n)).toBe(true);
+    for (const n of ['Title', 'Card/Default', 'Rectangle Button'])
+      expect(isGenericName(n)).toBe(false);
   });
 
   it('flags look-alike buttons only as suggestions', () => {
-    const lookalike = node('Frame 4', 'board', { h: 40, fill: '#123456', radius: [6, 6, 6, 6] }, [text('t', 'Go')]);
+    const lookalike = node('Frame 4', 'board', { h: 40, fill: '#123456', radius: [6, 6, 6, 6] }, [
+      text('t', 'Go'),
+    ]);
     expect(looksInteractive(lookalike, classify(lookalike, DEFAULT_CONFIG))).toBe(true);
     expect(classify(lookalike, DEFAULT_CONFIG).role).toBe('container');
-    const named = node('Button/Primary', 'board', { h: 40, fill: '#123456', radius: [6, 6, 6, 6], layout: flex() }, [text('t', 'Go')]);
+    const named = node(
+      'Button/Primary',
+      'board',
+      { h: 40, fill: '#123456', radius: [6, 6, 6, 6], layout: flex() },
+      [text('t', 'Go')],
+    );
     expect(looksInteractive(named, classify(named, DEFAULT_CONFIG))).toBe(false);
   });
 });

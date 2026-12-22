@@ -18,15 +18,39 @@
         <h1>LayerCode</h1>
         <p id="selection-label" class="selection" aria-live="polite">Waiting for Penpot…</p>
       </div>
-      <button id="refresh" type="button" class="icon-btn" title="Refresh from the current selection" aria-label="Refresh">⟳</button>
-      <button id="open-settings" type="button" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+      <button
+        id="refresh"
+        type="button"
+        class="icon-btn"
+        title="Refresh from the current selection"
+        aria-label="Refresh"
+      >
+        ⟳
+      </button>
+      <button
+        id="open-settings"
+        type="button"
+        class="icon-btn"
+        title="Settings"
+        aria-label="Settings"
+      >
+        ⚙
+      </button>
     </header>
 
     <section class="controls" aria-label="Generation controls">
-      <label class="field field--wide">Component name
-        <input id="name" type="text" maxlength="48" spellcheck="false" placeholder="from selection" />
+      <label class="field field--wide"
+        >Component name
+        <input
+          id="name"
+          type="text"
+          maxlength="48"
+          spellcheck="false"
+          placeholder="from selection"
+        />
       </label>
-      <label class="field">Inspect
+      <label class="field"
+        >Inspect
         <select id="mode" title="Element, reusable component or whole screen">
           <option value="auto">Auto</option>
           <option value="element">Element</option>
@@ -34,13 +58,15 @@
           <option value="screen">Screen</option>
         </select>
       </label>
-      <label class="field">Architecture
+      <label class="field"
+        >Architecture
         <select id="arch">
           <option value="ngmodule">NgModule</option>
           <option value="standalone">Standalone</option>
         </select>
       </label>
-      <label class="field">Export
+      <label class="field"
+        >Export
         <select id="export-mode" title="Contents of the ZIP archive">
           <option value="component">Component files</option>
           <option value="component-with-reports">With config and reports</option>
@@ -51,9 +77,29 @@
 
     <nav class="views">
       <div id="view-tabs" role="tablist" aria-label="Inspector views">
-        <button type="button" role="tab" class="tab" data-view="code" aria-selected="true">Code</button>
-        <button type="button" role="tab" class="tab" data-view="inspect" aria-selected="false" tabindex="-1">Inspect</button>
-        <button type="button" role="tab" class="tab" data-view="quality" aria-selected="false" tabindex="-1">Quality <span id="quality-count" class="count" hidden></span></button>
+        <button type="button" role="tab" class="tab" data-view="code" aria-selected="true">
+          Code
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-view="inspect"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Inspect
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-view="quality"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Quality <span id="quality-count" class="count" hidden></span>
+        </button>
       </div>
       <div id="file-tabs" role="tablist" aria-label="Generated files" class="files"></div>
     </nav>

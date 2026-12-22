@@ -3,7 +3,8 @@ import { escapeTemplateText } from './security';
 import type { ViewAttr, ViewElement, ViewNode } from './view';
 
 const ATTR_NAME = /^(?:[*[(])?[A-Za-z][A-Za-z0-9-]*(?:[\])])?$/;
-const EXPR = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\(\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?$/;
+const EXPR =
+  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\(\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?$/;
 
 export function indentUnit(config: Pick<GeneratorConfig, 'indent'>): string {
   return config.indent === 'tab' ? '\t' : ' '.repeat(config.indent);
@@ -66,7 +67,11 @@ class HtmlWriter {
       this.lines.push(`${pad}}`);
       return;
     }
-    const attr: ViewAttr = { name: '*ngFor', value: `let ${n.itemVar} of ${n.listExpr}`, kind: 'binding' };
+    const attr: ViewAttr = {
+      name: '*ngFor',
+      value: `let ${n.itemVar} of ${n.listExpr}`,
+      kind: 'binding',
+    };
     n.children.forEach((c, i) => this.node(c, depth, i === 0 ? [attr] : []));
   }
 
@@ -97,7 +102,11 @@ class HtmlWriter {
     }
     const inline = inlineChildren(el.children);
     const o = open(false);
-    if (inline !== null && o.length === 1 && (o[0] as string).length + inline.length + el.tag.length + 3 <= 100) {
+    if (
+      inline !== null &&
+      o.length === 1 &&
+      (o[0] as string).length + inline.length + el.tag.length + 3 <= 100
+    ) {
       this.lines.push(`${o[0]}${inline}</${el.tag}>`);
       return;
     }

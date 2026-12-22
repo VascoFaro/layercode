@@ -2,11 +2,37 @@ import type { ComponentMapping, GeneratorConfig } from './config';
 import type { IRNode } from './ir';
 
 export type Role =
-  | 'button' | 'input' | 'checkbox' | 'radio' | 'select' | 'textarea' | 'label'
-  | 'heading' | 'paragraph' | 'link' | 'text'
-  | 'card' | 'container' | 'nav' | 'header' | 'footer' | 'section' | 'form' | 'list' | 'listitem'
-  | 'table' | 'dialog' | 'tabs' | 'tab' | 'badge' | 'status' | 'image' | 'icon' | 'divider'
-  | 'graphic' | 'shape';
+  | 'button'
+  | 'input'
+  | 'checkbox'
+  | 'radio'
+  | 'select'
+  | 'textarea'
+  | 'label'
+  | 'heading'
+  | 'paragraph'
+  | 'link'
+  | 'text'
+  | 'card'
+  | 'container'
+  | 'nav'
+  | 'header'
+  | 'footer'
+  | 'section'
+  | 'form'
+  | 'list'
+  | 'listitem'
+  | 'table'
+  | 'dialog'
+  | 'tabs'
+  | 'tab'
+  | 'badge'
+  | 'status'
+  | 'image'
+  | 'icon'
+  | 'divider'
+  | 'graphic'
+  | 'shape';
 
 export type InputVariant = 'text' | 'search' | 'password' | 'number' | 'email' | 'tel' | 'url';
 
@@ -22,30 +48,86 @@ export interface Semantic {
 }
 
 const ROLE_TABLE: Record<string, Role> = {
-  button: 'button', btn: 'button',
-  input: 'input', textfield: 'input', textinput: 'input', field: 'input', searchinput: 'input',
-  checkbox: 'checkbox', radio: 'radio', radiobutton: 'radio',
-  select: 'select', dropdown: 'select', combobox: 'select',
-  textarea: 'textarea', label: 'label',
-  heading: 'heading', title: 'heading', h1: 'heading', h2: 'heading', h3: 'heading', h4: 'heading', h5: 'heading', h6: 'heading',
-  paragraph: 'paragraph', body: 'paragraph', text: 'text',
-  link: 'link', anchor: 'link',
-  card: 'card', container: 'container', row: 'container', column: 'container', grid: 'container', stack: 'container', wrapper: 'container',
-  nav: 'nav', navigation: 'nav', menu: 'nav', navbar: 'nav', sidebar: 'nav',
-  header: 'header', footer: 'footer', section: 'section', form: 'form',
-  list: 'list', listitem: 'listitem', item: 'listitem',
-  table: 'table', dialog: 'dialog', modal: 'dialog',
-  tabs: 'tabs', tablist: 'tabs', tab: 'tab',
-  badge: 'badge', tag: 'badge', chip: 'badge', status: 'status',
-  image: 'image', img: 'image', photo: 'image', avatar: 'image', picture: 'image',
-  icon: 'icon', divider: 'divider', separator: 'divider',
+  button: 'button',
+  btn: 'button',
+  input: 'input',
+  textfield: 'input',
+  textinput: 'input',
+  field: 'input',
+  searchinput: 'input',
+  checkbox: 'checkbox',
+  radio: 'radio',
+  radiobutton: 'radio',
+  select: 'select',
+  dropdown: 'select',
+  combobox: 'select',
+  textarea: 'textarea',
+  label: 'label',
+  heading: 'heading',
+  title: 'heading',
+  h1: 'heading',
+  h2: 'heading',
+  h3: 'heading',
+  h4: 'heading',
+  h5: 'heading',
+  h6: 'heading',
+  paragraph: 'paragraph',
+  body: 'paragraph',
+  text: 'text',
+  link: 'link',
+  anchor: 'link',
+  card: 'card',
+  container: 'container',
+  row: 'container',
+  column: 'container',
+  grid: 'container',
+  stack: 'container',
+  wrapper: 'container',
+  nav: 'nav',
+  navigation: 'nav',
+  menu: 'nav',
+  navbar: 'nav',
+  sidebar: 'nav',
+  header: 'header',
+  footer: 'footer',
+  section: 'section',
+  form: 'form',
+  list: 'list',
+  listitem: 'listitem',
+  item: 'listitem',
+  table: 'table',
+  dialog: 'dialog',
+  modal: 'dialog',
+  tabs: 'tabs',
+  tablist: 'tabs',
+  tab: 'tab',
+  badge: 'badge',
+  tag: 'badge',
+  chip: 'badge',
+  status: 'status',
+  image: 'image',
+  img: 'image',
+  photo: 'image',
+  avatar: 'image',
+  picture: 'image',
+  icon: 'icon',
+  divider: 'divider',
+  separator: 'divider',
 };
 
 const INPUT_VARIANTS: Record<string, InputVariant> = {
-  search: 'search', password: 'password', number: 'number', email: 'email', tel: 'tel', phone: 'tel', url: 'url', text: 'text',
+  search: 'search',
+  password: 'password',
+  number: 'number',
+  email: 'email',
+  tel: 'tel',
+  phone: 'tel',
+  url: 'url',
+  text: 'text',
 };
 
-const GENERIC_NAME = /^(rectangle|ellipse|frame|board|group|path|text|image|vector|layer|boolean|svg|shape|line|component|union|subtract|intersect|exclude)[\s_-]*\d*$/i;
+const GENERIC_NAME =
+  /^(rectangle|ellipse|frame|board|group|path|text|image|vector|layer|boolean|svg|shape|line|component|union|subtract|intersect|exclude)[\s_-]*\d*$/i;
 
 export function isGenericName(name: string): boolean {
   return name.trim() === '' || GENERIC_NAME.test(name.trim());
@@ -65,7 +147,10 @@ function matchMapping(name: string, mappings: ComponentMapping[]): ComponentMapp
 }
 
 function fromName(raw: string, config: GeneratorConfig): Omit<Semantic, 'source'> | null {
-  const segments = raw.split('/').map((s) => s.trim()).filter(Boolean);
+  const segments = raw
+    .split('/')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const first = segments[0];
   if (!first) return null;
   const aliased = Object.entries(config.aliases).find(([k]) => norm(k) === norm(first));

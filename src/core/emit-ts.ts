@@ -84,15 +84,28 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       core.add('EventEmitter');
     }
   }
-  L.add(0, importSpec([...core], '@angular/core', (s) => tsString(s, q)));
-  if (standalone && out.usesNgFor) L.add(0, importSpec(['NgFor'], '@angular/common', (s) => tsString(s, q)));
+  L.add(
+    0,
+    importSpec([...core], '@angular/core', (s) => tsString(s, q)),
+  );
+  if (standalone && out.usesNgFor)
+    L.add(
+      0,
+      importSpec(['NgFor'], '@angular/common', (s) => tsString(s, q)),
+    );
   if (out.usesForms) {
     const f = ['FormControl', 'FormGroup'];
     if (standalone) f.push('ReactiveFormsModule');
-    L.add(0, importSpec(f, '@angular/forms', (s) => tsString(s, q)));
+    L.add(
+      0,
+      importSpec(f, '@angular/forms', (s) => tsString(s, q)),
+    );
   }
   for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
-    L.add(0, importSpec([imp.symbol], imp.from, (s) => tsString(s, q)));
+    L.add(
+      0,
+      importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
+    );
   }
   L.add(0);
 
@@ -108,7 +121,8 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   L.add(1, `selector: ${tsString(names.selector, q)},`);
   L.add(1, `templateUrl: ${tsString(`./${names.files.template}`, q)},`);
   L.add(1, `styleUrl: ${tsString(`./${names.files.style}`, q)},`);
-  if (config.changeDetection === 'onpush') L.add(1, 'changeDetection: ChangeDetectionStrategy.OnPush,');
+  if (config.changeDetection === 'onpush')
+    L.add(1, 'changeDetection: ChangeDetectionStrategy.OnPush,');
   if (standalone) {
     L.add(1, 'standalone: true,');
     if (decoratorImports.length) L.add(1, `imports: [${decoratorImports.join(', ')}],`);
@@ -139,12 +153,18 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
     members.push([head, ...(rows ?? []), tail]);
   }
   for (const o of out.outputs) {
-    members.push([signals ? `readonly ${o.name} = output<void>();` : `@Output() readonly ${o.name} = new EventEmitter<void>();`]);
+    members.push([
+      signals
+        ? `readonly ${o.name} = output<void>();`
+        : `@Output() readonly ${o.name} = new EventEmitter<void>();`,
+    ]);
   }
   if (out.usesForms) {
     const lines = ['readonly form = new FormGroup({'];
     for (const c of out.controls) {
-      lines.push(`${u}${c.key}: new FormControl${c.type === 'boolean' ? '<boolean>' : '<string>'}(${c.type === 'boolean' ? 'false' : q + q}, { nonNullable: true }),`);
+      lines.push(
+        `${u}${c.key}: new FormControl${c.type === 'boolean' ? '<boolean>' : '<string>'}(${c.type === 'boolean' ? 'false' : q + q}, { nonNullable: true }),`,
+      );
     }
     lines.push('});');
     members.push(lines);
@@ -165,13 +185,30 @@ export function emitModule(out: BuildOutput, names: Names, config: GeneratorConf
   if (out.usesNgFor) ng.push('CommonModule');
   if (out.usesForms) ng.push('ReactiveFormsModule');
   ng.push(...out.imports.map((i) => i.symbol));
-  if (out.usesNgFor) L.add(0, importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)));
-  L.add(0, importSpec(['NgModule'], '@angular/core', (s) => tsString(s, q)));
-  if (out.usesForms) L.add(0, importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)));
+  if (out.usesNgFor)
+    L.add(
+      0,
+      importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)),
+    );
+  L.add(
+    0,
+    importSpec(['NgModule'], '@angular/core', (s) => tsString(s, q)),
+  );
+  if (out.usesForms)
+    L.add(
+      0,
+      importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)),
+    );
   for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
-    L.add(0, importSpec([imp.symbol], imp.from, (s) => tsString(s, q)));
+    L.add(
+      0,
+      importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
+    );
   }
-  L.add(0, importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)));
+  L.add(
+    0,
+    importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
+  );
   L.add(0);
   L.add(0, '@NgModule({');
   L.add(1, `declarations: [${names.className}],`);
@@ -187,23 +224,38 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
   const u = indentUnit(config);
   const L = new Lines(u);
   const standalone = config.architecture === 'standalone';
-  L.add(0, importSpec(['ComponentFixture', 'TestBed'], '@angular/core/testing', (s) => tsString(s, q)));
+  L.add(
+    0,
+    importSpec(['ComponentFixture', 'TestBed'], '@angular/core/testing', (s) => tsString(s, q)),
+  );
   const testImports: string[] = [];
   if (!standalone && out.usesForms) {
-    L.add(0, importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)));
+    L.add(
+      0,
+      importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)),
+    );
     testImports.push('ReactiveFormsModule');
   }
   if (!standalone && out.usesNgFor) {
-    L.add(0, importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)));
+    L.add(
+      0,
+      importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)),
+    );
     testImports.push('CommonModule');
   }
   if (!standalone) {
     for (const imp of out.imports) {
-      L.add(0, importSpec([imp.symbol], imp.from, (s) => tsString(s, q)));
+      L.add(
+        0,
+        importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
+      );
       testImports.push(imp.symbol);
     }
   }
-  L.add(0, importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)));
+  L.add(
+    0,
+    importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
+  );
   L.add(0);
   L.add(0, `describe(${tsString(names.className, q)}, () => {`);
   L.add(1, `let fixture: ComponentFixture<${names.className}>;`);
@@ -233,7 +285,10 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     L.add(2, `component.${t.output}.subscribe(() => {`);
     L.add(3, 'count += 1;');
     L.add(2, '});');
-    L.add(2, `const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(${tsString(t.selector, q)});`);
+    L.add(
+      2,
+      `const target = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(${tsString(t.selector, q)});`,
+    );
     L.add(2, 'expect(target).not.toBeNull();');
     L.add(2, 'target?.click();');
     L.add(2, 'expect(count).toBe(1);');

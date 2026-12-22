@@ -52,12 +52,20 @@ describe('validateDocument', () => {
     expect((n as unknown as Record<string, unknown>)['polluted']).toBeUndefined();
   });
   it('enforces node count and depth limits', () => {
-    const wide = { version: IR_VERSION, root: { kind: 'board', children: Array.from({ length: IR_LIMITS.maxNodes + 50 }, () => ({ kind: 'board' })) } };
+    const wide = {
+      version: IR_VERSION,
+      root: {
+        kind: 'board',
+        children: Array.from({ length: IR_LIMITS.maxNodes + 50 }, () => ({ kind: 'board' })),
+      },
+    };
     const r = validateDocument(wide);
     expect(r.document?.truncatedNodes).toBeGreaterThan(0);
     let deep: Record<string, unknown> = { kind: 'board' };
     for (let i = 0; i < IR_LIMITS.maxDepth + 10; i += 1) deep = { kind: 'board', children: [deep] };
-    expect(validateDocument({ version: IR_VERSION, root: deep }).document?.truncatedNodes).toBeGreaterThan(0);
+    expect(
+      validateDocument({ version: IR_VERSION, root: deep }).document?.truncatedNodes,
+    ).toBeGreaterThan(0);
   });
   it('validates gradients, text, child layout and components', () => {
     const r = validateDocument({
@@ -65,27 +73,74 @@ describe('validateDocument', () => {
       rootIsScreen: true,
       root: {
         kind: 'text',
-        fills: [{ gradient: { type: 'radial', start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, stops: [{ color: '#000', offset: 0 }, { color: '#fff', offset: 1 }, { color: 'bad' }] } }],
-        text: { characters: 'a\u202eb', grow: 'fixed', typography: { family: 'X', size: 12, weight: 700, italic: true, align: 'center', lineHeight: 1.4, letterSpacing: 1, transform: 'uppercase', decoration: 'underline', mixed: true } },
-        childLayout: { absolute: true, horizontalSizing: 'fill', margin: { top: 2 }, minWidth: 5, cell: { row: 2 } },
+        fills: [
+          {
+            gradient: {
+              type: 'radial',
+              start: { x: 0, y: 0 },
+              end: { x: 1, y: 1 },
+              stops: [{ color: '#000', offset: 0 }, { color: '#fff', offset: 1 }, { color: 'bad' }],
+            },
+          },
+        ],
+        text: {
+          characters: 'a\u202eb',
+          grow: 'fixed',
+          typography: {
+            family: 'X',
+            size: 12,
+            weight: 700,
+            italic: true,
+            align: 'center',
+            lineHeight: 1.4,
+            letterSpacing: 1,
+            transform: 'uppercase',
+            decoration: 'underline',
+            mixed: true,
+          },
+        },
+        childLayout: {
+          absolute: true,
+          horizontalSizing: 'fill',
+          margin: { top: 2 },
+          minWidth: 5,
+          cell: { row: 2 },
+        },
         component: { name: 'Button/Primary', isInstance: true },
         selfSizing: { horizontal: 'auto', vertical: 'auto' },
-        layout: { kind: 'grid', rows: [{ type: 'fixed', value: 10 }, { type: 'x' }], columns: [{ type: 'flex', value: 1 }] },
+        layout: {
+          kind: 'grid',
+          rows: [{ type: 'fixed', value: 10 }, { type: 'x' }],
+          columns: [{ type: 'flex', value: 1 }],
+        },
       },
     });
     const n = r.document?.root;
     expect(r.document?.rootIsScreen).toBe(true);
     expect(n?.fills[0]?.gradient?.stops).toHaveLength(2);
     expect(n?.text?.characters).toBe('ab');
-    expect(n?.text?.typography).toMatchObject({ transform: 'uppercase', decoration: 'underline', mixed: true });
-    expect(n?.childLayout).toMatchObject({ absolute: true, horizontalSizing: 'fill', cell: { row: 2, column: 1 } });
+    expect(n?.text?.typography).toMatchObject({
+      transform: 'uppercase',
+      decoration: 'underline',
+      mixed: true,
+    });
+    expect(n?.childLayout).toMatchObject({
+      absolute: true,
+      horizontalSizing: 'fill',
+      cell: { row: 2, column: 1 },
+    });
     expect(n?.component).toEqual({ name: 'Button/Primary', isInstance: true, isMain: false });
     expect(n?.layout?.rows?.[1]).toEqual({ type: 'auto', value: null });
   });
   it('serialises deterministically regardless of key order', () => {
     const a = doc(node('A', 'board', { fill: '#fff' }));
     const b = JSON.parse(JSON.stringify(a)) as typeof a;
-    const reordered = { root: b.root, truncatedNodes: 0, rootIsScreen: false, version: 1 } as unknown as typeof a;
+    const reordered = {
+      root: b.root,
+      truncatedNodes: 0,
+      rootIsScreen: false,
+      version: 1,
+    } as unknown as typeof a;
     expect(serializeDocument(a)).toBe(serializeDocument(reordered));
   });
 });

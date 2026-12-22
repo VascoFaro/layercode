@@ -53,7 +53,8 @@ export function createZip(entries: ZipEntry[]): Uint8Array {
 
   for (const entry of sorted) {
     if (!isSafeEntryPath(entry.path)) throw new Error(`Unsafe file path rejected: ${entry.path}`);
-    if (/\.(exe|dll|bat|cmd|sh|ps1|js|mjs|jar)$/i.test(entry.path)) throw new Error(`Executable file type rejected: ${entry.path}`);
+    if (/\.(exe|dll|bat|cmd|sh|ps1|js|mjs|jar)$/i.test(entry.path))
+      throw new Error(`Executable file type rejected: ${entry.path}`);
     if (seen.has(entry.path)) throw new Error(`Duplicate file path: ${entry.path}`);
     seen.add(entry.path);
     const name = encoder.encode(entry.path);

@@ -65,7 +65,12 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--fg);
-  font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font:
+    13px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
   min-width: 320px;
 }
 :focus-visible {
@@ -265,16 +270,37 @@ button.primary:hover:not(:disabled) {
 .lc {
   white-space: pre;
 }
-.tok-tag { color: var(--tok-tag); }
-.tok-attr { color: var(--tok-attr); }
-.tok-str { color: var(--tok-str); }
-.tok-num { color: var(--tok-num); }
-.tok-kw { color: var(--tok-kw); }
-.tok-com { color: var(--tok-com); font-style: italic; }
-.tok-type { color: var(--tok-type); }
-.tok-prop { color: var(--tok-prop); }
-.tok-punc { color: var(--tok-punc); }
-.tok-var { color: var(--tok-var); }
+.tok-tag {
+  color: var(--tok-tag);
+}
+.tok-attr {
+  color: var(--tok-attr);
+}
+.tok-str {
+  color: var(--tok-str);
+}
+.tok-num {
+  color: var(--tok-num);
+}
+.tok-kw {
+  color: var(--tok-kw);
+}
+.tok-com {
+  color: var(--tok-com);
+  font-style: italic;
+}
+.tok-type {
+  color: var(--tok-type);
+}
+.tok-prop {
+  color: var(--tok-prop);
+}
+.tok-punc {
+  color: var(--tok-punc);
+}
+.tok-var {
+  color: var(--tok-var);
+}
 .panel {
   padding: 8px 12px 16px;
   background: var(--bg);
@@ -345,10 +371,18 @@ dl {
 .finding p {
   margin: 4px 0;
 }
-.finding--error { border-left-color: var(--danger); }
-.finding--warning { border-left-color: var(--warn); }
-.finding--suggestion { border-left-color: var(--accent); }
-.finding--info { border-left-color: var(--muted); }
+.finding--error {
+  border-left-color: var(--danger);
+}
+.finding--warning {
+  border-left-color: var(--warn);
+}
+.finding--suggestion {
+  border-left-color: var(--accent);
+}
+.finding--info {
+  border-left-color: var(--muted);
+}
 .finding__head {
   display: flex;
   flex-wrap: wrap;

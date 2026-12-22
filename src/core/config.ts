@@ -80,7 +80,10 @@ export const DEFAULT_CONFIG: GeneratorConfig = {
   importPolicy: { allowedPrefixes: ['./', '../', '@'] },
 };
 
-export function profileConfig(profile: ProfileName, base: GeneratorConfig = DEFAULT_CONFIG): GeneratorConfig {
+export function profileConfig(
+  profile: ProfileName,
+  base: GeneratorConfig = DEFAULT_CONFIG,
+): GeneratorConfig {
   switch (profile) {
     case 'ngmodule':
       return { ...base, profile, architecture: 'ngmodule' };
@@ -129,7 +132,8 @@ function hasForbiddenKey(v: unknown, depth = 0): boolean {
 }
 
 export function isImportAllowed(from: string, policy: { allowedPrefixes: string[] }): boolean {
-  if (!IMPORT_PATH_RE.test(from) || from.includes('//') || /(^|\/)\.\.(\/\.\.)*$/.test(from)) return false;
+  if (!IMPORT_PATH_RE.test(from) || from.includes('//') || /(^|\/)\.\.(\/\.\.)*$/.test(from))
+    return false;
   // Traversal is only allowed as a leading relative prefix.
   const inner = from.replace(/^(\.\.\/)+/, '');
   if (inner.split('/').includes('..')) return false;
@@ -159,19 +163,30 @@ function pickBool(raw: Obj, key: string, fallback: boolean, errors: string[]): b
   return fallback;
 }
 
-function parseMapping(raw: unknown, index: number, policy: { allowedPrefixes: string[] }, errors: string[]): ComponentMapping | null {
+function parseMapping(
+  raw: unknown,
+  index: number,
+  policy: { allowedPrefixes: string[] },
+  errors: string[],
+): ComponentMapping | null {
   const at = `mappings[${index}]`;
   if (!isPlainObject(raw)) {
     errors.push(`${at} must be an object.`);
     return null;
   }
   const { designComponent, selector } = raw;
-  if (typeof designComponent !== 'string' || designComponent.length === 0 || designComponent.length > 120) {
+  if (
+    typeof designComponent !== 'string' ||
+    designComponent.length === 0 ||
+    designComponent.length > 120
+  ) {
     errors.push(`${at}.designComponent must be a non-empty string up to 120 characters.`);
     return null;
   }
   if (typeof selector !== 'string' || !SELECTOR_RE.test(selector)) {
-    errors.push(`${at}.selector must be a kebab-case custom element selector such as "app-button".`);
+    errors.push(
+      `${at}.selector must be a kebab-case custom element selector such as "app-button".`,
+    );
     return null;
   }
   const inputs: ComponentMapping['inputs'] = {};
@@ -179,7 +194,8 @@ function parseMapping(raw: unknown, index: number, policy: { allowedPrefixes: st
     if (!isPlainObject(raw['inputs'])) errors.push(`${at}.inputs must be an object.`);
     else {
       for (const [k, v] of Object.entries(raw['inputs'])) {
-        if (!/^[a-z][A-Za-z0-9]*$/.test(k)) errors.push(`${at}.inputs.${k} is not a valid input name.`);
+        if (!/^[a-z][A-Za-z0-9]*$/.test(k))
+          errors.push(`${at}.inputs.${k} is not a valid input name.`);
         else if (typeof v === 'string' && v.length <= 200) inputs[k] = v;
         else if (typeof v === 'number' && Number.isFinite(v)) inputs[k] = v;
         else if (typeof v === 'boolean') inputs[k] = v;
@@ -210,7 +226,14 @@ function parseMapping(raw: unknown, index: number, policy: { allowedPrefixes: st
     } else imp = { symbol: i['symbol'], from: i['from'] };
   }
   const projectText = raw['projectText'] === undefined ? true : raw['projectText'] === true;
-  return { designComponent, selector, inputs, outputs, ...(imp ? { import: imp } : {}), projectText };
+  return {
+    designComponent,
+    selector,
+    inputs,
+    outputs,
+    ...(imp ? { import: imp } : {}),
+    projectText,
+  };
 }
 
 /**
@@ -224,7 +247,11 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     return { config: base, errors: ['Configuration must be a JSON object.'], warnings };
   }
   if (hasForbiddenKey(input)) {
-    return { config: base, errors: ['Configuration contains forbidden keys or is nested too deeply.'], warnings };
+    return {
+      config: base,
+      errors: ['Configuration contains forbidden keys or is nested too deeply.'],
+      warnings,
+    };
   }
   const raw = input;
   const version = raw['schemaVersion'];
@@ -234,13 +261,16 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
   } else if (version > CONFIG_SCHEMA_VERSION) {
     return {
       config: base,
-      errors: [`Configuration schema version ${version} is newer than supported (${CONFIG_SCHEMA_VERSION}).`],
+      errors: [
+        `Configuration schema version ${version} is newer than supported (${CONFIG_SCHEMA_VERSION}).`,
+      ],
       warnings,
     };
   }
 
   const known = new Set(Object.keys(DEFAULT_CONFIG));
-  for (const k of Object.keys(raw)) if (!known.has(k)) warnings.push(`Unknown setting "${k}" was ignored.`);
+  for (const k of Object.keys(raw))
+    if (!known.has(k)) warnings.push(`Unknown setting "${k}" was ignored.`);
 
   const b = base;
   let prefix = b.prefix;
@@ -258,7 +288,12 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
   const rawAliases = raw['aliases'] ?? b.aliases;
   if (isPlainObject(rawAliases)) {
     for (const [k, v] of Object.entries(rawAliases)) {
-      if (/^[A-Za-z][A-Za-z0-9 _-]{0,40}$/.test(k) && typeof v === 'string' && /^[A-Za-z]{2,20}$/.test(v)) aliases[k] = v;
+      if (
+        /^[A-Za-z][A-Za-z0-9 _-]{0,40}$/.test(k) &&
+        typeof v === 'string' &&
+        /^[A-Za-z]{2,20}$/.test(v)
+      )
+        aliases[k] = v;
       else errors.push(`aliases.${k} must map a layer-name prefix to a built-in role name.`);
     }
   } else errors.push('"aliases" must be an object.');
@@ -267,9 +302,18 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
   const rawPolicy = raw['importPolicy'];
   if (rawPolicy !== undefined) {
     const p = isPlainObject(rawPolicy) ? rawPolicy['allowedPrefixes'] : undefined;
-    if (Array.isArray(p) && p.every((x) => typeof x === 'string' && x.length > 0 && x.length < 60 && !/^[a-z][a-z0-9+.-]*:/i.test(x))) {
+    if (
+      Array.isArray(p) &&
+      p.every(
+        (x) =>
+          typeof x === 'string' && x.length > 0 && x.length < 60 && !/^[a-z][a-z0-9+.-]*:/i.test(x),
+      )
+    ) {
       allowedPrefixes = p as string[];
-    } else errors.push('"importPolicy.allowedPrefixes" must be an array of path prefixes (no URL schemes).');
+    } else
+      errors.push(
+        '"importPolicy.allowedPrefixes" must be an array of path prefixes (no URL schemes).',
+      );
   }
   const policy = { allowedPrefixes };
 
@@ -285,14 +329,26 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
 
   const config: GeneratorConfig = {
     schemaVersion: CONFIG_SCHEMA_VERSION,
-    profile: pickEnum(raw, 'profile', ['ngmodule', 'standalone', 'minimal', 'custom'], b.profile, errors),
+    profile: pickEnum(
+      raw,
+      'profile',
+      ['ngmodule', 'standalone', 'minimal', 'custom'],
+      b.profile,
+      errors,
+    ),
     architecture: pickEnum(raw, 'architecture', ['ngmodule', 'standalone'], b.architecture, errors),
     angularMajor: pickEnum(raw, 'angularMajor', [18, 19, 20], b.angularMajor, errors),
     prefix,
     styleFormat: pickEnum(raw, 'styleFormat', ['scss', 'css'], b.styleFormat, errors),
     indent: pickEnum(raw, 'indent', [2, 4, 'tab'], b.indent, errors),
     quote: pickEnum(raw, 'quote', ['single', 'double'], b.quote, errors),
-    changeDetection: pickEnum(raw, 'changeDetection', ['onpush', 'default'], b.changeDetection, errors),
+    changeDetection: pickEnum(
+      raw,
+      'changeDetection',
+      ['onpush', 'default'],
+      b.changeDetection,
+      errors,
+    ),
     signals: pickBool(raw, 'signals', b.signals, errors),
     reactiveForms: pickBool(raw, 'reactiveForms', b.reactiveForms, errors),
     controlFlow: pickEnum(raw, 'controlFlow', ['blocks', 'directives'], b.controlFlow, errors),
@@ -312,7 +368,10 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
   return { config, errors, warnings };
 }
 
-export function parseConfigJson(text: string, base: GeneratorConfig = DEFAULT_CONFIG): ConfigResult {
+export function parseConfigJson(
+  text: string,
+  base: GeneratorConfig = DEFAULT_CONFIG,
+): ConfigResult {
   if (text.length > MAX_CONFIG_BYTES) {
     return { config: base, errors: ['Configuration file is too large.'], warnings: [] };
   }

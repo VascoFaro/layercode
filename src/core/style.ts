@@ -17,7 +17,9 @@ export function colorLiteral(hex: string, opacity: number): string {
 }
 
 export function gradientCss(g: IRGradient, ctx: StyleCtx): string {
-  const stops = g.stops.map((s) => `${ctx.color(s.color, s.opacity)} ${num(s.offset * 100, 1)}%`).join(', ');
+  const stops = g.stops
+    .map((s) => `${ctx.color(s.color, s.opacity)} ${num(s.offset * 100, 1)}%`)
+    .join(', ');
   if (g.type === 'radial') return `radial-gradient(${stops})`;
   const dx = g.end.x - g.start.x;
   const dy = g.end.y - g.start.y;
@@ -52,7 +54,10 @@ function strokeDecls(s: IRStroke, ctx: StyleCtx, tokenName?: string): Decl[] {
   const color = s.color ? ctx.color(s.color, s.opacity, tokenName ?? s.tokenName) : null;
   if (!color || s.width <= 0) return [];
   if (s.alignment === 'outer') {
-    return [['outline', `${px(s.width)} ${s.style} ${color}`], ['outline-offset', '0']];
+    return [
+      ['outline', `${px(s.width)} ${s.style} ${color}`],
+      ['outline-offset', '0'],
+    ];
   }
   if (s.sides) {
     const { top, right, bottom, left } = s.sides;
@@ -88,11 +93,14 @@ export function appearanceDecls(node: IRNode, ctx: StyleCtx): Decl[] {
   if (radius) d.push(['border-radius', radius]);
   if (node.shadows.length > 0) {
     if (isText) {
-      const s = node.shadows.filter((x) => !x.inset).map((x) => `${px(x.x)} ${px(x.y)} ${px(x.blur)} ${ctx.color(x.color, x.opacity)}`);
+      const s = node.shadows
+        .filter((x) => !x.inset)
+        .map((x) => `${px(x.x)} ${px(x.y)} ${px(x.blur)} ${ctx.color(x.color, x.opacity)}`);
       if (s.length) d.push(['text-shadow', s.join(', ')]);
     } else {
       const s = node.shadows.map(
-        (x) => `${x.inset ? 'inset ' : ''}${px(x.x)} ${px(x.y)} ${px(x.blur)} ${px(x.spread)} ${ctx.color(x.color, x.opacity)}`,
+        (x) =>
+          `${x.inset ? 'inset ' : ''}${px(x.x)} ${px(x.y)} ${px(x.blur)} ${px(x.spread)} ${ctx.color(x.color, x.opacity)}`,
       );
       d.push(['box-shadow', s.join(', ')]);
     }

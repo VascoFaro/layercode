@@ -159,7 +159,9 @@ const num = (v: unknown, fallback = 0): number => {
 };
 
 function hex(color: string | undefined): string | undefined {
-  return typeof color === 'string' && /^#[0-9a-fA-F]{6}$|^#[0-9a-fA-F]{3}$/.test(color) ? color.toLowerCase() : undefined;
+  return typeof color === 'string' && /^#[0-9a-fA-F]{6}$|^#[0-9a-fA-F]{3}$/.test(color)
+    ? color.toLowerCase()
+    : undefined;
 }
 
 function gradient(g: GradientLike): IRPaint['gradient'] {
@@ -167,7 +169,12 @@ function gradient(g: GradientLike): IRPaint['gradient'] {
     .map((s) => ({ color: hex(s.color) ?? '', opacity: s.opacity ?? 1, offset: s.offset }))
     .filter((s) => s.color !== '');
   if (stops.length < 2) return undefined;
-  return { type: g.type, stops, start: { x: g.startX, y: g.startY }, end: { x: g.endX, y: g.endY } };
+  return {
+    type: g.type,
+    stops,
+    start: { x: g.startX, y: g.startY },
+    end: { x: g.endX, y: g.endY },
+  };
 }
 
 function paintFrom(fill: FillLike, opts: ExtractOptions): IRPaint | null {
@@ -192,7 +199,8 @@ function strokeFrom(s: StrokeLike, opts: ExtractOptions): IRStroke | null {
     opacity: s.strokeOpacity ?? 1,
     width: num(s.strokeWidth, 1),
     style: s.strokeStyle === 'dashed' || s.strokeStyle === 'dotted' ? s.strokeStyle : 'solid',
-    alignment: s.strokeAlignment === 'center' || s.strokeAlignment === 'outer' ? s.strokeAlignment : 'inner',
+    alignment:
+      s.strokeAlignment === 'center' || s.strokeAlignment === 'outer' ? s.strokeAlignment : 'inner',
   };
   if (color) base.color = color;
   if (s.strokeColorRefId) {
@@ -200,7 +208,12 @@ function strokeFrom(s: StrokeLike, opts: ExtractOptions): IRStroke | null {
     if (name) base.tokenName = name;
   }
   if (s.strokeWidthType === 'multiple') {
-    base.sides = { top: num(s.strokeWidthTop), right: num(s.strokeWidthRight), bottom: num(s.strokeWidthBottom), left: num(s.strokeWidthLeft) };
+    base.sides = {
+      top: num(s.strokeWidthTop),
+      right: num(s.strokeWidthRight),
+      bottom: num(s.strokeWidthBottom),
+      left: num(s.strokeWidthLeft),
+    };
   }
   return base.color || s.strokeColorGradient || s.strokeImage ? base : null;
 }
@@ -222,16 +235,27 @@ function shadowFrom(s: ShadowLike): IRShadow | null {
 function layoutFrom(kind: 'flex' | 'grid', l: LayoutLike): IRLayout {
   const out: IRLayout = {
     kind,
-    direction: (['row', 'row-reverse', 'column', 'column-reverse'] as const).find((d) => d === l.dir) ?? 'row',
+    direction:
+      (['row', 'row-reverse', 'column', 'column-reverse'] as const).find((d) => d === l.dir) ??
+      'row',
     wrap: l.wrap === 'wrap',
     rowGap: num(l.rowGap),
     columnGap: num(l.columnGap),
-    padding: { top: num(l.topPadding), right: num(l.rightPadding), bottom: num(l.bottomPadding), left: num(l.leftPadding) },
+    padding: {
+      top: num(l.topPadding),
+      right: num(l.rightPadding),
+      bottom: num(l.bottomPadding),
+      left: num(l.leftPadding),
+    },
   };
   if (l.alignItems) out.alignItems = l.alignItems as NonNullable<IRLayout['alignItems']>;
-  if (l.justifyContent) out.justifyContent = l.justifyContent as NonNullable<IRLayout['justifyContent']>;
+  if (l.justifyContent)
+    out.justifyContent = l.justifyContent as NonNullable<IRLayout['justifyContent']>;
   if (kind === 'grid') {
-    const track = (t: { type: string; value: number | null }) => ({ type: t.type as 'flex' | 'fixed' | 'percent' | 'auto', value: t.value });
+    const track = (t: { type: string; value: number | null }) => ({
+      type: t.type as 'flex' | 'fixed' | 'percent' | 'auto',
+      value: t.value,
+    });
     if (l.rows) out.rows = l.rows.map(track);
     if (l.columns) out.columns = l.columns.map(track);
   }
@@ -249,14 +273,24 @@ function childLayoutFrom(s: ShapeLike): IRChildLayout | undefined {
     horizontalSizing: (c['horizontalSizing'] as IRChildLayout['horizontalSizing']) ?? 'fix',
     verticalSizing: (c['verticalSizing'] as IRChildLayout['verticalSizing']) ?? 'fix',
     alignSelf: (c['alignSelf'] as IRChildLayout['alignSelf']) ?? 'auto',
-    margin: { top: m('topMargin'), right: m('rightMargin'), bottom: m('bottomMargin'), left: m('leftMargin') },
+    margin: {
+      top: m('topMargin'),
+      right: m('rightMargin'),
+      bottom: m('bottomMargin'),
+      left: m('leftMargin'),
+    },
     minWidth: n('minWidth'),
     maxWidth: n('maxWidth'),
     minHeight: n('minHeight'),
     maxHeight: n('maxHeight'),
   };
   if (s.layoutCell) {
-    out.cell = { row: s.layoutCell.row ?? 1, rowSpan: s.layoutCell.rowSpan ?? 1, column: s.layoutCell.column ?? 1, columnSpan: s.layoutCell.columnSpan ?? 1 };
+    out.cell = {
+      row: s.layoutCell.row ?? 1,
+      rowSpan: s.layoutCell.rowSpan ?? 1,
+      column: s.layoutCell.column ?? 1,
+      columnSpan: s.layoutCell.columnSpan ?? 1,
+    };
   }
   return out;
 }
@@ -266,7 +300,17 @@ const mixed = (v: unknown): boolean => v === 'mixed';
 function typographyFrom(s: ShapeLike): { typography: IRTypography; fill: FillLike | null } {
   let fontSource: TextRangeLike = s;
   let isMixed = false;
-  const keys = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform', 'textDecoration', 'align'] as const;
+  const keys = [
+    'fontFamily',
+    'fontSize',
+    'fontWeight',
+    'fontStyle',
+    'lineHeight',
+    'letterSpacing',
+    'textTransform',
+    'textDecoration',
+    'align',
+  ] as const;
   if (keys.some((k) => mixed(s[k])) || mixed(s.fills)) {
     isMixed = true;
     const first = s.getRange?.(0, 1);
@@ -290,7 +334,8 @@ function typographyFrom(s: ShapeLike): { typography: IRTypography; fill: FillLik
   if (lh > 0) t.lineHeight = lh;
   const ls = num(pick('letterSpacing'), 0);
   if (ls !== 0) t.letterSpacing = ls;
-  if (transform === 'uppercase' || transform === 'lowercase' || transform === 'capitalize') t.transform = transform;
+  if (transform === 'uppercase' || transform === 'lowercase' || transform === 'capitalize')
+    t.transform = transform;
   if (decoration === 'underline' || decoration === 'line-through') t.decoration = decoration;
   if (isMixed) t.mixed = true;
   const fills = mixed(s.fills) ? fontSource.fills : s.fills;
@@ -317,9 +362,18 @@ function componentInfo(s: ShapeLike): IRNode['component'] | undefined {
   }
 }
 
-function extractNode(s: ShapeLike, rel: { x: number; y: number } | null, depth: number, st: State): IRNode | null {
+function extractNode(
+  s: ShapeLike,
+  rel: { x: number; y: number } | null,
+  depth: number,
+  st: State,
+): IRNode | null {
   const now = st.opts.now ?? Date.now;
-  if (st.count >= st.opts.maxNodes || depth > st.opts.maxDepth || now() - st.start > st.opts.budgetMs) {
+  if (
+    st.count >= st.opts.maxNodes ||
+    depth > st.opts.maxDepth ||
+    now() - st.start > st.opts.budgetMs
+  ) {
     st.truncated += 1;
     return null;
   }
@@ -334,9 +388,16 @@ function extractNode(s: ShapeLike, rel: { x: number; y: number } | null, depth: 
     kind,
     box: { x: px, y: py, width: num(s.width), height: num(s.height) },
     opacity: s.opacity ?? 1,
-    radius: [num(s.borderRadiusTopLeft), num(s.borderRadiusTopRight), num(s.borderRadiusBottomRight), num(s.borderRadiusBottomLeft)],
+    radius: [
+      num(s.borderRadiusTopLeft),
+      num(s.borderRadiusTopRight),
+      num(s.borderRadiusBottomRight),
+      num(s.borderRadiusBottomLeft),
+    ],
     fills: fills.map((f) => paintFrom(f, st.opts)).filter((p): p is IRPaint => p !== null),
-    strokes: (s.strokes ?? []).map((x) => strokeFrom(x, st.opts)).filter((p): p is IRStroke => p !== null),
+    strokes: (s.strokes ?? [])
+      .map((x) => strokeFrom(x, st.opts))
+      .filter((p): p is IRStroke => p !== null),
     shadows: (s.shadows ?? []).map(shadowFrom).filter((p): p is IRShadow => p !== null),
     children: [],
   };
@@ -357,7 +418,10 @@ function extractNode(s: ShapeLike, rel: { x: number; y: number } | null, depth: 
   const lay = s.flex ? layoutFrom('flex', s.flex) : s.grid ? layoutFrom('grid', s.grid) : undefined;
   if (lay) node.layout = lay;
   if (s.horizontalSizing || s.verticalSizing) {
-    node.selfSizing = { horizontal: s.horizontalSizing === 'auto' ? 'auto' : 'fix', vertical: s.verticalSizing === 'auto' ? 'auto' : 'fix' };
+    node.selfSizing = {
+      horizontal: s.horizontalSizing === 'auto' ? 'auto' : 'fix',
+      vertical: s.verticalSizing === 'auto' ? 'auto' : 'fix',
+    };
   }
   const cl = childLayoutFrom(s);
   if (cl) node.childLayout = cl;
@@ -365,21 +429,33 @@ function extractNode(s: ShapeLike, rel: { x: number; y: number } | null, depth: 
   if (kind === 'text') {
     const { typography, fill } = typographyFrom(s);
     const grow = s.growType === 'auto-width' || s.growType === 'fixed' ? s.growType : 'auto-height';
-    node.text = { characters: (s.characters ?? '').slice(0, IR_LIMITS.maxTextLength), typography, grow };
+    node.text = {
+      characters: (s.characters ?? '').slice(0, IR_LIMITS.maxTextLength),
+      typography,
+      grow,
+    };
     if (node.fills.length === 0 && fill) {
       const p = paintFrom(fill, st.opts);
       if (p) node.fills = [p];
     }
   }
   for (const c of s.children ?? []) {
-    const child = extractNode(c, { x: num(c.parentX, c.x - s.x), y: num(c.parentY, c.y - s.y) }, depth + 1, st);
+    const child = extractNode(
+      c,
+      { x: num(c.parentX, c.x - s.x), y: num(c.parentY, c.y - s.y) },
+      depth + 1,
+      st,
+    );
     if (child) node.children.push(child);
   }
   return node;
 }
 
 /** Converts the current Penpot selection into an IR document. Read-only. */
-export function extractSelection(selection: ShapeLike[], opts: ExtractOptions = {}): IRDocument | null {
+export function extractSelection(
+  selection: ShapeLike[],
+  opts: ExtractOptions = {},
+): IRDocument | null {
   if (selection.length === 0) return null;
   const now = opts.now ?? Date.now;
   const st: State = {

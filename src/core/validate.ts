@@ -18,7 +18,18 @@ import { isHexColor, stripControlChars } from './security';
 
 type Obj = Record<string, unknown>;
 
-const KINDS: readonly NodeKind[] = ['board', 'group', 'rectangle', 'ellipse', 'path', 'text', 'image', 'svg', 'boolean', 'unknown'];
+const KINDS: readonly NodeKind[] = [
+  'board',
+  'group',
+  'rectangle',
+  'ellipse',
+  'path',
+  'text',
+  'image',
+  'svg',
+  'boolean',
+  'unknown',
+];
 const COORD_LIMIT = 1_000_000;
 
 class Reader {
@@ -43,7 +54,12 @@ function str(v: unknown, max: number): string {
 
 function readBox(v: unknown): IRBox {
   const o = isObj(v) ? v : {};
-  return { x: num(o['x']), y: num(o['y']), width: num(o['width'], 0, 0), height: num(o['height'], 0, 0) };
+  return {
+    x: num(o['x']),
+    y: num(o['y']),
+    width: num(o['width'], 0, 0),
+    height: num(o['height'], 0, 0),
+  };
 }
 
 function readPaint(v: unknown): IRPaint | null {
@@ -64,7 +80,10 @@ function readPaint(v: unknown): IRPaint | null {
         offset: num(s['offset'], 0, 0, 1),
       }));
     if (stops.length >= 2) {
-      const pt = (p: unknown) => ({ x: num(isObj(p) ? p['x'] : 0, 0, -10, 10), y: num(isObj(p) ? p['y'] : 0, 0, -10, 10) });
+      const pt = (p: unknown) => ({
+        x: num(isObj(p) ? p['x'] : 0, 0, -10, 10),
+        y: num(isObj(p) ? p['y'] : 0, 0, -10, 10),
+      });
       const gradient: IRGradient = {
         type: oneOf(g['type'], ['linear', 'radial'], 'linear'),
         stops,
@@ -122,9 +141,16 @@ function readTypography(v: unknown): IRTypography {
     align: oneOf(o['align'], ['left', 'center', 'right', 'justify'], 'left'),
   };
   if (typeof o['lineHeight'] === 'number') t.lineHeight = num(o['lineHeight'], 1, 0.1, 20);
-  if (typeof o['letterSpacing'] === 'number') t.letterSpacing = num(o['letterSpacing'], 0, -100, 100);
-  if (o['transform'] === 'uppercase' || o['transform'] === 'lowercase' || o['transform'] === 'capitalize') t.transform = o['transform'];
-  if (o['decoration'] === 'underline' || o['decoration'] === 'line-through') t.decoration = o['decoration'];
+  if (typeof o['letterSpacing'] === 'number')
+    t.letterSpacing = num(o['letterSpacing'], 0, -100, 100);
+  if (
+    o['transform'] === 'uppercase' ||
+    o['transform'] === 'lowercase' ||
+    o['transform'] === 'capitalize'
+  )
+    t.transform = o['transform'];
+  if (o['decoration'] === 'underline' || o['decoration'] === 'line-through')
+    t.decoration = o['decoration'];
   if (o['mixed'] === true) t.mixed = true;
   return t;
 }
@@ -138,11 +164,17 @@ function readTracks(v: unknown): IRLayout['rows'] {
     .filter(isObj)
     .map((t) => ({
       type: oneOf(t['type'], TRACKS, 'auto'),
-      value: typeof t['value'] === 'number' && Number.isFinite(t['value']) ? num(t['value'], 0, 0, 100000) : null,
+      value:
+        typeof t['value'] === 'number' && Number.isFinite(t['value'])
+          ? num(t['value'], 0, 0, 100000)
+          : null,
     }));
 }
 
-function sides(v: unknown, max: number): { top: number; right: number; bottom: number; left: number } {
+function sides(
+  v: unknown,
+  max: number,
+): { top: number; right: number; bottom: number; left: number } {
   const o = isObj(v) ? v : {};
   return {
     top: num(o['top'], 0, -max, max),
@@ -163,9 +195,18 @@ function readLayout(v: unknown): IRLayout | undefined {
     columnGap: num(v['columnGap'], 0, 0, 10000),
     padding: sides(v['padding'], 10000),
   };
-  if (typeof v['alignItems'] === 'string') layout.alignItems = oneOf<NonNullable<IRLayout['alignItems']>>(v['alignItems'], ['start', 'end', 'center', 'stretch'], 'start');
+  if (typeof v['alignItems'] === 'string')
+    layout.alignItems = oneOf<NonNullable<IRLayout['alignItems']>>(
+      v['alignItems'],
+      ['start', 'end', 'center', 'stretch'],
+      'start',
+    );
   if (typeof v['justifyContent'] === 'string') {
-    layout.justifyContent = oneOf<NonNullable<IRLayout['justifyContent']>>(v['justifyContent'], ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly', 'stretch'], 'start');
+    layout.justifyContent = oneOf<NonNullable<IRLayout['justifyContent']>>(
+      v['justifyContent'],
+      ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly', 'stretch'],
+      'start',
+    );
   }
   const rows = readTracks(v['rows']);
   const columns = readTracks(v['columns']);
@@ -176,7 +217,8 @@ function readLayout(v: unknown): IRLayout | undefined {
 
 function readChildLayout(v: unknown): IRChildLayout | undefined {
   if (!isObj(v)) return undefined;
-  const nullable = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? num(x, 0, 0, 100000) : null);
+  const nullable = (x: unknown) =>
+    typeof x === 'number' && Number.isFinite(x) ? num(x, 0, 0, 100000) : null;
   const c: IRChildLayout = {
     absolute: v['absolute'] === true,
     zIndex: num(v['zIndex'], 0, -10000, 10000),
@@ -219,10 +261,24 @@ function readNode(v: unknown, depth: number, r: Reader): IRNode | null {
     kind,
     box: readBox(v['box']),
     opacity: num(v['opacity'], 1, 0, 1),
-    radius: [num(rad[0], 0, 0, 10000), num(rad[1], 0, 0, 10000), num(rad[2], 0, 0, 10000), num(rad[3], 0, 0, 10000)],
-    fills: (Array.isArray(v['fills']) ? v['fills'] : []).slice(0, 8).map(readPaint).filter((p): p is IRPaint => p !== null),
-    strokes: (Array.isArray(v['strokes']) ? v['strokes'] : []).slice(0, 4).map(readStroke).filter((p): p is IRStroke => p !== null),
-    shadows: (Array.isArray(v['shadows']) ? v['shadows'] : []).slice(0, 6).map(readShadow).filter((p): p is IRShadow => p !== null),
+    radius: [
+      num(rad[0], 0, 0, 10000),
+      num(rad[1], 0, 0, 10000),
+      num(rad[2], 0, 0, 10000),
+      num(rad[3], 0, 0, 10000),
+    ],
+    fills: (Array.isArray(v['fills']) ? v['fills'] : [])
+      .slice(0, 8)
+      .map(readPaint)
+      .filter((p): p is IRPaint => p !== null),
+    strokes: (Array.isArray(v['strokes']) ? v['strokes'] : [])
+      .slice(0, 4)
+      .map(readStroke)
+      .filter((p): p is IRStroke => p !== null),
+    shadows: (Array.isArray(v['shadows']) ? v['shadows'] : [])
+      .slice(0, 6)
+      .map(readShadow)
+      .filter((p): p is IRShadow => p !== null),
     children: [],
   };
   if (!node.id) node.id = `n${r.count}`;
@@ -284,8 +340,10 @@ export function validateDocument(input: unknown): ValidationResult {
   }
   const r = new Reader();
   const root = readNode(input['root'], 0, r);
-  if (!root) return { document: null, errors: r.errors.length ? r.errors : ['Document has no root node.'] };
-  const carried = typeof input['truncatedNodes'] === 'number' ? num(input['truncatedNodes'], 0, 0, 1e9) : 0;
+  if (!root)
+    return { document: null, errors: r.errors.length ? r.errors : ['Document has no root node.'] };
+  const carried =
+    typeof input['truncatedNodes'] === 'number' ? num(input['truncatedNodes'], 0, 0, 1e9) : 0;
   return {
     document: {
       version: IR_VERSION,

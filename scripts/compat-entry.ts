@@ -25,7 +25,10 @@ export class ButtonComponent {
 const variants: { suffix: string; patch: Partial<GeneratorConfig> }[] = [
   { suffix: 'plain', patch: {} },
   { suffix: 'forms-signals', patch: { reactiveForms: true, signals: true } },
-  { suffix: 'css-directives', patch: { styleFormat: 'css', controlFlow: 'directives', quote: 'double', indent: 4 } },
+  {
+    suffix: 'css-directives',
+    patch: { styleFormat: 'css', controlFlow: 'directives', quote: 'double', indent: 4 },
+  },
 ];
 
 export function buildCases(): { cases: CompatCase[]; stubs: { path: string; content: string }[] } {
@@ -38,11 +41,20 @@ export function buildCases(): { cases: CompatCase[]; stubs: { path: string; cont
         if (skip.has(name) && v.suffix !== 'plain') continue;
         const r = generate({ document: fixtures[name]!(), config });
         const id = `${name}--${arch}--${v.suffix}`;
-        cases.push({ id, files: r.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })) });
+        cases.push({
+          id,
+          files: r.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })),
+        });
       }
-      const mapped = generate({ document: mappedFixture(), config: { ...config, ...mappedFixture.config(config) } });
+      const mapped = generate({
+        document: mappedFixture(),
+        config: { ...config, ...mappedFixture.config(config) },
+      });
       const id = `mapped-button--${arch}--${v.suffix}`;
-      cases.push({ id, files: mapped.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })) });
+      cases.push({
+        id,
+        files: mapped.files.map((f) => ({ path: `${id}/${f.path}`, content: f.content })),
+      });
     }
   }
   return { cases, stubs: [{ path: 'ui/button.component.ts', content: STUB_BUTTON }] };

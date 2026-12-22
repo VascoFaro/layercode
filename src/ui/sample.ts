@@ -9,7 +9,15 @@ const layout = (direction: 'row' | 'column', gap: number, padding: number) => ({
   padding: { top: padding, right: padding, bottom: padding, left: padding },
 });
 
-const base = (id: string, name: string, kind: IRNode['kind'], x: number, y: number, w: number, h: number): IRNode => ({
+const base = (
+  id: string,
+  name: string,
+  kind: IRNode['kind'],
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): IRNode => ({
   id,
   name,
   kind,
@@ -22,10 +30,23 @@ const base = (id: string, name: string, kind: IRNode['kind'], x: number, y: numb
   children: [],
 });
 
-const label = (id: string, name: string, characters: string, x: number, y: number, color: string, size = 14, weight = 400): IRNode => ({
+const label = (
+  id: string,
+  name: string,
+  characters: string,
+  x: number,
+  y: number,
+  color: string,
+  size = 14,
+  weight = 400,
+): IRNode => ({
   ...base(id, name, 'text', x, y, 120, 20),
   fills: [{ color, opacity: 1 }],
-  text: { characters, grow: 'auto-width', typography: { family: 'Inter', size, weight, italic: false, align: 'left' } },
+  text: {
+    characters,
+    grow: 'auto-width',
+    typography: { family: 'Inter', size, weight, italic: false, align: 'left' },
+  },
 });
 
 const field = (id: string, variant: string, placeholder: string, y: number): IRNode => ({

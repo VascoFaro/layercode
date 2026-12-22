@@ -22,8 +22,12 @@ export function escapeTemplateText(value: string): string {
 
 /** Removes control characters (except tab and newline) and bidi/format overrides. */
 export function stripControlChars(value: string): string {
-  // eslint-disable-next-line no-control-regex
-  return value.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '');
+  /* eslint-disable no-control-regex */
+  return value.replace(
+    /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,
+    '',
+  );
+  /* eslint-enable no-control-regex */
 }
 
 /** Produces a quoted TypeScript string literal. */
@@ -76,21 +80,90 @@ export function num(value: number, digits = 2): string {
 /** Quotes a font family only if it consists of conservative characters. */
 export function cssFontFamily(family: string): string | null {
   const clean = stripControlChars(family).trim();
-  if (!/^[A-Za-z0-9 _.\-]{1,80}$/.test(clean)) return null;
+  if (!/^[A-Za-z0-9 _.-]{1,80}$/.test(clean)) return null;
   return /^[A-Za-z][A-Za-z0-9-]*$/.test(clean) ? clean : `'${clean}'`;
 }
 
 const RESERVED = new Set([
-  'abstract', 'any', 'as', 'async', 'await', 'boolean', 'break', 'case', 'catch', 'class', 'const',
-  'constructor', 'continue', 'debugger', 'declare', 'default', 'delete', 'do', 'else', 'enum',
-  'export', 'extends', 'false', 'finally', 'for', 'from', 'function', 'get', 'if', 'implements',
-  'import', 'in', 'infer', 'instanceof', 'interface', 'is', 'keyof', 'let', 'module', 'namespace',
-  'never', 'new', 'null', 'number', 'object', 'of', 'package', 'private', 'protected', 'public',
-  'readonly', 'require', 'return', 'set', 'static', 'string', 'super', 'switch', 'symbol', 'this',
-  'throw', 'true', 'try', 'type', 'typeof', 'undefined', 'unique', 'unknown', 'var', 'void',
-  'while', 'with', 'yield',
+  'abstract',
+  'any',
+  'as',
+  'async',
+  'await',
+  'boolean',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'constructor',
+  'continue',
+  'debugger',
+  'declare',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'from',
+  'function',
+  'get',
+  'if',
+  'implements',
+  'import',
+  'in',
+  'infer',
+  'instanceof',
+  'interface',
+  'is',
+  'keyof',
+  'let',
+  'module',
+  'namespace',
+  'never',
+  'new',
+  'null',
+  'number',
+  'object',
+  'of',
+  'package',
+  'private',
+  'protected',
+  'public',
+  'readonly',
+  'require',
+  'return',
+  'set',
+  'static',
+  'string',
+  'super',
+  'switch',
+  'symbol',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'type',
+  'typeof',
+  'undefined',
+  'unique',
+  'unknown',
+  'var',
+  'void',
+  'while',
+  'with',
+  'yield',
   // Members that would shadow or collide with Angular / component internals.
-  'ngOnInit', 'ngOnChanges', 'ngOnDestroy', 'form', '$event',
+  'ngOnInit',
+  'ngOnChanges',
+  'ngOnDestroy',
+  'form',
+  '$event',
 ]);
 
 export function isReservedIdentifier(name: string): boolean {
@@ -138,6 +211,12 @@ export function isSafeFileName(name: string): boolean {
 /** Validates ZIP entry paths: relative, forward slashes, no traversal, no empty segments. */
 export function isSafeEntryPath(path: string): boolean {
   if (path.length === 0 || path.length > 240) return false;
-  if (path.startsWith('/') || path.includes('\\') || /[\u0000-\u001f]/.test(path)) return false;
+  if (
+    path.startsWith('/') ||
+    path.includes('\\') ||
+    // eslint-disable-next-line no-control-regex
+    /[\u0000-\u001f]/.test(path)
+  )
+    return false;
   return path.split('/').every((s) => s !== '' && s !== '.' && s !== '..' && isSafeFileName(s));
 }

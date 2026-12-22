@@ -8,7 +8,11 @@ import { createZip, type ZipEntry } from './zip';
 export type ExportMode = 'component' | 'component-with-reports';
 
 /** Files placed in the ZIP archive. Everything lives in one folder named after the component. */
-export function exportEntries(result: GenerationResult, config: GeneratorConfig, mode: ExportMode): ZipEntry[] {
+export function exportEntries(
+  result: GenerationResult,
+  config: GeneratorConfig,
+  mode: ExportMode,
+): ZipEntry[] {
   const dir = result.names.block;
   const entries: ZipEntry[] = result.files.map((f) => {
     if (!isSafeFileName(f.path)) throw new Error(`Unsafe generated file name: ${f.path}`);
@@ -24,6 +28,10 @@ export function exportEntries(result: GenerationResult, config: GeneratorConfig,
   return entries;
 }
 
-export function exportZip(result: GenerationResult, config: GeneratorConfig, mode: ExportMode): Uint8Array {
+export function exportZip(
+  result: GenerationResult,
+  config: GeneratorConfig,
+  mode: ExportMode,
+): Uint8Array {
   return createZip(exportEntries(result, config, mode));
 }

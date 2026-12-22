@@ -74,7 +74,11 @@ writeFileSync(
 
 const result = { total: cases.length, ngc: 'pass', sass: 'pass', failures: [] };
 try {
-  execFileSync(bin('ngc'), ['-p', join(work, 'tsconfig.json')], { cwd: env, stdio: 'pipe', encoding: 'utf8' });
+  execFileSync(bin('ngc'), ['-p', join(work, 'tsconfig.json')], {
+    cwd: env,
+    stdio: 'pipe',
+    encoding: 'utf8',
+  });
 } catch (e) {
   result.ngc = 'fail';
   result.failures.push(String(e.stdout || e.message).slice(0, 4000));

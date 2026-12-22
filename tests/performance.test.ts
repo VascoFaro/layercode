@@ -17,13 +17,23 @@ function syntheticDocument(layers: number) {
       cells.push(text(`Label ${r}-${c}`, `Item ${r}-${c}`, { w: 60 }));
       count += 1;
     }
-    children.push(node(`Row ${r}`, 'board', { w: 400, h: 24, layout: flex({ columnGap: 4 }) }, cells));
+    children.push(
+      node(`Row ${r}`, 'board', { w: 400, h: 24, layout: flex({ columnGap: 4 }) }, cells),
+    );
     count += 1;
   }
-  return doc(node('Synthetic', 'board', { w: 400, h: rows * 24, layout: flex({ direction: 'column' }) }, children));
+  return doc(
+    node(
+      'Synthetic',
+      'board',
+      { w: 400, h: rows * 24, layout: flex({ direction: 'column' }) },
+      children,
+    ),
+  );
 }
 
-const countNodes = (n: { children: unknown[] }): number => 1 + (n.children as { children: unknown[] }[]).reduce((a, c) => a + countNodes(c), 0);
+const countNodes = (n: { children: unknown[] }): number =>
+  1 + (n.children as { children: unknown[] }[]).reduce((a, c) => a + countNodes(c), 0);
 
 describe('generation scales to large selections', () => {
   for (const layers of [10, 50, 100, 250, 500, 1000]) {
@@ -39,15 +49,38 @@ describe('generation scales to large selections', () => {
     });
   }
   it('keeps output size linear-ish in the number of layers', () => {
-    const size = (n: number) => generate({ document: syntheticDocument(n), config: DEFAULT_CONFIG }).files.reduce((a, f) => a + f.content.length, 0);
+    const size = (n: number) =>
+      generate({ document: syntheticDocument(n), config: DEFAULT_CONFIG }).files.reduce(
+        (a, f) => a + f.content.length,
+        0,
+      );
     expect(size(500) / size(100)).toBeLessThan(10);
   });
 });
 
 describe('extraction respects limits on huge designs', () => {
   it('stops at the node limit', () => {
-    const shapes: ShapeLike[] = Array.from({ length: IR_LIMITS.maxNodes + 500 }, (_, i) => ({ id: `s${i}`, name: 'r', type: 'rectangle', x: 0, y: 0, width: 1, height: 1 }));
-    const doc = extractSelection([{ id: 'root', name: 'root', type: 'board', x: 0, y: 0, width: 1, height: 1, children: shapes }])!;
+    const shapes: ShapeLike[] = Array.from({ length: IR_LIMITS.maxNodes + 500 }, (_, i) => ({
+      id: `s${i}`,
+      name: 'r',
+      type: 'rectangle',
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    }));
+    const doc = extractSelection([
+      {
+        id: 'root',
+        name: 'root',
+        type: 'board',
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        children: shapes,
+      },
+    ])!;
     expect(countNodes(doc.root)).toBe(IR_LIMITS.maxNodes);
     expect(doc.truncatedNodes).toBe(501);
     const result = generate({ document: doc, config: profileConfig('standalone') });

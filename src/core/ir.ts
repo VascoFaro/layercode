@@ -84,7 +84,8 @@ export interface IRLayout {
   direction: 'row' | 'row-reverse' | 'column' | 'column-reverse';
   wrap: boolean;
   alignItems?: 'start' | 'end' | 'center' | 'stretch';
-  justifyContent?: 'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly' | 'stretch';
+  justifyContent?:
+    'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly' | 'stretch';
   rowGap: number;
   columnGap: number;
   padding: { top: number; right: number; bottom: number; left: number };

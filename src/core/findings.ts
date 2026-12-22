@@ -15,7 +15,12 @@ export interface Finding {
   profile: Architecture | 'all';
 }
 
-export const SEVERITY_ORDER: Record<Severity, number> = { error: 0, warning: 1, suggestion: 2, info: 3 };
+export const SEVERITY_ORDER: Record<Severity, number> = {
+  error: 0,
+  warning: 1,
+  suggestion: 2,
+  info: 3,
+};
 
 export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort(

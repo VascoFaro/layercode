@@ -6,10 +6,23 @@ import { doc, flex, node, pad, resetIds, text } from './builders';
 export function mappedFixture(): IRDocument {
   resetIds();
   const btn = (label: string) =>
-    node('Button/Primary', 'board', { w: 100, h: 40, fill: '#1a73e8', layout: flex({ justifyContent: 'center', alignItems: 'center' }) }, [
-      text('Label', label, { color: '#ffffff' }),
-    ]);
-  return doc(node('Toolbar', 'board', { w: 300, h: 56, layout: flex({ columnGap: 8, padding: pad(8) }) }, [btn('Save'), btn('Publish')]));
+    node(
+      'Button/Primary',
+      'board',
+      {
+        w: 100,
+        h: 40,
+        fill: '#1a73e8',
+        layout: flex({ justifyContent: 'center', alignItems: 'center' }),
+      },
+      [text('Label', label, { color: '#ffffff' })],
+    );
+  return doc(
+    node('Toolbar', 'board', { w: 300, h: 56, layout: flex({ columnGap: 8, padding: pad(8) }) }, [
+      btn('Save'),
+      btn('Publish'),
+    ]),
+  );
 }
 
 mappedFixture.config = (base: GeneratorConfig): Partial<GeneratorConfig> => ({

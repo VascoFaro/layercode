@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CONFIG, isImportAllowed, parseConfig, parseConfigJson, profileConfig, serializeConfig } from '../src/core/config';
+import {
+  DEFAULT_CONFIG,
+  isImportAllowed,
+  parseConfig,
+  parseConfigJson,
+  profileConfig,
+  serializeConfig,
+} from '../src/core/config';
 
 describe('parseConfig', () => {
   it('round-trips the defaults', () => {
@@ -10,7 +17,9 @@ describe('parseConfig', () => {
   it('rejects non-objects, bad JSON and oversized input', () => {
     expect(parseConfig(42).errors).toHaveLength(1);
     expect(parseConfigJson('{nope').errors).toContain('Configuration is not valid JSON.');
-    expect(parseConfigJson(' '.repeat(300_000)).errors).toContain('Configuration file is too large.');
+    expect(parseConfigJson(' '.repeat(300_000)).errors).toContain(
+      'Configuration file is too large.',
+    );
   });
   it('rejects prototype pollution keys', () => {
     const r = parseConfigJson('{"schemaVersion":1,"mappings":[],"aliases":{"__proto__":"Button"}}');
@@ -23,21 +32,49 @@ describe('parseConfig', () => {
     expect(parseConfig({}).warnings[0]).toMatch(/schemaVersion/);
   });
   it('falls back per invalid value and reports unknown keys', () => {
-    const r = parseConfig({ schemaVersion: 1, styleFormat: 'less', indent: 3, signals: 'yes', prefix: 'Bad Prefix', repeatThreshold: 1, extra: true });
+    const r = parseConfig({
+      schemaVersion: 1,
+      styleFormat: 'less',
+      indent: 3,
+      signals: 'yes',
+      prefix: 'Bad Prefix',
+      repeatThreshold: 1,
+      extra: true,
+    });
     expect(r.errors).toHaveLength(5);
     expect(r.warnings).toContain('Unknown setting "extra" was ignored.');
     expect(r.config.styleFormat).toBe('scss');
     expect(r.config.prefix).toBe('app');
   });
   it('accepts valid settings', () => {
-    const r = parseConfig({ schemaVersion: 1, architecture: 'standalone', indent: 'tab', quote: 'double', prefix: 'ui-kit', angularMajor: 19, units: 'rem' });
+    const r = parseConfig({
+      schemaVersion: 1,
+      architecture: 'standalone',
+      indent: 'tab',
+      quote: 'double',
+      prefix: 'ui-kit',
+      angularMajor: 19,
+      units: 'rem',
+    });
     expect(r.errors).toEqual([]);
-    expect(r.config).toMatchObject({ architecture: 'standalone', indent: 'tab', prefix: 'ui-kit', angularMajor: 19, units: 'rem' });
+    expect(r.config).toMatchObject({
+      architecture: 'standalone',
+      indent: 'tab',
+      prefix: 'ui-kit',
+      angularMajor: 19,
+      units: 'rem',
+    });
   });
 });
 
 describe('component mappings', () => {
-  const good = { designComponent: 'Button/*', selector: 'app-button', inputs: { variant: 'primary', size: 2, on: true }, outputs: { clicked: 'action' }, import: { symbol: 'ButtonComponent', from: '@app/ui/button' } };
+  const good = {
+    designComponent: 'Button/*',
+    selector: 'app-button',
+    inputs: { variant: 'primary', size: 2, on: true },
+    outputs: { clicked: 'action' },
+    import: { symbol: 'ButtonComponent', from: '@app/ui/button' },
+  };
   it('accepts a valid mapping', () => {
     const r = parseConfig({ schemaVersion: 1, mappings: [good] });
     expect(r.errors).toEqual([]);
@@ -67,8 +104,12 @@ describe('component mappings', () => {
     expect(isImportAllowed('@a/../b', DEFAULT_CONFIG.importPolicy)).toBe(false);
   });
   it('validates policy and alias shapes', () => {
-    expect(parseConfig({ schemaVersion: 1, importPolicy: { allowedPrefixes: ['https:'] } }).errors).toHaveLength(1);
-    expect(parseConfig({ schemaVersion: 1, aliases: { Btn: 'Button' } }).config.aliases).toEqual({ Btn: 'Button' });
+    expect(
+      parseConfig({ schemaVersion: 1, importPolicy: { allowedPrefixes: ['https:'] } }).errors,
+    ).toHaveLength(1);
+    expect(parseConfig({ schemaVersion: 1, aliases: { Btn: 'Button' } }).config.aliases).toEqual({
+      Btn: 'Button',
+    });
     expect(parseConfig({ schemaVersion: 1, aliases: { Btn: 5 } }).errors).toHaveLength(1);
     expect(parseConfig({ schemaVersion: 1, mappings: 'x' }).errors).toHaveLength(1);
   });
@@ -78,7 +119,11 @@ describe('profiles', () => {
   it('derives profiles', () => {
     expect(profileConfig('standalone').architecture).toBe('standalone');
     expect(profileConfig('ngmodule').architecture).toBe('ngmodule');
-    expect(profileConfig('minimal')).toMatchObject({ styleFormat: 'css', generateTests: false, architecture: 'standalone' });
+    expect(profileConfig('minimal')).toMatchObject({
+      styleFormat: 'css',
+      generateTests: false,
+      architecture: 'standalone',
+    });
     expect(profileConfig('custom').profile).toBe('custom');
   });
 });

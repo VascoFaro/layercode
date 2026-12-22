@@ -19,8 +19,19 @@ const common = {
   charset: 'utf8',
 };
 
-await build({ ...common, entryPoints: [join(root, 'src/penpot/main.ts')], outfile: join(dist, 'plugin.js'), platform: 'neutral', mainFields: ['module', 'main'] });
-await build({ ...common, entryPoints: [join(root, 'src/ui/main.ts')], outfile: join(dist, 'ui.js'), platform: 'browser' });
+await build({
+  ...common,
+  entryPoints: [join(root, 'src/penpot/main.ts')],
+  outfile: join(dist, 'plugin.js'),
+  platform: 'neutral',
+  mainFields: ['module', 'main'],
+});
+await build({
+  ...common,
+  entryPoints: [join(root, 'src/ui/main.ts')],
+  outfile: join(dist, 'ui.js'),
+  platform: 'browser',
+});
 
 cpSync(join(root, 'src/ui/index.html'), join(dist, 'ui.html'));
 cpSync(join(root, 'src/ui/ui.css'), join(dist, 'ui.css'));

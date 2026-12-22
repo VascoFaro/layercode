@@ -57,7 +57,8 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
 
   const send = (m: PluginToUi): void => penpot.ui.sendMessage(m);
 
-  const colorName = (refId: string): string | undefined => penpot.library.local.colors.find((c) => c.id === refId)?.name;
+  const colorName = (refId: string): string | undefined =>
+    penpot.library.local.colors.find((c) => c.id === refId)?.name;
 
   const publish = (): void => {
     if (disposed) return;
@@ -90,7 +91,9 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
   const observeSelection = (): void => {
     unobserveShapes();
     for (const s of collect(penpot.selection, maxObserved)) {
-      shapeListeners.push(penpot.on('shapechange', requestUpdate as (event: never) => void, { shapeId: s.id }));
+      shapeListeners.push(
+        penpot.on('shapechange', requestUpdate as (event: never) => void, { shapeId: s.id }),
+      );
     }
   };
 
@@ -106,7 +109,14 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
     if (live) requestUpdate();
     else {
       seq += 1;
-      send(toUi.selection(seq, null, penpot.selection.length, 'Live generation is paused. Press refresh to update.'));
+      send(
+        toUi.selection(
+          seq,
+          null,
+          penpot.selection.length,
+          'Live generation is paused. Press refresh to update.',
+        ),
+      );
     }
   };
 
@@ -115,7 +125,9 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
     penpot.on('contentsave', requestUpdate as (event: never) => void),
     penpot.on('pagechange', onSelectionChange as (event: never) => void),
     penpot.on('filechange', onSelectionChange as (event: never) => void),
-    penpot.on('themechange', ((theme: 'light' | 'dark') => send(toUi.theme(theme))) as (event: never) => void),
+    penpot.on('themechange', ((theme: 'light' | 'dark') => send(toUi.theme(theme))) as (
+      event: never,
+    ) => void),
   );
 
   const dispose = (): void => {

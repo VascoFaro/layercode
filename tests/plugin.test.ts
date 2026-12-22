@@ -14,11 +14,16 @@ class FakePenpot implements PenpotApi {
   sent: unknown[] = [];
   opened: { name: string; url: string }[] = [];
   private uiHandler: ((m: unknown) => void) | null = null;
-  private listeners = new Map<symbol, { type: string; cb: Handler; props?: Record<string, unknown> }>();
+  private listeners = new Map<
+    symbol,
+    { type: string; cb: Handler; props?: Record<string, unknown> }
+  >();
   ui = {
     open: (name: string, url: string) => void this.opened.push({ name, url }),
     sendMessage: (m: unknown) => void this.sent.push(m),
-    onMessage: <T>(cb: (m: T) => void) => { this.uiHandler = cb as (m: unknown) => void; },
+    onMessage: <T>(cb: (m: T) => void) => {
+      this.uiHandler = cb as (m: unknown) => void;
+    },
   };
   on(type: string, cb: Handler, props?: Record<string, unknown>): symbol {
     const id = Symbol(type);
@@ -37,18 +42,50 @@ class FakePenpot implements PenpotApi {
   fromUi(m: unknown): void {
     this.uiHandler?.(m);
   }
-  selectionMessages(): { seq: number; document: { root: { name: string } } | null; selectionCount: number }[] {
-    return this.sent.filter((m): m is never => (m as { type?: string }).type === 'selection') as never;
+  selectionMessages(): {
+    seq: number;
+    document: { root: { name: string } } | null;
+    selectionCount: number;
+  }[] {
+    return this.sent.filter(
+      (m): m is never => (m as { type?: string }).type === 'selection',
+    ) as never;
   }
 }
 
-const board = (id: string, name: string, children: ShapeLike[] = []): ShapeLike => ({ id, name, type: 'board', x: 0, y: 0, width: 10, height: 10, fills: [], strokes: [], shadows: [], children });
+const board = (id: string, name: string, children: ShapeLike[] = []): ShapeLike => ({
+  id,
+  name,
+  type: 'board',
+  x: 0,
+  y: 0,
+  width: 10,
+  height: 10,
+  fills: [],
+  strokes: [],
+  shadows: [],
+  children,
+});
 
 describe('plugin controller', () => {
   let p: FakePenpot;
   let timers: (() => void)[];
-  const make = (extra = {}) => createPlugin(p, { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (h) => { timers[(h as number) - 1] = () => undefined; }, ...extra });
-  const flush = () => { const t = timers; timers = []; t.forEach((fn) => fn()); };
+  const make = (extra = {}) =>
+    createPlugin(p, {
+      setTimeout: (fn) => {
+        timers.push(fn);
+        return timers.length;
+      },
+      clearTimeout: (h) => {
+        timers[(h as number) - 1] = () => undefined;
+      },
+      ...extra,
+    });
+  const flush = () => {
+    const t = timers;
+    timers = [];
+    t.forEach((fn) => fn());
+  };
 
   beforeEach(() => {
     p = new FakePenpot();
@@ -121,7 +158,13 @@ describe('plugin controller', () => {
 
   it('bounds the number of observed shapes', () => {
     make({ maxObservedShapes: 3 });
-    p.selection = [board('r', 'R', Array.from({ length: 20 }, (_, i) => board(`k${i}`, `K${i}`)))];
+    p.selection = [
+      board(
+        'r',
+        'R',
+        Array.from({ length: 20 }, (_, i) => board(`k${i}`, `K${i}`)),
+      ),
+    ];
     p.emit('selectionchange');
     expect(p.count('shapechange')).toBe(3);
   });
@@ -191,7 +234,9 @@ describe('plugin controller', () => {
     expect(p.sent.at(-1)).toEqual(toUi.navigateResult(true));
     p.fromUi(toPlugin.selectNode('missing'));
     expect(p.sent.at(-1)).toEqual(toUi.navigateResult(false));
-    p.currentPage.getShapeById = () => { throw new Error('boom'); };
+    p.currentPage.getShapeById = () => {
+      throw new Error('boom');
+    };
     p.fromUi(toPlugin.selectNode('abc'));
     expect(p.sent.at(-1)).toEqual(toUi.navigateResult(false));
   });
@@ -200,7 +245,17 @@ describe('plugin controller', () => {
     make();
     p.fromUi(toPlugin.ready());
     p.sent.length = 0;
-    const broken = { get name(): string { throw new Error('boom'); }, id: 'x', type: 'board', x: 0, y: 0, width: 1, height: 1 } as unknown as ShapeLike;
+    const broken = {
+      get name(): string {
+        throw new Error('boom');
+      },
+      id: 'x',
+      type: 'board',
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    } as unknown as ShapeLike;
     p.selection = [broken];
     p.fromUi(toPlugin.refresh());
     const m = p.sent.at(-1) as { error?: string; document: unknown };
@@ -211,7 +266,17 @@ describe('plugin controller', () => {
   it('ignores malformed UI messages', () => {
     make();
     const before = p.sent.length;
-    for (const bad of [null, 'x', 5, {}, { source: 'other', type: 'refresh' }, { source: 'layercode', type: 'nope' }, { source: 'layercode', type: 'live', enabled: 'yes' }, { source: 'layercode', type: 'select-node', id: '../../x' }]) p.fromUi(bad);
+    for (const bad of [
+      null,
+      'x',
+      5,
+      {},
+      { source: 'other', type: 'refresh' },
+      { source: 'layercode', type: 'nope' },
+      { source: 'layercode', type: 'live', enabled: 'yes' },
+      { source: 'layercode', type: 'select-node', id: '../../x' },
+    ])
+      p.fromUi(bad);
     expect(p.sent.length).toBe(before);
   });
 
@@ -235,14 +300,40 @@ describe('message validation', () => {
     expect(parsePluginMessage(toUi.theme('dark'))).toEqual(toUi.theme('dark'));
     expect(parsePluginMessage(toUi.navigateResult(true))).toEqual(toUi.navigateResult(true));
     expect(parsePluginMessage(toUi.selection(1, null, 0))).toEqual(toUi.selection(1, null, 0));
-    for (const bad of [null, 1, 'x', { type: 'theme', theme: 'dark' }, { source: 'layercode', type: 'theme', theme: 'blue' }, { source: 'layercode', type: 'selection', seq: 'x', selectionCount: 0, document: null }, { source: 'layercode', type: 'navigate-result', ok: 'y' }, { source: 'layercode', type: 'other' }]) {
+    for (const bad of [
+      null,
+      1,
+      'x',
+      { type: 'theme', theme: 'dark' },
+      { source: 'layercode', type: 'theme', theme: 'blue' },
+      { source: 'layercode', type: 'selection', seq: 'x', selectionCount: 0, document: null },
+      { source: 'layercode', type: 'navigate-result', ok: 'y' },
+      { source: 'layercode', type: 'other' },
+    ]) {
       expect(parsePluginMessage(bad)).toBeNull();
     }
   });
   it('re-validates documents arriving from the sandbox', () => {
-    const bad = parsePluginMessage({ source: 'layercode', type: 'selection', seq: 1, selectionCount: 1, document: { version: 99 } });
-    expect(bad).toMatchObject({ type: 'selection', document: null, error: 'The design data could not be validated.' });
-    const good = parsePluginMessage({ source: 'layercode', type: 'selection', seq: 2, selectionCount: 1, error: 'e'.repeat(500), document: { version: 1, root: { name: 'X', kind: 'board', children: [] } } });
+    const bad = parsePluginMessage({
+      source: 'layercode',
+      type: 'selection',
+      seq: 1,
+      selectionCount: 1,
+      document: { version: 99 },
+    });
+    expect(bad).toMatchObject({
+      type: 'selection',
+      document: null,
+      error: 'The design data could not be validated.',
+    });
+    const good = parsePluginMessage({
+      source: 'layercode',
+      type: 'selection',
+      seq: 2,
+      selectionCount: 1,
+      error: 'e'.repeat(500),
+      document: { version: 1, root: { name: 'X', kind: 'board', children: [] } },
+    });
     expect(good).toMatchObject({ type: 'selection', document: { root: { name: 'X' } } });
     expect((good as { error: string }).error).toHaveLength(200);
   });

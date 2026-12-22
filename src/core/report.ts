@@ -20,9 +20,16 @@ export function qualityReportJson(result: GenerationResult): string {
 const label = (f: Finding): string => `${f.severity.toUpperCase()} ${f.rule}`;
 
 export function qualityReportMarkdown(result: GenerationResult): string {
-  const lines = [`# Quality report: ${result.names.block}`, '', 'Static analysis only. This report does not represent an Angular compiler run.', ''];
+  const lines = [
+    `# Quality report: ${result.names.block}`,
+    '',
+    'Static analysis only. This report does not represent an Angular compiler run.',
+    '',
+  ];
   if (result.findings.length === 0) lines.push('No findings.');
-  const sorted = [...result.findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);
+  const sorted = [...result.findings].sort(
+    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  );
   for (const f of sorted) {
     lines.push(`## ${label(f)}`, '', f.message, '');
     if (f.nodeName) lines.push(`- Element: ${f.nodeName}`);

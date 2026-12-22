@@ -43,7 +43,11 @@ export function safeBlockName(raw: string): string {
 }
 
 export function humanize(raw: string): string {
-  const text = raw.split('/').map((s) => kebabCase(s).replace(/-/g, ' ')).filter(Boolean).join(' ');
+  const text = raw
+    .split('/')
+    .map((s) => kebabCase(s).replace(/-/g, ' '))
+    .filter(Boolean)
+    .join(' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

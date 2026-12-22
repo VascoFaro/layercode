@@ -38,7 +38,10 @@ function visible(node: IRNode): IRNode[] {
   return node.children.filter((c) => !c.hidden);
 }
 
-function paddingDecl(p: { top: number; right: number; bottom: number; left: number }, ctx: StyleCtx): Decl | null {
+function paddingDecl(
+  p: { top: number; right: number; bottom: number; left: number },
+  ctx: StyleCtx,
+): Decl | null {
   const { top, right, bottom, left } = p;
   if (top === 0 && right === 0 && bottom === 0 && left === 0) return null;
   const v = (n: number) => (n === 0 ? '0' : ctx.len(n));
@@ -62,13 +65,19 @@ function trackList(tracks: NonNullable<IRLayout['rows']>, ctx: StyleCtx): string
     }
   };
   const list = tracks.map(one);
-  if (list.length > 2 && list.every((x) => x === list[0])) return `repeat(${list.length}, ${list[0]})`;
+  if (list.length > 2 && list.every((x) => x === list[0]))
+    return `repeat(${list.length}, ${list[0]})`;
   return list.join(' ');
 }
 
 function gapDecl(row: number, col: number, ctx: StyleCtx): Decl | null {
   if (row === 0 && col === 0) return null;
-  return ['gap', row === col ? ctx.len(row) : `${row === 0 ? '0' : ctx.len(row)} ${col === 0 ? '0' : ctx.len(col)}`];
+  return [
+    'gap',
+    row === col
+      ? ctx.len(row)
+      : `${row === 0 ? '0' : ctx.len(row)} ${col === 0 ? '0' : ctx.len(col)}`,
+  ];
 }
 
 function nativePlan(node: IRNode, layout: IRLayout, ctx: StyleCtx): ContainerPlan {
@@ -76,7 +85,8 @@ function nativePlan(node: IRNode, layout: IRLayout, ctx: StyleCtx): ContainerPla
   const decls: Decl[] = [];
   if (layout.kind === 'grid') {
     decls.push(['display', 'grid']);
-    if (layout.columns?.length) decls.push(['grid-template-columns', trackList(layout.columns, ctx)]);
+    if (layout.columns?.length)
+      decls.push(['grid-template-columns', trackList(layout.columns, ctx)]);
     if (layout.rows?.length) decls.push(['grid-template-rows', trackList(layout.rows, ctx)]);
     const gap = gapDecl(layout.rowGap, layout.columnGap, ctx);
     if (gap) decls.push(gap);
@@ -87,14 +97,25 @@ function nativePlan(node: IRNode, layout: IRLayout, ctx: StyleCtx): ContainerPla
         (a.childLayout?.cell?.row ?? 0) - (b.childLayout?.cell?.row ?? 0) ||
         (a.childLayout?.cell?.column ?? 0) - (b.childLayout?.cell?.column ?? 0),
     );
-    return { flow: 'grid', decls, inferred: false, ordered, autoWidth: false, autoHeight: false, childExtra: new Map(), alignItems: 'stretch' };
+    return {
+      flow: 'grid',
+      decls,
+      inferred: false,
+      ordered,
+      autoWidth: false,
+      autoHeight: false,
+      childExtra: new Map(),
+      alignItems: 'stretch',
+    };
   }
   const column = layout.direction.startsWith('column');
   decls.push(['display', 'flex']);
   if (column) decls.push(['flex-direction', 'column']);
   if (layout.wrap) decls.push(['flex-wrap', 'wrap']);
   const mainGap = column ? layout.rowGap : layout.columnGap;
-  const gap = layout.wrap ? gapDecl(layout.rowGap, layout.columnGap, ctx) : gapDecl(mainGap, mainGap, ctx);
+  const gap = layout.wrap
+    ? gapDecl(layout.rowGap, layout.columnGap, ctx)
+    : gapDecl(mainGap, mainGap, ctx);
   const justify = layout.justifyContent ?? 'start';
   const align = layout.alignItems ?? 'start';
   if (justify !== 'start') decls.push(['justify-content', FLEX_VALUE[justify] ?? 'flex-start']);
@@ -111,7 +132,16 @@ function nativePlan(node: IRNode, layout: IRLayout, ctx: StyleCtx): ContainerPla
     if (layout.wrap) return Math.abs(dy) > TOL ? dy : dx;
     return column ? dy : dx;
   });
-  return { flow: column ? 'column' : 'row', decls, inferred: false, ordered, autoWidth: false, autoHeight: false, childExtra: new Map(), alignItems: align };
+  return {
+    flow: column ? 'column' : 'row',
+    decls,
+    inferred: false,
+    ordered,
+    autoWidth: false,
+    autoHeight: false,
+    childExtra: new Map(),
+    alignItems: align,
+  };
 }
 
 function absolutePlan(node: IRNode, note?: string): ContainerPlan {
@@ -130,7 +160,8 @@ function absolutePlan(node: IRNode, note?: string): ContainerPlan {
   return plan;
 }
 
-const end = (n: IRNode, axis: 'x' | 'y') => (axis === 'x' ? n.box.x + n.box.width : n.box.y + n.box.height);
+const end = (n: IRNode, axis: 'x' | 'y') =>
+  axis === 'x' ? n.box.x + n.box.width : n.box.y + n.box.height;
 const size = (n: IRNode, axis: 'x' | 'y') => (axis === 'x' ? n.box.width : n.box.height);
 
 function nonOverlapping(sorted: IRNode[], axis: 'x' | 'y'): boolean {
@@ -159,7 +190,11 @@ function inferPlan(node: IRNode, ctx: StyleCtx): ContainerPlan | null {
     if (Math.abs(cx - W / 2) <= TOL && Math.abs(cy - H / 2) <= TOL) {
       return {
         flow: 'row',
-        decls: [['display', 'flex'], ['justify-content', 'center'], ['align-items', 'center']],
+        decls: [
+          ['display', 'flex'],
+          ['justify-content', 'center'],
+          ['align-items', 'center'],
+        ],
         inferred: true,
         ordered: kids,
         autoWidth: false,
@@ -170,11 +205,25 @@ function inferPlan(node: IRNode, ctx: StyleCtx): ContainerPlan | null {
     }
     const pad = { top: c.box.y, left: c.box.x, right: W - end(c, 'x'), bottom: H - end(c, 'y') };
     if (Object.values(pad).some((v) => v < -TOL)) return null;
-    const clamp = { top: Math.max(0, pad.top), left: Math.max(0, pad.left), right: Math.max(0, pad.right), bottom: Math.max(0, pad.bottom) };
+    const clamp = {
+      top: Math.max(0, pad.top),
+      left: Math.max(0, pad.left),
+      right: Math.max(0, pad.right),
+      bottom: Math.max(0, pad.bottom),
+    };
     const decls: Decl[] = [['display', 'flex']];
     const p = paddingDecl(clamp, ctx);
     if (p) decls.push(p);
-    return { flow: 'row', decls, inferred: true, ordered: kids, autoWidth: true, autoHeight: true, childExtra: new Map(), alignItems: 'start' };
+    return {
+      flow: 'row',
+      decls,
+      inferred: true,
+      ordered: kids,
+      autoWidth: true,
+      autoHeight: true,
+      childExtra: new Map(),
+      alignItems: 'start',
+    };
   }
   const byY = [...kids].sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x);
   const byX = [...kids].sort((a, b) => a.box.x - b.box.x || a.box.y - b.box.y);
@@ -225,7 +274,15 @@ function inferPlan(node: IRNode, ctx: StyleCtx): ContainerPlan | null {
     main === 'y'
       ? { top: padMainStart, bottom: padMainEnd, left: padCrossStart, right: padCrossEnd }
       : { left: padMainStart, right: padMainEnd, top: padCrossStart, bottom: padCrossEnd };
-  const p = paddingDecl({ top: Math.max(0, pad.top), right: Math.max(0, pad.right), bottom: Math.max(0, pad.bottom), left: Math.max(0, pad.left) }, ctx);
+  const p = paddingDecl(
+    {
+      top: Math.max(0, pad.top),
+      right: Math.max(0, pad.right),
+      bottom: Math.max(0, pad.bottom),
+      left: Math.max(0, pad.left),
+    },
+    ctx,
+  );
   if (p) decls.push(p);
   return {
     flow: colOk ? 'column' : 'row',
@@ -247,7 +304,12 @@ export function planContainer(node: IRNode, config: GeneratorConfig, ctx: StyleC
   // Children that opted out of flow (explicit overlays) are never inferred away.
   const inferred = inferPlan(node, ctx);
   if (inferred) return inferred;
-  return absolutePlan(node, kids.length > 1 ? 'Layout could not be inferred reliably; children are positioned absolutely.' : undefined);
+  return absolutePlan(
+    node,
+    kids.length > 1
+      ? 'Layout could not be inferred reliably; children are positioned absolutely.'
+      : undefined,
+  );
 }
 
 function withAbsolute(plan: ContainerPlan, kids: IRNode[]): ContainerPlan {
@@ -257,7 +319,12 @@ function withAbsolute(plan: ContainerPlan, kids: IRNode[]): ContainerPlan {
   return plan;
 }
 
-const ALIGN_SELF: Record<string, string> = { start: 'flex-start', end: 'flex-end', center: 'center', stretch: 'stretch' };
+const ALIGN_SELF: Record<string, string> = {
+  start: 'flex-start',
+  end: 'flex-end',
+  center: 'center',
+  stretch: 'stretch',
+};
 
 /** Placement and sizing declarations for a node inside its parent's layout. */
 export function placementDecls(
@@ -313,7 +380,8 @@ export function placementDecls(
       if (value > 0) d.push([prop, ctx.len(value)]);
     } else if (mode === 'fill') {
       const isMain = (axis === 'w' && mainRow) || (axis === 'h' && mainCol);
-      if (isFlex && isMain) d.push(['flex', '1 1 0'], [axis === 'w' ? 'min-width' : 'min-height', '0']);
+      if (isFlex && isMain)
+        d.push(['flex', '1 1 0'], [axis === 'w' ? 'min-width' : 'min-height', '0']);
       else if (isFlex && parent?.alignItems !== 'stretch') d.push(['align-self', 'stretch']);
       else if (pf === 'grid') {
         /* grid items stretch by default */
@@ -333,7 +401,8 @@ export function placementDecls(
   }
 
   if (cl) {
-    if (cl.alignSelf !== 'auto' && isFlex) d.push(['align-self', ALIGN_SELF[cl.alignSelf] ?? 'auto']);
+    if (cl.alignSelf !== 'auto' && isFlex)
+      d.push(['align-self', ALIGN_SELF[cl.alignSelf] ?? 'auto']);
     const m = cl.margin;
     if (m.top || m.right || m.bottom || m.left) {
       d.push(['margin', `${px(m.top)} ${px(m.right)} ${px(m.bottom)} ${px(m.left)}`]);

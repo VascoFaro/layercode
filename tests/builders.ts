@@ -1,4 +1,12 @@
-import { IR_VERSION, type IRChildLayout, type IRDocument, type IRLayout, type IRNode, type IRPaint, type IRTypography } from '../src/core/ir';
+import {
+  IR_VERSION,
+  type IRChildLayout,
+  type IRDocument,
+  type IRLayout,
+  type IRNode,
+  type IRPaint,
+  type IRTypography,
+} from '../src/core/ir';
 
 let counter = 0;
 
@@ -16,7 +24,12 @@ export interface NodeOpts extends Partial<Omit<IRNode, 'box' | 'children'>> {
   fill?: string;
 }
 
-export function node(name: string, kind: IRNode['kind'], o: NodeOpts = {}, children: IRNode[] = []): IRNode {
+export function node(
+  name: string,
+  kind: IRNode['kind'],
+  o: NodeOpts = {},
+  children: IRNode[] = [],
+): IRNode {
   counter += 1;
   const { x = 0, y = 0, w = 100, h = 40, fill, ...rest } = o;
   return {
@@ -43,9 +56,19 @@ export const typo = (o: Partial<IRTypography> = {}): IRTypography => ({
   ...o,
 });
 
-export function text(name: string, characters: string, o: NodeOpts & { t?: Partial<IRTypography>; color?: string } = {}): IRNode {
+export function text(
+  name: string,
+  characters: string,
+  o: NodeOpts & { t?: Partial<IRTypography>; color?: string } = {},
+): IRNode {
   const { t, color = '#1a1a1a', ...rest } = o;
-  return node(name, 'text', { w: 80, h: 20, fills: [solid(color)], ...rest, text: { characters, typography: typo(t), grow: 'auto-width' } });
+  return node(name, 'text', {
+    w: 80,
+    h: 20,
+    fills: [solid(color)],
+    ...rest,
+    text: { characters, typography: typo(t), grow: 'auto-width' },
+  });
 }
 
 export const flex = (o: Partial<IRLayout> = {}): IRLayout => ({
