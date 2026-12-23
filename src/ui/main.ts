@@ -94,7 +94,7 @@ function setTheme(theme: 'light' | 'dark'): void {
 // Penpot moves the UI query of manifest v2 plugins into the URL fragment, so read both.
 const themeParam =
   new URLSearchParams(location.search).get('theme') ??
-  new URLSearchParams(location.hash.replace(/^#\??/, '')).get('theme');
+  new URLSearchParams(location.hash.replace(/^#\/?\??/, '')).get('theme');
 setTheme(
   themeParam === 'dark' || themeParam === 'light'
     ? themeParam
@@ -195,13 +195,38 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * Penpot hosts the plugin in a sandboxed iframe that does not grant `allow-downloads`
+ * (observed with a real Penpot instance), so an anchor click inside the frame is silently dropped.
+ * The frame does allow popups that escape the sandbox, so when embedded the download link is
+ * created in such a popup, where downloads work. Standalone (own tab) the anchor is used directly.
+ */
 function downloadBlob(name: string, data: BlobPart, type: string): void {
   const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = h('a', { href: url, download: name, class: 'visually-hidden' });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const clickAnchor = (doc: Document): void => {
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.className = 'visually-hidden';
+    doc.body.append(a);
+    a.click();
+    a.remove();
+  };
+  let popup: Window | null = null;
+  if (window.top !== window) {
+    try {
+      popup = window.open('', '_blank');
+    } catch {
+      popup = null;
+    }
+  }
+  if (popup && popup.document) {
+    clickAnchor(popup.document);
+    window.setTimeout(() => popup?.close(), 1500);
+  } else {
+    clickAnchor(document);
+  }
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 // ---- rendering -------------------------------------------------------------------------------

@@ -1,8 +1,8 @@
 # Isolated, local-only Penpot for manual plugin verification.
 #
-# STATUS: written from the structure of the official self-hosting compose file; it has NOT been
-# started in this repository's CI or authoring environment (image pulls were refused there).
-# Treat it as an unverified starting point. Everything is bound to 127.0.0.1, telemetry and
+# STATUS: derived from the structure of the official self-hosting compose file. Started and
+# exercised once in the authoring environment (see docs/penpot-compatibility.md for what was and
+# was not verified). Everything is bound to 127.0.0.1, telemetry and
 # e-mail are disabled, and the throw-away credentials below must never be reused elsewhere.
 #
 #   PENPOT_VERSION=<tag> docker compose -f integration/penpot/docker-compose.yml up -d
@@ -41,6 +41,8 @@ services:
     networks: [penpot]
     environment:
       <<: [*flags, *uri]
+      # Hosts without IPv6 (some containers and VMs) make nginx abort on the default directive.
+      PENPOT_IPV6_LISTEN_DIRECTIVE: "# IPv6 listener disabled"
 
   penpot-backend:
     image: 'penpotapp/backend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'

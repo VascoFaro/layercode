@@ -18,6 +18,7 @@
     "serve": "node scripts/serve.mjs",
     "compat": "node scripts/compat.mjs --env angular",
     "compat:current": "node scripts/compat.mjs --env angular-current",
+    "penpot:e2e": "node scripts/penpot-e2e.mjs",
     "compat:portable": "node scripts/compat.mjs --env angular-current --major 18",
     "bench": "node scripts/bench.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",

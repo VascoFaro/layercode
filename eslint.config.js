@@ -36,4 +36,23 @@ export default tseslint.config(
       globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Buffer: 'readonly' },
     },
   },
+  {
+    // Opt-in real-Penpot acceptance script: runs in Node and evaluates code inside the browser page.
+    files: ['scripts/penpot-e2e.mjs'],
+    languageOptions: {
+      globals: {
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        window: 'readonly',
+      },
+    },
+    rules: { 'preserve-caught-error': 'off' },
+  },
+  {
+    // Test-only helper plugin executed inside the Penpot plugin sandbox.
+    files: ['integration/penpot/helper-plugin/plugin.js'],
+    languageOptions: { globals: { penpot: 'readonly' } },
+  },
 );
