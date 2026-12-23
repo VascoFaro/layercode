@@ -15,9 +15,10 @@ import { clear, h } from './dom';
 import { highlight, type Language } from './highlight';
 import { sampleDocument } from './sample';
 import { dataPanel } from './data-panel';
+import { diagnosticsPanel } from './diagnostics-panel';
 import { createSettings } from './settings';
 
-type View = 'code' | 'inspect' | 'quality' | 'data';
+type View = 'code' | 'inspect' | 'quality' | 'data' | 'diagnostics';
 
 interface State {
   document: IRDocument | null;
@@ -336,6 +337,17 @@ function renderMain(): void {
     );
     return;
   }
+  if (state.view === 'diagnostics') {
+    main.append(
+      diagnosticsPanel({
+        getConfig: () => state.config,
+        connected: () => state.connected,
+        copy: copyText,
+        download: (name, text) => downloadBlob(name, text, 'application/json'),
+      }),
+    );
+    return;
+  }
   if (!state.result) {
     main.append(emptyState());
     return;
@@ -390,11 +402,66 @@ function codeView(file: GeneratedFile | null): HTMLElement {
     frag.append(line);
   });
   code.append(frag);
-  return h(
+  const viewer = h(
     'pre',
     { class: 'viewer', tabindex: '0', role: 'region', 'aria-label': `Generated ${file.path}` },
     code,
   );
+  return h('div', { class: 'code-wrap' }, searchBar(viewer), viewer);
+}
+
+/** Remembered while the page lives; never persisted and never sent anywhere. */
+let searchText = '';
+
+function searchBar(viewer: HTMLElement): HTMLElement {
+  const count = h('span', { class: 'search-count', role: 'status', 'aria-live': 'polite' });
+  const input = h('input', {
+    type: 'search',
+    id: 'code-search',
+    class: 'search',
+    placeholder: 'Search in file ( / )',
+    'aria-label': 'Search in the shown file',
+    value: searchText,
+  }) as HTMLInputElement;
+  let current = -1;
+  const lines = (): HTMLElement[] => Array.from(viewer.querySelectorAll<HTMLElement>('.line'));
+  const matches = (): HTMLElement[] => lines().filter((l) => l.classList.contains('match'));
+  const apply = (): void => {
+    searchText = input.value;
+    const needle = searchText.toLowerCase();
+    current = -1;
+    for (const l of lines()) {
+      const hit = needle.length > 0 && (l.textContent ?? '').toLowerCase().includes(needle);
+      l.classList.toggle('match', hit);
+      l.classList.remove('match-current');
+    }
+    const n = matches().length;
+    count.textContent =
+      needle.length === 0 ? '' : n === 0 ? 'No matches' : `${n} match${n === 1 ? '' : 'es'}`;
+  };
+  const step = (dir: 1 | -1): void => {
+    const all = matches();
+    if (all.length === 0) return;
+    all[current]?.classList.remove('match-current');
+    current = (current + dir + all.length) % all.length;
+    const target = all[current] as HTMLElement;
+    target.classList.add('match-current');
+    target.scrollIntoView({ block: 'center' });
+    count.textContent = `${current + 1} of ${all.length}`;
+  };
+  input.addEventListener('input', apply);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      step(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+      input.value = '';
+      apply();
+      viewer.focus();
+    }
+  });
+  queueMicrotask(apply);
+  return h('div', { class: 'search-bar' }, input, count);
 }
 
 const describeFill = (n: IRNode): string => {
@@ -709,6 +776,28 @@ function setup(): void {
       $(barId).querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
     });
   }
+  // Keyboard shortcuts: "/" focuses the code search, Alt+1..5 switch the view.
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement | null;
+    const typing =
+      !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const box = document.getElementById('code-search');
+      if (box) {
+        e.preventDefault();
+        box.focus();
+      }
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-5]$/.test(e.key)) {
+      const tab =
+        document.querySelectorAll<HTMLButtonElement>('#view-tabs button')[Number(e.key) - 1];
+      if (tab) {
+        e.preventDefault();
+        tab.click();
+      }
+    }
+  });
   $('copy').addEventListener('click', async (e) => {
     const f = currentFile();
     if (!f) return;

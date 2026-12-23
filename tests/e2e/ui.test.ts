@@ -119,6 +119,48 @@ runner('inspector UI (Chromium)', () => {
     await page.close();
   });
 
+  it('searches the shown file, jumps between matches and focuses the search with the slash key', async () => {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/ui.html`);
+    await page.waitForSelector('.viewer');
+    await page.locator('.viewer').focus();
+    await page.keyboard.press('/');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('code-search');
+    await page.keyboard.type('button');
+    const total = await page.locator('.line.match').count();
+    expect(total).toBeGreaterThan(0);
+    expect(await page.textContent('.search-count')).toBe(
+      `${total} match${total === 1 ? '' : 'es'}`,
+    );
+    await page.keyboard.press('Enter');
+    expect(await page.locator('.line.match-current').count()).toBe(1);
+    await page.fill('#code-search', 'zzz-not-present');
+    expect(await page.textContent('.search-count')).toBe('No matches');
+    expect(await page.locator('.line.match').count()).toBe(0);
+    await page.close();
+  });
+
+  it('runs the offline self-test and builds a diagnostic report without design content', async () => {
+    const page = await context.newPage();
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(r.url()));
+    await page.goto(`${BASE}/ui.html`);
+    await page.waitForSelector('.viewer');
+    await page.keyboard.press('Alt+5');
+    await page.waitForSelector('#selftest-run');
+    const before = requests.length;
+    await page.click('#selftest-run');
+    await page.waitForFunction(() => document.querySelectorAll('.selftest li').length >= 6);
+    const items = await page.locator('.selftest li').allTextContents();
+    expect(items.every((t) => t.startsWith('PASS'))).toBe(true);
+    expect(requests.length).toBe(before);
+    const report = JSON.parse((await page.textContent('.diagnostics-report')) ?? '{}');
+    expect(report.declaredPermissions).toEqual(['content:read']);
+    expect(report.configValid).toBe(true);
+    expect(JSON.stringify(report)).not.toMatch(/Form|Sign in|https?:/);
+    await page.close();
+  });
+
   it('switches files with the keyboard and preserves the chosen file across settings changes', async () => {
     const page = await context.newPage();
     await page.goto(`${BASE}/ui.html`);
