@@ -540,6 +540,33 @@ runner('inspector UI (Chromium)', () => {
     expect(download.suggestedFilename()).toBe('layercode.config.json');
     await page.close();
   });
+  it('announces a Data import only together with the updated contract (same task)', async () => {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/ui.html`);
+    await page.waitForSelector('.viewer');
+    await page.click('[data-view=data]');
+    await page.fill(
+      '#data-paste',
+      'openapi: 3.0.3\ninfo: {title: Demo, version: "1"}\npaths: {}\ncomponents:\n  schemas:\n    Task:\n      type: object\n      properties:\n        id: {type: string}\n',
+    );
+    // Click and read the DOM in the same task: no timer can run in between, so a deferred
+    // re-render would leave the success status next to the stale "No contract yet." text.
+    const seen = await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.data button')].find(
+        (b) => b.textContent === 'Import OpenAPI',
+      ) as HTMLButtonElement;
+      button.click();
+      const panel = document.querySelector('.data');
+      return {
+        status: panel?.querySelector('[role=status]')?.textContent ?? '',
+        text: panel?.textContent ?? '',
+      };
+    });
+    expect(seen.status).toMatch(/^Imported 1 models/);
+    expect(seen.text).toContain('Current contract: 1 models');
+    expect(seen.text).not.toContain('No contract yet.');
+    await page.close();
+  });
   it('imports a local OpenAPI document in the Data tab without network requests', async () => {
     const page = await context.newPage();
     const errors: string[] = [];

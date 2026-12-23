@@ -390,7 +390,7 @@ function renderMain(): void {
           scheduleGenerate();
         },
         findings: () => state.result?.findings ?? [],
-        rerender: () => window.setTimeout(renderMain, 0),
+        rerender: renderMain,
       }),
     );
     return;

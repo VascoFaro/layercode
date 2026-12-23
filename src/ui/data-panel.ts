@@ -13,6 +13,7 @@ export interface DataPanelDeps {
   getConfig(): GeneratorConfig;
   setConfig(c: GeneratorConfig): void;
   findings(): readonly Finding[];
+  /** Replaces the panel synchronously, so a success message never shows beside stale content. */
   rerender(): void;
 }
 
@@ -35,8 +36,9 @@ export function dataPanel(deps: DataPanelDeps): HTMLElement {
       return false;
     }
     deps.setConfig(r.config);
+    // The rebuilt panel shows this message together with the applied configuration; writing it
+    // into this (now stale) panel first would announce success beside the old contract.
     lastStatus = ok;
-    status.textContent = ok;
     deps.rerender();
     return true;
   };
