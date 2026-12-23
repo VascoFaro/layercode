@@ -1,33 +1,107 @@
-# Pull request summary: final completion and release candidate
+# LayerCode 1.0.0: final engineering decisions and release freeze
 
-Branch `claude/wizardly-maxwell-8224f0` → default branch. This file is the prepared description; no pull request has been opened and nothing has been merged or published.
-
-## Summary
-
-- Verifies the plugin in a real Penpot 2.18 (install, permission prompt, open, selection, nested selection, live text and size updates, page change, copy, download and ZIP, refresh, operation with all non-local requests blocked) through the opt-in `npm run penpot:e2e`.
-- Fixes two defects that only the real run could find: downloads were dropped by Penpot's plugin sandbox; the theme parameter lives in the URL fragment.
-- Adds a Diagnostics tab (offline self-test, report without design content), code search and shortcuts.
-- Adds a runnable example Angular application as a separate package with an automated check.
-- Release tooling: reproducibility check, licence inventory, extra archives, build-environment SBOM, compat inventory.
-- Documentation: security review summary, frozen-release strategy, reproducibility, updated compatibility, limitations and validation results.
-- Version `1.0.0-rc.1`. **Not declared stable**; see "Release decision".
-
-## Validation evidence
-
-See `docs/validation-results.md` (final run section) and `docs/penpot-compatibility.md`. Real versus simulated is stated in each.
+Branch `claude/wizardly-maxwell-8224f0` → `main`. Nothing has been merged into `main` or published. Merging and any release are owner decisions.
 
 ## Release decision
 
-Gates for a stable 1.0.0: real Penpot verification (partly met: 2.18 only; Penpot restart, listener clean-up and other versions remain), real offline verification (met at browser level on one machine; air-gapped deployment untested), independent review (done, findings fixed), reproducible build (met). Remaining procedure to reach stable: run `npm run penpot:e2e` against the organisation's Penpot version, repeat open/close at least 50 times while watching for duplicate updates, restart Penpot with the plugin installed, and perform the install from the internal host on a machine without Internet access.
+| Decision                   | Verdict                               | Basis                                                                                                                                                                                                                                                                                            |
+| -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Technical release          | **STABLE (1.0.0)**                    | Every mandatory criterion has evidence in `docs/validation-results.md` (see the table below).                                                                                                                                                                                                    |
+| Security review submission | **READY WITH DOCUMENTED LIMITATIONS** | No critical or high finding is open in the runtime scope. The limitations are stated in `docs/security-review-summary.md` §5 and §7: Chromium only, no site-level (level 4) evidence, no licence chosen, plugin-types licence evidence to be confirmed by legal review, and no penetration test. |
+| Production deployment      | **READY FOR SITE ACCEPTANCE**         | Admin guide, nginx/IIS configurations and an acceptance checklist are provided. What remains is organisational: security approval, the licence decision, and the site's own acceptance run on its network, Penpot and browsers.                                                                  |
 
-## Not done
+Technical readiness is not organisational approval: this PR claims no certification or approval.
 
-Asset and SVG export, visual editor for single-element bindings, form-control and button-action bindings, multiple data sources per component, settings persistence (deliberately avoided: it would need a storage permission), configuration migrations (only one schema version exists).
+| Mandatory criterion                   | Evidence                                                                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Build, tests, regression tests        | `REQUIRE_BROWSER=1 npm run validate`: 367 tests, coverage 92.13 / 85.01 / 95.84 / 94.78                                                       |
+| Angular compile, NgModule, standalone | 134 cases × 2 pinned Angular environments: strict `ngc`, 242/242 specs, 134/134 strict-CSP renders; example app with two generated components |
+| Real Penpot                           | 2.18.7: 37/37; 2.20.0: 37/37                                                                                                                  |
+| Restart, lifecycle                    | Penpot restart passes, 50 open/close cycles (no frames left, heap stable), browser refresh and restart                                        |
+| Offline                               | Browser-level offline pass; network-isolated run 27/27 + 27/27 with 0 egress packets                                                          |
+| Export fallback                       | Copy / Copy all / Copy settings; pop-up-blocked pass                                                                                          |
+| No critical/high runtime findings     | Runtime has zero dependencies; audits 0 (toolchain, current env, example app)                                                                 |
+| Accurate licensing                    | Inventory plus verified file evidence; no licence applied                                                                                     |
+| Verified archives, reproducible       | Two builds and a fresh clone give identical `SHA256SUMS`; review-package checksums pass                                                       |
+| Admin documentation                   | `docs/installation.md`, `docs/deployment.md`, `docs/offline-verification.md`                                                                  |
 
-## Owner decisions needed
+## Corrections in this PR
 
-Licence selection; whether to accept 1.0.0-rc.1 as the submission candidate; which Penpot version the organisation runs.
+**Generated code**
 
-🤖 Generated with [Claude Code](https://claude.com/claude-code)
+- Mock paging totals: 3 rows used to report a total of 1. Fields nested in `meta` / `pagination` objects are now correct too.
+- Shared `API_BASE_URL` across components (`integration.apiConfigImport`).
+- Locale-independent ordering (ESLint now enforces determinism and layering in `src/core`).
+- Windows-safe ZIP names.
 
-https://claude.ai/code/session_011y2TFLAWXREDYP2HmRDAri
+**Downloads**
+
+- Pop-up-based downloads cannot be confirmed: Chromium returns a live window object even when it blocks new windows.
+- The plugin now always names the Copy / Copy all fallback after an embedded download, and reports refused pop-ups explicitly.
+- It still requests only `content:read`; there is no storage, and the sandbox is not bypassed.
+
+**Plugin controller**
+
+- A pending update is dropped on pause.
+- Children added after a save are observed.
+- Non-finite counts are rejected.
+
+**Hosting**
+
+- Tested nginx configuration with exact-origin CORS and `frame-ancestors`.
+- IIS configuration.
+- Separate-origin requirement documented.
+
+**Acceptance tooling**
+
+- `integration/penpot/penpot.sh`: project-scoped up/stop/clean (fixes the old cleanup failure when `PENPOT_VERSION` was unset). The Docker daemon is never stopped.
+- Network-isolated run with an isolation probe and a counting-only egress rule.
+- Penpot 2.20 needs `disable-admin-console`.
+- Air-gap override for Penpot's frontend nginx.
+
+**Release**
+
+- Review package `LayerCode-Review/`.
+- The deployment-docs archive now contains the server configurations.
+- The example-app archive timestamp was made reproducible.
+
+**Licensing**
+
+- `@penpot/plugin-types` 1.7.0 has no licence metadata. Its archive contains the MPL-2.0 text; integrity and file hash are verified by the inventory script.
+- It is types only and absent from `dist/`.
+- `docs/licensing-recommendation.md` recommends Apache-2.0 subject to owner rights confirmation. **Nothing is applied.**
+
+**Documentation**
+
+- Installation guide and offline-verification levels.
+- Classified limitations (no blockers open).
+- Security review by scope, including R4: the baseline Angular test environment's advisories affect applications that run on that old major.
+- Compatibility matrix with image digests; README and validation results reconciled.
+
+**Independent audit**
+
+- Six-perspective review: all blocker and important findings in code, tooling and docs were fixed.
+- Generated-output accessibility refinements are classified in `docs/known-limitations.md`.
+
+## Not done / limitations
+
+- Browsers other than Chromium.
+- The deploying organisation's environment (evidence level 4).
+- IIS configuration untested.
+- Native table markup and per-row accessible names in generated code (documented workaround).
+- No penetration test.
+- No licence.
+
+## Owner decisions
+
+1. Choose and apply a licence. Apache-2.0 is recommended if rights are confirmed.
+2. Have legal confirm the plugin-types evidence.
+3. Approve the security submission.
+4. Approve the site acceptance run and choose the target Penpot version.
+5. Merge into `main` and decide whether, and where, to publish.
+
+## Artifacts
+
+`npm ci && npm run release` at this branch's head rebuilds every artifact byte-identically; the procedure is in `docs/release-process.md`. The CI `package` job also uploads `release/` as a workflow artifact, kept for 90 days. **This repository is public**, so that artifact is publicly downloadable. It contains only material derived from the public source.
+
+Runtime archive SHA-256: `098fce2d0111e343301dbc56800afb5f054b14dc00ffcf31b4297ce0443c4fe7`.

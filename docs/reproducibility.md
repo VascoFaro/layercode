@@ -7,7 +7,14 @@
 3. builds the working tree as well;
 4. compares the SHA-256 of every file in both `dist/` folders and fails on any difference.
 
-Result of the last run (1.0.0-rc.1 tree, Node 22, Linux): **8 of 8 files identical** between the working tree and an independent clean clone (`VERSION`, `icon.png`, `icon.svg`, `manifest.json`, `plugin.js`, `ui.css`, `ui.html`, `ui.js`). The same check runs inside `npm run release` and its output is stored as `layercode-<version>-reproducibility.txt`.
+Result of the last run (1.0.0, commit `3d4713a`, Node 22, Linux): **8 of 8 files identical** between the working tree and an independent clean clone. The same check runs inside `npm run release`, and its output is stored as `layercode-<version>-reproducibility.txt`.
+
+The whole release package was also compared:
+
+- Two consecutive builds were identical.
+- A full release built in a fresh clone produced the same `SHA256SUMS` for every artifact as the working tree, with both installed by `npm ci`.
+
+Build releases after `npm ci`, because the build-environment SBOM describes the installed `node_modules`.
 
 What makes the output stable:
 

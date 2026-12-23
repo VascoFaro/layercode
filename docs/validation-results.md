@@ -60,7 +60,27 @@ Selected observations:
 
 ### Release package
 
-Recorded in the next revision of this file, after the package was built twice from the commit that adds the evidence above.
+- **Command:** `npm run release`
+- **Version / commit:** 1.0.0, from commit `3d4713a`.
+- **Environment:** the same container, Node 22.24.0.
+- **Date:** 2026-12-23.
+
+**Results:**
+
+- **Runtime archive** `layercode-1.0.0-plugin.zip`: exactly the 8 runtime files with fixed timestamps, 316,339 bytes uncompressed. It contains no development dependencies, source maps, credentials or temporary files. SHA-256 `098fce2d0111e343301dbc56800afb5f054b14dc00ffcf31b4297ce0443c4fe7`.
+  - This hash depends only on the runtime files and the version, so documentation-only commits do not change it.
+- **Runtime bundle reproducibility** (`npm run repro`, also run inside the release): 8 of 8 files identical between the working tree and a fresh clone built after `npm ci`.
+- **Whole-package reproducibility:**
+  - Two consecutive release builds produced identical `SHA256SUMS` for every artifact.
+  - A complete release built in an independent fresh clone (`npm ci`) produced checksums identical to the working tree's.
+  - Both comparisons use `LAYERCODE_SKIP_REPRO=1` on both sides, because the review package contains the reproducibility record.
+- **Defects found and fixed while verifying:**
+  - The example-application archive carried the build time, because a tree object was archived. It is now pinned to the commit time.
+  - The build-environment SBOM reflects the installed `node_modules`: an older install lacked some integrity fields. Build releases after `npm ci`.
+- **Review package:** `LayerCode-Review/` contains `START-HERE.md`, `runtime/`, `source/`, `documentation/`, `security/`, `licenses/`, `sbom/`, `validation/`, `deployment/` and `checksums/`. `sha256sum -c checksums/SHA256SUMS` passes inside the unpacked folder, and the runtime archive inside is identical to the release's.
+- **Deployment-docs archive:** contains `deploy/nginx`, `deploy/iis` and the Penpot air-gap override.
+
+**Limitations:** reproducibility was shown on one OS, one Node version and one npm version. Archives built with other tool versions may differ.
 
 ### Independent audit
 
