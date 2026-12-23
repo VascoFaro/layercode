@@ -57,6 +57,23 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
 
   const send = (m: PluginToUi): void => penpot.ui.sendMessage(m);
 
+  /**
+   * Registers a Penpot event listener. A host that does not know an event (or throws while
+   * registering) must not stop the plugin from starting: the listener is skipped and the manual
+   * refresh button keeps working.
+   */
+  const listen = (
+    type: string,
+    callback: (event: never) => void,
+    props?: { [key: string]: unknown },
+  ): symbol[] => {
+    try {
+      return [penpot.on(type, callback, props)];
+    } catch {
+      return [];
+    }
+  };
+
   const colorName = (refId: string): string | undefined =>
     penpot.library.local.colors.find((c) => c.id === refId)?.name;
 
@@ -92,7 +109,7 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
     unobserveShapes();
     for (const s of collect(penpot.selection, maxObserved)) {
       shapeListeners.push(
-        penpot.on('shapechange', requestUpdate as (event: never) => void, { shapeId: s.id }),
+        ...listen('shapechange', requestUpdate as (event: never) => void, { shapeId: s.id }),
       );
     }
   };
@@ -121,11 +138,11 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
   };
 
   globalListeners.push(
-    penpot.on('selectionchange', onSelectionChange as (event: never) => void),
-    penpot.on('contentsave', requestUpdate as (event: never) => void),
-    penpot.on('pagechange', onSelectionChange as (event: never) => void),
-    penpot.on('filechange', onSelectionChange as (event: never) => void),
-    penpot.on('themechange', ((theme: 'light' | 'dark') => send(toUi.theme(theme))) as (
+    ...listen('selectionchange', onSelectionChange as (event: never) => void),
+    ...listen('contentsave', requestUpdate as (event: never) => void),
+    ...listen('pagechange', onSelectionChange as (event: never) => void),
+    ...listen('filechange', onSelectionChange as (event: never) => void),
+    ...listen('themechange', ((theme: 'light' | 'dark') => send(toUi.theme(theme))) as (
       event: never,
     ) => void),
   );
@@ -138,7 +155,7 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
     for (const id of globalListeners) penpot.off(id);
     globalListeners.length = 0;
   };
-  globalListeners.push(penpot.on('finish', dispose as (event: never) => void));
+  globalListeners.push(...listen('finish', dispose as (event: never) => void));
 
   penpot.ui.onMessage<unknown>((raw) => {
     const msg = parseUiMessage(raw);

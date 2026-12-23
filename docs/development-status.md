@@ -25,25 +25,25 @@ Version 0.1.0-rc.3 (release candidate, not published).
 
 ## Maturation milestones (M16-M32)
 
-| Milestone                          | Status                                                                                                 |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| M16 Real Penpot integration        | **blocked / unverified**: environment and checklist written, never run (see penpot-compatibility.md)   |
-| M17 Typed contracts                | done for row events (item, one property) and tracking; configurable payload kinds beyond that are open |
-| M18 Safe regeneration              | done: container/presentation split, manifest with hashes, Git workflow doc                             |
-| M19 Data contract engine           | done (contract model, sample inference, validation)                                                    |
-| M20 OpenAPI import                 | done (3.0/3.1, Swagger 2.0, JSON and strict YAML subset, local refs, limits)                           |
-| M21 Models and DTOs                | done (readonly interfaces, unions, nullable, optional, import mappings)                                |
-| M22 Binding inspector              | done (Data tab; list bindings with property paths); text/action binding kinds beyond rows are open     |
-| M23 Backend integration            | done (presentation, existing service, generated HttpClient service)                                    |
-| M24 Application states             | done in the container (loading, empty, error, retry); no server-validation model                       |
-| M25 Mocks and example              | deterministic mocks done; example is generated output, not a runnable application                      |
-| M26 Layout and assets              | **not done**: asset/SVG export needs the Penpot export API, which cannot be verified here              |
-| M27 UI refinement                  | partial: Data tab, track-by setting; no search, shortcuts or persistence (kept `content:read`)         |
-| M28 Security and offline hardening | ongoing: new inputs validated with limits; see security-model.md                                       |
-| M29 Performance                    | done up to 2000 layers (generator only)                                                                |
-| M30 CI and release                 | release adds example output and a security review pack; deployment guide added                         |
-| M31 Independent audit              | see engineering-decisions.md                                                                           |
+| Milestone                          | Status                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| M16 Real Penpot integration        | **partly verified** in Penpot 2.18 through `npm run penpot:e2e`; remaining items listed in penpot-compatibility.md |
+| M17 Typed contracts                | done for row events (item, one property) and tracking; configurable payload kinds beyond that are open             |
+| M18 Safe regeneration              | done: container/presentation split, manifest with hashes, Git workflow doc                                         |
+| M19 Data contract engine           | done (contract model, sample inference, validation)                                                                |
+| M20 OpenAPI import                 | done (3.0/3.1, Swagger 2.0, JSON and strict YAML subset, local refs, limits)                                       |
+| M21 Models and DTOs                | done (readonly interfaces, unions, nullable, optional, import mappings)                                            |
+| M22 Binding inspector              | done (Data tab; list bindings with property paths); text/action binding kinds beyond rows are open                 |
+| M23 Backend integration            | done (presentation, existing service, generated HttpClient service)                                                |
+| M24 Application states             | done in the container (loading, empty, error, retry); no server-validation model                                   |
+| M25 Mocks and example              | done: deterministic mocks and a runnable example application (`examples/inventory-app`)                            |
+| M26 Layout and assets              | **not done**: asset/SVG export needs the Penpot export API, which cannot be verified here                          |
+| M27 UI refinement                  | partial: Data tab, Diagnostics tab with self-test, code search, shortcuts; no persistence by design                |
+| M28 Security and offline hardening | ongoing: new inputs validated with limits; see security-model.md                                                   |
+| M29 Performance                    | done up to 2000 layers (generator only)                                                                            |
+| M30 CI and release                 | release adds example output and a security review pack; deployment guide added                                     |
+| M31 Independent audit              | see engineering-decisions.md                                                                                       |
 
 ## Not done
 
-See [known-limitations.md](known-limitations.md) and ROADMAP.md. The most important gap: no run inside real Penpot.
+See [known-limitations.md](known-limitations.md) and ROADMAP.md. The most important gaps: verification in Penpot versions other than 2.18, asset/SVG export, a visual binding editor.

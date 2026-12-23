@@ -2,7 +2,7 @@
 
 ## Permissions
 
-`content:read` only. Not requested: `content:write`, `library:*`, `user:read`, `comment:*`, `allow:downloads` (documented by Penpot as whole-project download), `allow:localstorage`. Downloads use the browser from the plugin iframe (Blob links) and copy uses the clipboard from a user click.
+`content:read` only. Not requested: `content:write`, `library:*`, `user:read`, `comment:*`, `allow:downloads` (documented by Penpot as whole-project download), `allow:localstorage`. Downloads use the browser (Blob links). Penpot's plugin iframe has no `allow-downloads` sandbox flag (observed in Penpot 2.18), so when embedded the link is created in a sandbox-escaping pop-up opened from a user click; copy uses the clipboard from a user click. Settings are not persisted: that would need `allow:localstorage`, which is not requested because exporting and importing a JSON file covers the need without widening the permission set.
 
 ## Controls
 
@@ -16,9 +16,17 @@
 - ZIP: rejects path traversal, absolute paths, executable types, duplicates, oversized archives.
 - Read-only access to Penpot data; selection is never modified (the only action is selecting a layer on user click in Inspect).
 
+## Diagnostics
+
+The Diagnostics tab runs an offline self-test on built-in synthetic data (generation for each profile, config round trip, determinism, ZIP integrity) and produces a report with versions, schema numbers, capability flags and the self-test outcome. It performs no network probe, reads no storage, and excludes design content, generated code, endpoints, the user agent and identifiers. A passing self-test does not demonstrate network isolation.
+
+## Test-only helper plugin
+
+`integration/penpot/helper-plugin` requests `content:write` so that an acceptance test can build a synthetic design in a throw-away Penpot instance. It is never part of `dist/` or of any release archive other than the source.
+
 ## Residual risks
 
-See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour (for example CSP applied by the host, clipboard permission) is unverified.
+See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour was observed in Penpot 2.18 only (see `docs/penpot-compatibility.md`); other versions may differ.
 
 ## Data contract inputs (0.1.0-rc.3)
 

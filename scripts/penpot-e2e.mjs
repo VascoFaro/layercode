@@ -254,6 +254,8 @@ async function scenario(browser, offline) {
     await layer(page, 'Login form').click();
     await waitText(lc, '#selection-label', /Login form/);
     await lc.waitForSelector('.viewer');
+    if (process.env.SCREENSHOT_DIR)
+      await page.screenshot({ path: join(process.env.SCREENSHOT_DIR, 'penpot-selection.png') });
     const code = await lc.textContent('.viewer');
     if (!/<button/.test(code) || !/Sign in/.test(code))
       throw new Error('unexpected code: ' + code.slice(0, 200));

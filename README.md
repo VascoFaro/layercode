@@ -82,21 +82,29 @@ Select a board, component or layers, then open **LayerCode** from the plugin man
 
 More detail: [docs/installation.md](docs/installation.md) and [docs/troubleshooting.md](docs/troubleshooting.md).
 
-LayerCode has been tested against a simulated Penpot host and in a real browser, but these steps have **not yet been performed in a running Penpot instance**. Please report anything that differs.
+These steps were performed in a running, self-hosted Penpot 2.18 (see [Penpot compatibility](docs/penpot-compatibility.md)); other Penpot versions have not been tested. Please report anything that differs.
 
 ## Using it
 
 Select a board, component or layers in Penpot and open the plugin. The **Code** tab shows the generated files, **Inspect** shows how layers were interpreted, **Quality** lists findings, and the settings dialog holds the generator configuration.
 
-The user interface can also be opened outside Penpot (`npm run serve`, then `ui.html`) in a clearly labelled preview mode that uses a built-in sample; the screenshots below were taken in that mode, not inside Penpot.
+The **Data** tab binds repeated rows to data models, and the **Diagnostics** tab runs an offline self-test and prepares a report that contains no design content. Press <kbd>/</kbd> to search the shown file and <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>5</kbd> to switch tabs.
+
+![LayerCode inside Penpot, generating code for the selected board](docs/images/penpot-selection.png)
+
+The screenshot above was taken inside a running Penpot with a synthetic test design. The interface can also be opened outside Penpot (`npm run serve`, then `ui.html`) in a clearly labelled preview mode that uses a built-in sample; the two screenshots below were taken in that mode.
 
 | Light                                                  | Dark                                                 |
 | ------------------------------------------------------ | ---------------------------------------------------- |
 | ![Preview mode, light theme](docs/images/ui-light.png) | ![Preview mode, dark theme](docs/images/ui-dark.png) |
 
+## Example application
+
+`examples/inventory-app` is a small, separate Angular application that uses LayerCode output (a generated list, container, mock service and models) next to hand-written pages with search, filter, pagination, a form and a dialog. It is not part of the plugin. Build and check it with `npm ci` inside that folder and `npm run example:check` at the repository root.
+
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Deployment](docs/deployment.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
+[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Deployment](docs/deployment.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Security review summary](docs/security-review-summary.md) · [Frozen release](docs/frozen-release.md) · [Reproducible builds](docs/reproducibility.md) · [Licence inventory](docs/license-inventory.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
 
 ## Contributing and security
 

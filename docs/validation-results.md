@@ -44,3 +44,13 @@ The GitHub Actions workflow has run on GitHub. For commit `53423ca` on `main`, a
 ## Final run for 0.1.0-rc.3
 
 `REQUIRE_BROWSER=1 npm run validate`: typecheck, lint, format, tests with coverage (338 tests including 15 browser tests; statements 92.09%, branches 84.98%), compat on both Angular environments (134 cases, 242 specs, 134 strict renders each, 0 network requests), default output on the current environment, build, verify:dist and both npm audits all pass. The `--major 18` run on the current environment also passes. Coverage is lower than the previous candidate because the new UI panel and integration emitters are covered mainly by compat and browser tests.
+
+## Final completion iteration (1.0.0-rc.1)
+
+Real Penpot 2.18 (self-hosted with `integration/penpot/docker-compose.yml`, headless Chromium through Playwright), `npm run penpot:e2e`: 14 scenarios online and 14 offline (every non-local request aborted), all passing in the final run. The first runs found and led to the fix of the download defect (see `docs/penpot-compatibility.md`). **Real vs simulated:** these runs use a real Penpot and a real plugin iframe; the "offline" pass simulates a machine without Internet at the browser level and is not a test of an air-gapped network. Not verified: other Penpot versions, Penpot restart, listener clean-up, real designs beyond the synthetic one.
+
+Example application (`examples/inventory-app`, Angular CLI with strict templates, AOT production build) built and driven in Chromium by `npm run example:check`: 17 checks pass (navigation, generated container with mock service, search, status filter, pagination, form validation, add, confirm dialog, remove, no console errors, no non-local requests). Its dependency audit reports 0 vulnerabilities.
+
+Reproducibility: `npm run repro` compared 8 of 8 `dist/` files between the working tree and a fresh clone built after `npm ci`: identical.
+
+Full `REQUIRE_BROWSER=1 npm run validate` (final run recorded at the end of this section):

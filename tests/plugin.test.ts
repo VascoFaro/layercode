@@ -102,6 +102,23 @@ describe('plugin controller', () => {
     expect(p.selectionMessages()[0]?.document?.root.name).toBe('Alpha');
   });
 
+  it('keeps working when the host rejects some event registrations', () => {
+    const original = p.on.bind(p);
+    p.on = (type, cb, props) => {
+      if (type === 'filechange' || type === 'themechange') throw new Error(`unknown event ${type}`);
+      return original(type, cb, props);
+    };
+    p.selection = [board('a', 'Alpha')];
+    expect(() => make()).not.toThrow();
+    expect(p.count('selectionchange')).toBe(1);
+    expect(p.count('filechange')).toBe(0);
+    p.fromUi(toPlugin.ready());
+    expect(p.selectionMessages()[0]?.document?.root.name).toBe('Alpha');
+    p.emit('selectionchange');
+    flush();
+    expect(p.selectionMessages().length).toBeGreaterThan(1);
+  });
+
   it('debounces selection changes into one update', () => {
     make();
     p.fromUi(toPlugin.ready());
