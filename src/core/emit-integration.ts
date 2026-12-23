@@ -291,13 +291,20 @@ function responseExpr(
   response: TypeRef,
   rowsProperty: string,
   rowsName: string,
+  depth = 0,
 ): string {
   const props = objectProperties(contract, response) ?? [];
   const parts = props
     .filter((p) => p.required || p.name === rowsProperty)
     .map((p) => {
       const key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(p.name) ? p.name : tsString(p.name);
-      return `${key}: ${p.name === rowsProperty ? rowsName : (pagingExpr(p.name, p.type, rowsName) ?? mockExpr(contract, p.type, 1, p.name, 1))}`;
+      if (p.name === rowsProperty) return `${key}: ${rowsName}`;
+      const paging = pagingExpr(p.name, p.type, rowsName);
+      if (paging) return `${key}: ${paging}`;
+      // Paging fields are often wrapped (`meta`, `page`, `pagination`): describe the same rows there.
+      if (depth < 3 && objectProperties(contract, p.type))
+        return `${key}: ${responseExpr(contract, p.type, '', rowsName, depth + 1)}`;
+      return `${key}: ${mockExpr(contract, p.type, 1, p.name, 1)}`;
     });
   return `{ ${parts.join(', ')} }`;
 }
@@ -339,7 +346,7 @@ export function emitMocks(
     L.add(0);
     L.add(
       0,
-      '/** Deterministic stand-in for the generated API service; provide it with `useClass` in tests or demos. */',
+      `/** Deterministic stand-in for the \`${op.id}\` call the container makes (other service methods are not mocked); provide it with \`useClass\` in tests or demos. */`,
     );
     L.add(0, `export class ${cls} {`);
     L.add(1, `${op.id}(): Observable<${renderType(op.response as TypeRef)}> {`);

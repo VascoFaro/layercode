@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '../src/core/config';
 import { exportEntries, exportZip } from '../src/core/export';
 import { generate } from '../src/core/generate';
+import { safeBlockName } from '../src/core/registry';
 import { crc32, createZip } from '../src/core/zip';
 import { fixtures } from './fixtures';
 
@@ -68,6 +69,24 @@ describe('zip', () => {
       expect(() => createZip([{ path, content: 'x' }])).toThrow(/Unsafe/);
     },
   );
+  it.each(['con', 'NUL.txt', 'a/com1.ts', 'lpt9', 'name.'])(
+    'rejects a name Windows cannot create: %j',
+    (path) => {
+      expect(() => createZip([{ path, content: 'x' }])).toThrow(/Unsafe/);
+    },
+  );
+  it('treats paths differing only in case as duplicates', () => {
+    expect(() =>
+      createZip([
+        { path: 'a/Readme.md', content: '1' },
+        { path: 'a/README.md', content: '2' },
+      ]),
+    ).toThrow(/Duplicate/);
+  });
+  it('renames a block that would be a Windows device name', () => {
+    expect(safeBlockName('Con')).toBe('con-block');
+    expect(safeBlockName('Console')).toBe('console');
+  });
   it('rejects executable file types, duplicates and oversized archives', () => {
     expect(() => createZip([{ path: 'a/run.sh', content: '#!/bin/sh' }])).toThrow(/Executable/);
     expect(() => createZip([{ path: 'a/x.js', content: '' }])).toThrow(/Executable/);

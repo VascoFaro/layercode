@@ -1,75 +1,132 @@
 # Security review summary
 
-This document is a map for a security reviewer. It states what was checked and how, what was only intended, what was not tested and what the deploying organisation has to provide. It makes **no claim of compliance** with any standard and **no claim of approval** by any organisation.
+This document is a map for a security reviewer. It states:
 
-## 1. What LayerCode is
+- what was checked and how;
+- what is enforced only by design;
+- what was not tested;
+- what the deploying organisation must provide.
 
-A Penpot plugin that reads the current selection (read-only), converts it to an internal versioned description and generates Angular source files in a side panel. The user copies or downloads the result. The shipped runtime is eight static files in one directory:
+It makes **no claim of compliance** with any standard and **no claim of approval** by any organisation. Test counts, dates and environments are in `docs/validation-results.md`; raw real-Penpot reports are in `docs/evidence/`.
 
-`manifest.json`, `plugin.js` (runs in Penpot's plugin sandbox), `ui.html`, `ui.js`, `ui.css`, `icon.png`, `icon.svg`, `VERSION`.
+## 1. Purpose and architecture
 
-There are no runtime dependencies, no remote assets, no remote fonts, no analytics and no update check.
+LayerCode is a Penpot plugin. It reads the current selection (read-only), converts it to a versioned internal description (IR) and generates Angular source files in a side panel. The user copies or downloads the result.
 
-## 2. Facts verified with evidence
+The runtime is eight static files served from an internal web server:
 
-| Statement                                                                                                                                                                                                                                                                                                                                                     | Evidence                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The only permission requested is `content:read`; Penpot's install prompt shows only "Read the content of files…".                                                                                                                                                                                                                                             | `scripts/verify-dist.mjs` asserts the manifest; real Penpot 2.18 prompt text recorded by `npm run penpot:e2e` (`coverage/penpot-e2e-report.json`, not committed).                                                                                                 |
-| The bundle contains no `eval`, `Function`, `fetch`, XHR, WebSocket, storage use, `innerHTML` or remote URL.                                                                                                                                                                                                                                                   | ESLint on `src`, offline-guard tests, `verify-dist` on the built files.                                                                                                                                                                                           |
-| In a real Penpot 2.18, with a fresh account, the plugin's own network traffic was seven requests to the host that serves it (manifest, icon, code, UI files) and nothing else.                                                                                                                                                                                | `npm run penpot:e2e`, "no requests left the local machine".                                                                                                                                                                                                       |
-| With every non-local request aborted by the browser, the plugin installed, opened, generated code, copied, downloaded and exported a ZIP; no attempt to reach a non-local host was observed in the recorded run, including by Penpot (the run records blocked attempts in an uncommitted report; the check does not fail on them, so re-run it to reproduce). | Same run, second (offline) pass. This is a **browser-level simulation of no Internet access on one machine**, not a test of an air-gapped network.                                                                                                                |
-| Hostile design text (template syntax, entities, braces, script-like text) is neutralised in generated Angular templates.                                                                                                                                                                                                                                      | Generated components are compiled with strict AOT and rendered under a strict CSP in a browser for two Angular majors; any evaluated expression fails the run. Independent fuzzing of the escapers (20,000 random strings) through Angular's own template parser. |
-| Generated components perform no network request when rendered.                                                                                                                                                                                                                                                                                                | `compat` step records 0 network requests over all rendered cases. (This is about generated components, not about the plugin.)                                                                                                                                     |
-| Imported configuration, OpenAPI/Swagger and YAML are parsed locally with limits; external references are ignored; nothing is fetched.                                                                                                                                                                                                                         | `tests/config.test.ts`, `tests/contract.test.ts`, `tests/review.test.ts`, `docs/openapi-import.md`.                                                                                                                                                               |
-| ZIP creation rejects traversal, absolute paths, executable file types, duplicates and oversize input; archives are byte-reproducible.                                                                                                                                                                                                                         | `tests/zip.test.ts`; self-test in the Diagnostics tab verifies CRC of an exported archive.                                                                                                                                                                        |
-| The built plugin is reproducible: an independent clean clone with `npm ci` produces byte-identical files.                                                                                                                                                                                                                                                     | `npm run repro`; `docs/reproducibility.md`.                                                                                                                                                                                                                       |
-| Dependency audit: 0 known vulnerabilities in the build toolchain, the current compatibility environment and the example application.                                                                                                                                                                                                                          | `npm audit`, recorded in `docs/validation-results.md`.                                                                                                                                                                                                            |
+- `manifest.json`: declares the single permission `content:read`;
+- `plugin.js`: runs in Penpot's plugin sandbox and holds the adapter;
+- `ui.html`, `ui.js`, `ui.css`: the inspector, in a sandboxed iframe, which also contains the generator;
+- `icon.png`, `icon.svg`, `VERSION`.
 
-## 3. Defects found during real-Penpot testing (all fixed)
+There are no runtime dependencies, no backend, no remote assets or fonts, no analytics, no update check, no storage and no AI or remote service.
 
-1. Downloads were silently dropped because Penpot's plugin iframe has no `allow-downloads` sandbox flag. A popup that escapes the sandbox is now used when embedded.
-2. The theme parameter arrives in the URL fragment (`ui.html#/?theme=dark`); both places are read now.
+## 2. Data flow and trust boundaries
 
-Details: `docs/penpot-compatibility.md`.
+```
+Penpot document ──(plugin API, read-only)──▶ plugin.js ──(postMessage, validated IR)──▶ ui.html
+                                                                                          │
+                                         generator (pure, deterministic) ◀────────────────┘
+                                                   │
+                       viewer / clipboard / download (user action only) ──▶ user's project
+```
 
-## 4. Intended behaviour that is enforced only by design or review
+1. **Penpot → plugin sandbox.** Design text and names are untrusted. Extraction limits node count, depth and time.
+2. **Sandbox → UI frame.** Messages are parsed with source, shape and type checks, and the UI accepts messages only from its parent. The IR is re-validated in the UI.
+3. **UI → generated code.** Every design-derived string passes the escapers and validators in `src/core/security.ts`. Entity-escaped braces are not relied on, because Angular decodes entities before parsing.
+4. **Imported settings and API descriptions** (pasted by the user) are untrusted. They are parsed locally with limits, external references are ignored, and nothing is fetched.
+5. **UI → user.** Output reaches the user through:
+   - the viewer, which uses `textContent` only;
+   - the clipboard;
+   - a download through a blob URL, in a short-lived pop-up when embedded.
 
-- The plugin never writes to the design (only `content:read`; no write API is called).
-- Settings are not persisted (no storage permission, no storage API). Users export and import a JSON file.
-- The diagnostic report excludes design content, generated code, endpoint addresses, the user agent and identifiers by construction (the report builder never reads them). Tests only assert that the sample report contains no URL and none of the sample design's text. The `storageUse` and `networkUse` fields are fixed statements, not measurements.
-- Generated services contain no credentials, headers or interceptors; state-changing operations (POST/PUT/PATCH/DELETE) are generated as service methods only and are never called automatically.
+## 3. Permissions, network, storage
 
-## 5. Not tested
+| Aspect         | Fact                                                                                                                                                                                                                                                   | Evidence                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Permission     | Only `content:read`. Penpot's prompt shows only "Read the content of files…".                                                                                                                                                                          | `verify-dist` asserts the manifest; the prompt text is recorded in every real-Penpot report                           |
+| Design changes | None. On request the plugin may change the **current selection** ("select in Penpot"), which is workspace state, not design content.                                                                                                                   | Code review of `src/penpot/plugin.ts`                                                                                 |
+| Network        | None of its own. The CSP in `ui.html` is `default-src 'none'; connect-src 'none'; …`, and no network API exists in the bundle.                                                                                                                         | ESLint rules, offline-guard tests, `verify-dist`; real-Penpot runs (levels 2 and 3 in `docs/offline-verification.md`) |
+| Storage        | None: no localStorage, IndexedDB, cookies or storage permission. Settings are exported and imported as a file or text.                                                                                                                                 | Same guards; design decision in `docs/security-model.md`                                                              |
+| Downloads      | From a user click only. When embedded, a blank same-origin pop-up opened with `window.open('', '_blank')` clicks a blob link and closes after 1.5 s. Its `opener` is cleared and the blob URL is revoked after 5 s. Nothing is loaded into the pop-up. | `src/ui/main.ts` (`downloadBlob`); browser E2E tests; real-Penpot download, pop-up-blocked and offline passes         |
 
-- Penpot versions other than 2.18; Penpot's managed (cloud) offering; browsers other than Chromium.
-- Listener clean-up after repeated plugin open/close, long sessions, Penpot server restart.
-- Real designs with grid layouts, component libraries, tokens, images and large boards inside a real Penpot (covered by synthetic fixtures and a 2,000-layer benchmark only).
-- Behaviour behind a customer's reverse proxy, CSP or antivirus.
-- Pop-up blockers on end-user machines (the download fallback uses a popup when embedded).
+## 4. Controls verified with evidence
+
+- **Hostile design text is neutralised in generated templates.**
+  - Generated components are compiled with strict AOT and rendered under a strict CSP in a browser, for two Angular majors; any evaluated expression fails the run.
+  - Independent fuzzing pushed 20,000 random strings through Angular's own template parser.
+- **Generated components perform no network request when rendered:** 0 requests over all rendered cases.
+- **ZIP creation is constrained:**
+  - It rejects traversal, absolute paths, backslashes, executable types, duplicates (case-insensitive), Windows device names and oversize input.
+  - Archives are byte-reproducible.
+- **Determinism:**
+  - Output is identical for identical input.
+  - No locale, clock or randomness is used in `src/core`; ESLint enforces this.
+- **The runtime bundle is reproducible:** an independent clean clone built byte-identical files.
+- **In real Penpot**, the plugin's only network traffic was its own seven files from the plugin host. This held in four runs:
+  - the online run;
+  - a browser-level offline run;
+  - a pop-up-blocked run;
+  - a network-isolated run in which the egress counter recorded 0 packets leaving the network.
+- **No listener leaks:** 50 open/close cycles left no plugin frames, and the heap stayed stable.
+
+## 5. Findings and residual risks
+
+| #   | Finding                                                                                                                                                                                                             | Scope                          | Exposure                                                                                                | Mitigation / status                                                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Embedded downloads need a pop-up. Chromium returns a live window object even when it blocks new windows, so the plugin cannot confirm a download.                                                                   | runtime                        | Usability, not security: the file may not be saved                                                      | After every embedded download the plugin names the Copy / Copy all fallback, which needs no permission. `allow-downloads` would need a Penpot change; adding permissions was rejected. |
+| R2  | The UI frame accepts messages from its parent without an origin check, and posts to `'*'`. The parent origin is Penpot's and is not known to the static files.                                                      | runtime                        | A page that frames `ui.html` could feed it a design; the frame holds no secrets and makes no requests   | The provided nginx and IIS configurations send `frame-ancestors <Penpot origin>`. Messages are validated and the IR is re-validated.                                                   |
+| R3  | `allow-same-origin` in Penpot's sandbox: if the plugin were served from Penpot's origin, the frame could reach Penpot's origin.                                                                                     | deployment                     | Critical if misdeployed                                                                                 | The deployment guide requires a separate origin for the plugin host.                                                                                                                   |
+| R4  | The test-only baseline Angular environment (`compat/angular`) carries 8 known advisories (high: XSS and sanitisation bypasses, XSRF leakage, HttpTransferCache leaks). They are fixed only in later Angular majors. | build/test only, never shipped | None for the plugin. **Applications that run generated code on that old major are themselves exposed.** | Kept on purpose to prove compatibility with the baseline. Recommendation: run generated code on a supported, patched Angular release.                                                  |
+| R5  | `@penpot/plugin-types` has no licence metadata (licence evidence only in its archive).                                                                                                                              | build only (types erased)      | Legal, not technical                                                                                    | Evidence recorded and verified; legal review to confirm.                                                                                                                               |
+| R6  | Generated services issue HTTP requests in the user's application.                                                                                                                                                   | generated code                 | As designed by the user's API description                                                               | No credentials, headers or interceptors are generated. State-changing operations are never called automatically.                                                                       |
+| R7  | The real-Penpot suite uses Chromium only.                                                                                                                                                                           | runtime                        | Behaviour in other browsers is unverified                                                               | Site acceptance checklist; copy works without pop-ups.                                                                                                                                 |
+
+No critical or high finding is open in the runtime scope.
+
+## 6. Separate assessments by scope
+
+| Scope                       | What it is                         | Shipped?         | Dependencies   | Audit result                                                                                        |
+| --------------------------- | ---------------------------------- | ---------------- | -------------- | --------------------------------------------------------------------------------------------------- |
+| Runtime plugin              | 8 files in `dist/`                 | yes              | none           | nothing to audit; runtime SBOM has no components                                                    |
+| Build toolchain             | root devDependencies               | no               | pinned, locked | `npm audit`: 0                                                                                      |
+| Current compat environment  | `compat/angular-current`           | no               | pinned, locked | `npm audit`: 0                                                                                      |
+| Baseline compat environment | `compat/angular`                   | no               | pinned, locked | 8 advisories (1 low, 4 moderate, 3 high); see R4                                                    |
+| Example application         | `examples/inventory-app`           | separate archive | pinned, locked | `npm audit`: 0                                                                                      |
+| Test-only Penpot helper     | `integration/penpot/helper-plugin` | no               | none           | requests `content:write` and `library:write` on purpose, used only against a throw-away test Penpot |
+
+## 7. Not tested
+
+- Browsers other than Chromium, and Penpot's hosted offering.
+- Penpot versions other than 2.18.7 and 2.20.0.
+- The deploying organisation's network, proxies, browser policies, antivirus and Penpot configuration (evidence level 4).
+- IIS hosting (the configuration is provided but untested).
 - Third-party penetration test: none has been performed.
 
-## 6. Known limitations
+## 8. Enforced by design or review only
 
-See `docs/known-limitations.md` (images and vectors are placeholders; only the first fill is used; no visual binding editor; no settings persistence; no config migrations yet because only one schema version exists).
+- The plugin never modifies design content: only `content:read` is requested, and no write API is called.
+- The diagnostic report excludes design content, generated code, endpoints, the user agent and identifiers by construction. Its `storageUse` and `networkUse` fields are fixed statements, not measurements.
 
-## 7. Deployment responsibilities (outside the plugin)
+## 9. Deployment responsibilities
 
-Hosting the eight files over HTTPS on an internal host with correct MIME types and `Access-Control-Allow-Origin` for the Penpot origin; restricting write access to that directory; verifying the checksums after copying; deciding who may install plugins in Penpot; patching Penpot, the web server and the browser. See `docs/deployment.md`, `docs/offline-installation.md` and `docs/frozen-release.md`.
+The deploying organisation is responsible for:
 
-## 8. Separate scopes
+- hosting the eight files on their own origin over HTTPS, with exact-origin CORS and the provided headers;
+- restricting write access to that directory and verifying checksums after copying;
+- deciding who may install plugins;
+- patching Penpot, the web server and browsers;
+- running the site acceptance checklist.
 
-| Scope                      | What it is                                 | Shipped to end users? | Reports                                                                                                                   |
-| -------------------------- | ------------------------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Runtime plugin             | the eight files in `dist/`                 | yes                   | runtime SBOM (no components), `verify-dist`                                                                               |
-| Build toolchain            | `package.json` devDependencies             | no                    | build-environment SBOM, `docs/license-inventory.md`, audit                                                                |
-| Compatibility environments | `compat/angular`, `compat/angular-current` | no                    | compat inventory JSON, audits (the baseline environment keeps known advisories in old Angular 18 tooling; it never ships) |
-| Example application        | `examples/inventory-app`                   | no (separate archive) | own lockfile, audit                                                                                                       |
-| Test-only Penpot helper    | `integration/penpot/helper-plugin`         | no                    | requests `content:write` on purpose; used only against a throw-away test Penpot                                           |
+See `docs/installation.md`, `docs/deployment.md` and `docs/offline-verification.md`.
 
-## 9. What to submit and what to install
+## 10. What to submit and what to install
 
-Submit for review: the security-review archive plus the source archive and the SBOMs. Install after approval: only the runtime plugin archive (its eight files). The example application archive, compat inventory and docs are reference material.
+**Submit:** the review package (`*-review-package.zip`, folder `LayerCode-Review/`), or the security-review archive together with the source archive and the SBOMs.
 
-## 10. Licence
+**Install, after approval:** only the runtime plugin archive.
 
-No licence is assigned to LayerCode. Dependency licences are inventoried in `docs/license-inventory.md` (declared strings only, not legal advice).
+## 11. Licence
+
+No licence is applied to LayerCode (owner decision). See `docs/licensing-recommendation.md`. Dependency licences are inventoried in `docs/license-inventory.md`: declared strings plus file evidence where metadata is missing. This is not legal advice.

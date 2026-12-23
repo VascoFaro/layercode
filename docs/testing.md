@@ -12,13 +12,8 @@
 
 Coverage thresholds (`vitest.config.ts`, `src/core` and `src/penpot`): statements, lines, functions 90%; branches 80%.
 
-## Manual test inside Penpot (not automated, not yet performed)
+## Real Penpot (automated, opt-in)
 
-1. Build and serve (`npm run build && npm run serve`), install from `http://localhost:4400/manifest.json`.
-2. Create a board with flex layout, a heading, a text input and a button; select it and open the plugin.
-3. Confirm: handshake (label shows the selection), code appears, quality tab lists findings.
-4. Edit a text layer; confirm the output updates within about a second (assumption: `shapechange` fires for nested edits).
-5. Select multiple layers; clear the selection; switch the Penpot theme; confirm each is reflected.
-6. Click a node in the Inspect tab; confirm the layer is selected in Penpot.
-7. Copy and ZIP export; inspect files.
-   Record results in `docs/validation-results.md`.
+`integration/penpot/penpot.sh test` starts a local Penpot with docker compose and runs `scripts/penpot-e2e.mjs` against it in Chromium. `integration/penpot/penpot.sh isolated-test` runs the same scenarios on an internal Docker network with no route out. Both are described in `docs/penpot-compatibility.md` and `docs/offline-verification.md`; the results are in `docs/validation-results.md`, and the raw reports in `docs/evidence/`. They need Docker and locally available images, so they are not part of CI.
+
+The manual checklist for a site's own Penpot is in `docs/offline-verification.md`.

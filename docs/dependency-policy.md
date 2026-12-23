@@ -9,4 +9,4 @@
 
 ## Known audit findings
 
-The compatibility environment pins an older Angular baseline on purpose and therefore carries known advisories (see validation-results.md). It is isolated from the shipped bundle.
+The baseline compatibility environment pins an older Angular major on purpose and therefore carries known advisories (8 at the last audit: 1 low, 4 moderate, 3 high; see `docs/security-review-summary.md`, finding R4). It is isolated from the shipped bundle. Those advisories concern Angular itself: applications should run generated code on a supported, patched Angular release.

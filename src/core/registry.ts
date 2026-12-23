@@ -39,6 +39,8 @@ export class NameRegistry {
 export function safeBlockName(raw: string): string {
   let n = kebabCase(raw).slice(0, 48).replace(/-+$/, '');
   if (!/^[a-z]/.test(n)) n = n ? `c-${n}` : 'component';
+  // Windows device names cannot be file names (`con.component.ts` fails to extract there).
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/.test(n)) n = `${n}-block`;
   return n;
 }
 

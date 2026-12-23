@@ -95,6 +95,8 @@ run('git', [
   'ROADMAP.md',
   'SECURITY.md',
   'THIRD_PARTY_NOTICES.md',
+  'deploy',
+  'integration/penpot/airgap',
 ]);
 
 // Example generated output (deterministic, produced by the generator itself).
@@ -136,7 +138,11 @@ const secDocs = [
   'THIRD_PARTY_NOTICES.md',
   'docs/security-review-summary.md',
   'docs/license-inventory.md',
+  'docs/licensing-recommendation.md',
   'docs/reproducibility.md',
+  'docs/offline-verification.md',
+  'docs/installation.md',
+  'docs/deployment.md',
 ];
 const secNames = [];
 for (const d of secDocs) {
@@ -192,6 +198,86 @@ if (!process.env.LAYERCODE_SKIP_REPRO) {
   const repro = run('node', ['scripts/repro-check.mjs']).toString();
   writeFileSync(join(rel, `${name}-reproducibility.txt`), repro);
 }
+
+// Consolidated review package: one folder a reviewer can read offline, zipped with fixed mtimes.
+const reviewStage = join(root, 'coverage', 'stage-review');
+rmSync(reviewStage, { recursive: true, force: true });
+const review = join(reviewStage, 'LayerCode-Review');
+const commit = run('git', ['rev-parse', 'HEAD']).toString().trim();
+const put = (dir, src, as) => {
+  mkdirSync(join(review, dir), { recursive: true });
+  copyFileSync(src, join(review, dir, as ?? src.split('/').pop()));
+};
+put('runtime', join(rel, `${name}-plugin.zip`));
+put('source', join(rel, `${name}-source.zip`));
+put('source', join(rel, `${name}-example-app.zip`));
+for (const d of readdirSync(join(root, 'docs')).filter((f) => f.endsWith('.md')))
+  put('documentation', join(root, 'docs', d));
+for (const f of ['README.md', 'CHANGELOG.md', 'ROADMAP.md']) put('documentation', join(root, f));
+for (const f of [
+  'SECURITY.md',
+  'docs/security-review-summary.md',
+  'docs/security-model.md',
+  'docs/threat-model.md',
+  'docs/dependency-policy.md',
+  'docs/offline-verification.md',
+])
+  put('security', join(root, f));
+for (const f of [
+  'THIRD_PARTY_NOTICES.md',
+  'docs/license-inventory.md',
+  'docs/licensing-recommendation.md',
+  'scripts/license-evidence.json',
+])
+  put('licenses', join(root, f));
+put('sbom', join(rel, `${name}-sbom-runtime.cdx.json`));
+put('sbom', join(rel, `${name}-sbom-build-environment.cdx.json`));
+put('sbom', join(rel, `${name}-compat-inventory.json`));
+put('validation', join(root, 'docs', 'validation-results.md'));
+for (const f of readdirSync(join(root, 'docs', 'evidence')).sort())
+  put('validation', join(root, 'docs', 'evidence', f));
+if (!process.env.LAYERCODE_SKIP_REPRO) put('validation', join(rel, `${name}-reproducibility.txt`));
+for (const f of ['docs/installation.md', 'docs/deployment.md', 'docs/uninstallation.md'])
+  put('deployment', join(root, f));
+put('deployment', join(root, 'deploy', 'nginx', 'layercode.conf.template'));
+put('deployment', join(root, 'deploy', 'iis', 'web.config'));
+put('deployment', join(root, 'integration', 'penpot', 'airgap', 'external-locations.conf'));
+writeFileSync(
+  join(review, 'START-HERE.md'),
+  readFileSync(join(root, 'scripts', 'review-start-here.md'), 'utf8')
+    .replaceAll('{{VERSION}}', pkg.version)
+    .replaceAll('{{COMMIT}}', commit)
+    .replaceAll('{{NAME}}', name),
+);
+const walk = (dir, base = '') =>
+  readdirSync(join(dir, base), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(dir, join(base, e.name)) : [join(base, e.name)],
+  );
+const reviewFiles = walk(review).sort();
+mkdirSync(join(review, 'checksums'), { recursive: true });
+writeFileSync(
+  join(review, 'checksums', 'SHA256SUMS'),
+  reviewFiles
+    .map(
+      (f) =>
+        `${createHash('sha256')
+          .update(readFileSync(join(review, f)))
+          .digest('hex')}  ${f}`,
+    )
+    .join('\n') + '\n',
+);
+const allReview = walk(review).sort();
+for (const f of allReview) utimesSync(join(review, f), 315532800, 315532800);
+execFileSync(
+  'zip',
+  [
+    '-X',
+    '-q',
+    join(rel, `${name}-review-package.zip`),
+    ...allReview.map((f) => `LayerCode-Review/${f}`),
+  ],
+  { cwd: reviewStage },
+);
 
 // Checksums.
 const lines = readdirSync(rel)

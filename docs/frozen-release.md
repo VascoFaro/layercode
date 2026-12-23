@@ -8,14 +8,14 @@ An approved release is the plugin directory (`manifest.json`, `plugin.js`, `ui.h
 
 ## What can still change around it
 
-- **Penpot upgrades.** The plugin uses only the documented plugin API (`penpot.on`, `penpot.selection`, `penpot.ui`, shape properties). Event registration is wrapped (`listen()` in `src/penpot/plugin.ts`): an event the host rejects is skipped silently and the manual refresh button keeps working. Extraction errors become a notice in the panel (`src/penpot/extract.ts`). Other API calls are not individually guarded. After a Penpot upgrade run the acceptance suite (`npm run penpot:e2e`) or the manual checklist in `docs/penpot-compatibility.md`; only Penpot 2.18 has been exercised.
+- **Penpot upgrades.** The plugin uses only the documented plugin API (`penpot.on`, `penpot.selection`, `penpot.ui`, shape properties). Event registration is wrapped (`listen()` in `src/penpot/plugin.ts`): an event the host rejects is skipped silently and the manual refresh button keeps working. Extraction errors become a notice in the panel (`src/penpot/extract.ts`). Other API calls are not individually guarded. Before a Penpot upgrade, run the acceptance suite against a test instance of the new version (`PENPOT_VERSION=<tag> integration/penpot/penpot.sh test`), or the site checklist in `docs/offline-verification.md`. The versions exercised so far are listed in `docs/penpot-compatibility.md`.
 - **Angular releases.** Generated code is checked against two Angular majors (see `docs/angular-compatibility.md`). New majors are covered by running `npm run compat` against a new pinned environment; the plugin itself does not change.
 - **Browser changes.** The inspector uses plain DOM and standard APIs; the clipboard and download paths have documented fallbacks.
 
 ## Minimal maintenance procedure
 
 1. Do nothing while Penpot and Angular versions in use stay as approved.
-2. Before a Penpot upgrade: run `npm run penpot:e2e` against a test instance of the new version and read the report.
+2. Before a Penpot upgrade: run `PENPOT_VERSION=<tag> integration/penpot/penpot.sh test` against a test instance of the new version and read the report.
 3. Before moving generated projects to a new Angular major: add a pinned compat environment, run `npm run compat`, and read `docs/angular-compatibility.md`.
 4. Security fixes: only the build toolchain has dependencies. `npm audit` on the toolchain is part of `npm run validate`; a new release is cut only when a fix changes shipped files.
 5. Rollback: re-point the hosting directory to the previous release folder and verify its checksums (see `docs/deployment.md`).

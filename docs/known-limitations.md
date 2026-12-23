@@ -1,20 +1,44 @@
 # Known limitations
 
-- **Real Penpot coverage is partial.** Verified in Penpot 2.18 only (see `docs/penpot-compatibility.md`): install, permission prompt, open, selection, nested selection, live updates for text and size edits, page change, copy, download and ZIP export, browser refresh, and operation with all non-local requests blocked. Not verified: other Penpot versions, Penpot server restart, listener clean-up after repeated open/close, grid layouts, component libraries, tokens and images in a real design, other browsers.
-- Downloads from the plugin iframe rely on a pop-up (Penpot's sandbox has no `allow-downloads`); a browser pop-up blocker can prevent them. Copy to the clipboard works as a fallback.
-- Images, icons and vectors are emitted as placeholders; no asset or SVG export (needs Penpot export APIs that could not be verified).
-- Containers require component mode and a list bound to a model; only the first bound list is loaded, and only the list operation (GET, no required parameters) is wired. Other operations exist as service methods only.
-- Only list rows can be bound; single text, input and action bindings are not available yet. Row payloads are the whole item or one primitive property.
-- Bound lists have no sample data, so the generated spec does not click their rows.
-- The shared `api-config.ts` token is duplicated per export; keep one copy when generating several components (documented in `docs/api-integration.md`). Several components do compile together in the example application.
-- Inspector tabs Bindings/Integration are combined in one Data tab. Code search (`/`), view shortcuts (Alt+1..5) and a Diagnostics tab exist; preferences are deliberately not persisted (a storage permission would be needed; see `docs/security-model.md`).
-- Only the first fill of a layer is used; blend modes and some effects are ignored.
-- Mixed text styles use the dominant style.
-- Penpot tokens API is not mapped to design tokens.
-- Contract/binding editing is JSON-only plus the list-binding controls of the Data tab; there is no visual editor for single-element bindings, form controls or button actions.
-- Settings are not persisted; import/export only. Config schema v1 is the only version, so no migration code exists yet; a newer schema is rejected and an older one cannot occur. Profiles are `ngmodule`, `standalone`, `minimal` and `custom`.
-- Inferred layout is heuristic; wrong guesses are reported as findings, not hidden.
-- Generated output is compiled and run against Angular 18.2 and 22.3 only; majors 19–21 are inferred from those two.
+Each limitation is classified as one of:
+
+- **Blocker:** must be fixed before a release. **None are open.**
+- **Important:** affects common use; a workaround is documented.
+- **Acceptable:** a deliberate trade-off or a narrow case.
+- **Future:** an enhancement, not a defect.
+
+The verification status of each claim is in `docs/validation-results.md`.
+
+## Important
+
+| Limitation                                                                                                                                                                                                                                                                                                                          | Workaround / diagnostics                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Downloads from the plugin frame go through a short-lived pop-up. Penpot's iframe sandbox has no `allow-downloads`, and LayerCode keeps `content:read` only. A browser or policy that blocks new windows can stop the file, and the plugin cannot always tell: Chromium returns a live window object even when it blocks the window. | After every embedded download the plugin shows a note naming **Copy** and **Copy all**; these need neither pop-ups nor permissions. If the browser refuses the pop-up outright, the note says "Nothing was saved". Verified in real Penpot with the pop-up blocker on and new windows blocked. |
+| Repeated rows get identically named action buttons (for example several "Remove"), and generated data tables use ARIA roles on `div`s instead of native `<table>` markup.                                                                                                                                                           | Add a row-specific `aria-label` (for example `'Remove ' + row.name`) and switch to `<table>` in the generated template where a native table is wanted. The code is plain Angular and safe to edit.                                                                                             |
+| Images, icons and vectors are emitted as placeholders (`assets/<name>.png`); no asset or SVG export.                                                                                                                                                                                                                                | Export assets from Penpot and place them at the referenced path. The Quality tab reports each image fill.                                                                                                                                                                                      |
+| Only list rows can be bound to data. Single text, input and button bindings have no visual editor.                                                                                                                                                                                                                                  | Wire them by hand, or write the binding JSON in the Data tab (`docs/data-binding.md`).                                                                                                                                                                                                         |
+| Containers load only the first bound list through its GET operation without required parameters. Other operations exist as service methods only and are never called automatically.                                                                                                                                                 | Call the other methods from your own code.                                                                                                                                                                                                                                                     |
+| Real-Penpot acceptance covers Chromium only, Penpot 2.18.7 (also network-isolated) and 2.20.0.                                                                                                                                                                                                                                      | Run the acceptance checklist in `docs/offline-verification.md` for other browsers and versions.                                                                                                                                                                                                |
+| A stock Penpot frontend image exits on a network without DNS. Its nginx proxies two external hosts; this is unrelated to LayerCode.                                                                                                                                                                                                 | Use the site override in `integration/penpot/airgap/external-locations.conf` (see `docs/offline-verification.md`).                                                                                                                                                                             |
+
+## Acceptable
+
+- Settings are not persisted, because that would need an extra storage permission. Teams share them with Settings → Export/Import or Copy settings.
+- Only the first fill of a layer is used. Blend modes and some effects are ignored. Mixed text styles use the dominant style.
+- Inferred layout is heuristic. Uncertain guesses are reported as findings, not hidden.
 - Selections above 2000 nodes or depth 32 are truncated with a notice.
-- The preview mode in a plain browser uses a built-in sample and is not a substitute for Penpot.
-- No licence has been selected.
+- Screen-mode output wraps the page in `<main>`. Inside an application shell that already has `<main>`, change it to `<section>`.
+- Unbound forms (Reactive Forms off) emit a submit event without values. Turn on Reactive Forms for a typed value.
+- Generated element ids derived from long or hostile labels are safe but can be long or truncated mid-word.
+- The browser preview (outside Penpot) uses a built-in sample and does not replace Penpot.
+- Pop-up download behaviour is verified in Chromium only. Firefox ties its download prompt to the window that started it. Copy works in every browser.
+- Config schema v1 is the only version, so no migration code exists yet. A newer schema is rejected.
+
+## Future
+
+- Native table markup and per-row accessible names generated automatically.
+- Visual editor for single-element, form and button bindings.
+- Penpot design-token API mapped to generated design tokens. Applied colour tokens are already named in the styles.
+- Asset and SVG export, if Penpot export APIs can be used without widening permissions.
+- Generated output compiled against further Angular majors; only the two pinned environments are exercised (see `docs/angular-compatibility.md`).
+- No licence has been selected (owner decision; see `docs/licensing-recommendation.md`).

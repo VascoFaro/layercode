@@ -2,11 +2,18 @@
 
 LayerCode is a Penpot plugin that inspects the current selection and generates clean, deterministic Angular source code from it: a component class, template, stylesheet, optional module and an optional spec. It also reports design-quality findings (accessibility, structure, naming) next to the code.
 
-It runs entirely inside Penpot. There is no server, no network access, no telemetry and no AI service. The same selection and settings always produce byte-identical output.
+It runs entirely inside Penpot from eight static files. There is no backend, no network access, no storage, no telemetry and no AI service. The same selection and settings always produce byte-identical output.
 
 ## Status
 
-Release candidate. The generator, inspector UI and Penpot adapter are implemented and tested against synthetic designs, a fake Penpot host and a real browser. **It has not yet been exercised inside a running Penpot instance**; see [docs/known-limitations.md](docs/known-limitations.md) and the manual procedure in [docs/testing.md](docs/testing.md). Evidence for every claim here is in [docs/validation-results.md](docs/validation-results.md).
+Stable technical release, not yet approved for any organisation's use; see [docs/validation-results.md](docs/validation-results.md) for the evidence behind every claim.
+
+The generator, inspector UI and Penpot adapter are tested against:
+
+- synthetic designs, a fake Penpot host and a real browser;
+- real self-hosted Penpot instances, including one on a network-isolated test setup.
+
+Limitations and their classification are in [docs/known-limitations.md](docs/known-limitations.md).
 
 ## What it does
 
@@ -72,7 +79,7 @@ Select a board, component or layers, then open **LayerCode** from the plugin man
 
 - **Update:** pull the new version, run `npm run build` again and reopen the plugin. If the old interface still appears, reload the Penpot tab.
 - **Remove:** open the plugin manager, remove LayerCode, and stop the server. LayerCode stores nothing in Penpot or in the browser.
-- **Team or offline networks:** build a release package with `npm run release`, verify it with `sha256sum -c SHA256SUMS` in `release/`, and unpack the plugin zip on any internal static web server. The server must send `Access-Control-Allow-Origin` and accept extra query parameters, because Penpot adds cache-busting parameters to plugin URLs. Everyone then installs the plugin from `https://<your-server>/<folder>/manifest.json`. Details: [docs/offline-installation.md](docs/offline-installation.md).
+- **Team or offline networks:** administrators use the release package and need neither Node.js nor Internet access. They verify the checksums, unpack the plugin zip on an internal static web server on its own origin (nginx and IIS configurations are provided), and everyone installs from `https://<plugin-host>/manifest.json`. Details: [docs/installation.md](docs/installation.md) and [docs/deployment.md](docs/deployment.md).
 
 ### If the installation fails
 
@@ -82,7 +89,7 @@ Select a board, component or layers, then open **LayerCode** from the plugin man
 
 More detail: [docs/installation.md](docs/installation.md) and [docs/troubleshooting.md](docs/troubleshooting.md).
 
-These steps were performed in a running, self-hosted Penpot 2.18 (see [Penpot compatibility](docs/penpot-compatibility.md)); other Penpot versions have not been tested. Please report anything that differs.
+These steps were performed in running, self-hosted Penpot instances; the versions exercised are listed in [Penpot compatibility](docs/penpot-compatibility.md). Please report anything that differs.
 
 ## Using it
 
@@ -104,8 +111,8 @@ The screenshot above was taken inside a running Penpot with a synthetic test des
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Deployment](docs/deployment.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Security review summary](docs/security-review-summary.md) · [Frozen release](docs/frozen-release.md) · [Reproducible builds](docs/reproducibility.md) · [Licence inventory](docs/license-inventory.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
+[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Installation guide](docs/installation.md) · [Deployment](docs/deployment.md) · [Offline verification](docs/offline-verification.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Security review summary](docs/security-review-summary.md) · [Frozen release](docs/frozen-release.md) · [Reproducible builds](docs/reproducibility.md) · [Licence inventory](docs/license-inventory.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). No licence has been chosen yet; until the maintainers add one, all rights are reserved by default.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). No licence has been chosen yet; until the owner adds one, all rights are reserved by default ([licensing recommendation](docs/licensing-recommendation.md)).

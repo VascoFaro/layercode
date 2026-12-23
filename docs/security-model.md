@@ -22,11 +22,11 @@ The Diagnostics tab runs an offline self-test on built-in synthetic data (genera
 
 ## Test-only helper plugin
 
-`integration/penpot/helper-plugin` requests `content:write` so that an acceptance test can build a synthetic design in a throw-away Penpot instance. It is never part of `dist/` or of any release archive other than the source.
+`integration/penpot/helper-plugin` requests `content:write` and `library:write` so that an acceptance test can build a synthetic design in a throw-away Penpot instance. It is never part of `dist/` or of any release archive other than the source.
 
 ## Residual risks
 
-See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour was observed in Penpot 2.18 only (see `docs/penpot-compatibility.md`); other versions may differ.
+See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour was observed in Penpot 2.18.7 and 2.20.0 (see `docs/penpot-compatibility.md`); other versions may differ.
 
 ## Data contract inputs (0.1.0-rc.3)
 

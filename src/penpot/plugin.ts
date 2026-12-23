@@ -139,7 +139,12 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
 
   globalListeners.push(
     ...listen('selectionchange', onSelectionChange as (event: never) => void),
-    ...listen('contentsave', requestUpdate as (event: never) => void),
+    // A save can add children to the selected board: observe them too, then update.
+    ...listen('contentsave', (() => {
+      if (disposed) return;
+      observeSelection();
+      requestUpdate();
+    }) as (event: never) => void),
     ...listen('pagechange', onSelectionChange as (event: never) => void),
     ...listen('filechange', onSelectionChange as (event: never) => void),
     ...listen('themechange', ((theme: 'light' | 'dark') => send(toUi.theme(theme))) as (
@@ -171,6 +176,11 @@ export function createPlugin(penpot: PenpotApi, options: PluginOptions = {}): Pl
         break;
       case 'live':
         live = msg.enabled;
+        if (!live && timer !== null) {
+          // A change seen just before pausing must not be published after it.
+          cancel(timer);
+          timer = null;
+        }
         if (live) publish();
         break;
       case 'select-node': {

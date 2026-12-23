@@ -1,14 +1,16 @@
 # Isolated, local-only Penpot for manual plugin verification.
 #
-# STATUS: derived from the structure of the official self-hosting compose file. Started and
-# exercised once in the authoring environment (see docs/penpot-compatibility.md for what was and
-# was not verified). Everything is bound to 127.0.0.1, telemetry and
-# e-mail are disabled, and the throw-away credentials below must never be reused elsewhere.
+# STATUS: derived from the structure of the official self-hosting compose file; used by the
+# acceptance runs recorded in docs/validation-results.md. Everything is bound to 127.0.0.1,
+# telemetry and e-mail are disabled, and the throw-away credentials below must never be reused.
+# Prefer integration/penpot/penpot.sh, which scopes every command to its own project.
 #
-#   PENPOT_VERSION=<tag> docker compose -f integration/penpot/docker-compose.yml up -d
+#   PENPOT_VERSION=<tag, default 2.18> docker compose -p lcpenpot -f integration/penpot/docker-compose.yml up -d
 #   open http://localhost:9001  (register any local test account; e-mail verification is off)
 x-flags: &flags
-  PENPOT_FLAGS: disable-email-verification disable-registration-email-verification disable-secure-session-cookies enable-registration
+  # disable-admin-console: from Penpot 2.20 the admin-console module is on by default and the
+  # backend exits without an admin-console URI; it is not used here (unknown flags are ignored).
+  PENPOT_FLAGS: disable-email-verification disable-registration-email-verification disable-secure-session-cookies enable-registration disable-admin-console
 
 x-uri: &uri
   PENPOT_PUBLIC_URI: http://localhost:9001

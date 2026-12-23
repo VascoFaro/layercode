@@ -1,56 +1,57 @@
-# Deployment on a local or internal web server
+# Deployment on an internal web server
 
-Penpot installs a plugin from the URL of `manifest.json` and loads the plugin files from that address on every start. Serve the unpacked plugin package (`layercode-<version>-plugin.zip`, folder `layercode-<version>/`) from any static web server. Nothing needs a backend, a database or outbound network access.
+Penpot installs a plugin from the URL of its `manifest.json` and loads the plugin files from that address every time the plugin starts. LayerCode is eight static files (`manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.svg`, `icon.png`, `VERSION`). It needs no backend, no database, no Node.js on the server and no outbound network access.
 
-Requirements for the server:
+## Requirements for the server
 
-- HTTP or HTTPS (Penpot rejects other schemes for manifests).
-- Cross-origin access for Penpot's origin: `Access-Control-Allow-Origin` for the Penpot host (or `*` for a local-only server).
-- Correct types for `.json`, `.js`, `.css`, `.svg` and `.png`; no HTML rewriting.
-- Prefer `Cache-Control: no-cache` so an upgrade is picked up immediately.
+- HTTP or HTTPS. Use HTTPS when Penpot is served over HTTPS, because browsers block mixed content.
+- **A separate origin from Penpot** (another host name or port). The plugin frame is sandboxed with `allow-same-origin`. If the plugin were served from Penpot's own origin, the frame would share Penpot's origin and the sandbox would no longer separate them. Never serve the plugin from a path on the Penpot host.
+- `Access-Control-Allow-Origin` set to the exact Penpot origin, because Penpot fetches the manifest and `plugin.js` cross-origin.
+- Correct content types for `.json`, `.js`, `.css`, `.svg` and `.png`, and no HTML rewriting.
+- Extra query parameters must be tolerated. Penpot adds `version` and `__penpot_plugin_resource_cache_bust`, and static servers ignore them.
+- Recommended: `Cache-Control: no-cache` so an upgrade is picked up when the plugin is next opened, `X-Content-Type-Options: nosniff`, and GET/HEAD only.
 
-Verify the package before serving it: `sha256sum -c SHA256SUMS` next to the downloaded release files.
+## Linux: nginx (tested reference)
 
-## Shell (any system with Node.js)
-
-From a checkout of the repository, `scripts/serve.mjs` serves a folder on `127.0.0.1:4400` with the cross-origin header Penpot needs and prints the manifest URL:
+`deploy/nginx/layercode.conf.template` is the configuration exercised in the network-isolated acceptance run (`docs/offline-verification.md`).
 
 ```bash
-unzip layercode-<version>-plugin.zip
-node scripts/serve.mjs layercode-<version>
+sha256sum -c SHA256SUMS --ignore-missing
+unzip layercode-<version>-plugin.zip -d /srv
+sed 's#${PENPOT_ORIGIN}#https://penpot.example.internal#g; s#/usr/share/nginx/layercode#/srv/layercode-<version>#' \
+  deploy/nginx/layercode.conf.template > /etc/nginx/conf.d/layercode.conf
+nginx -t && systemctl reload nginx
 ```
 
-A plain static server also works for the files, but it must add `Access-Control-Allow-Origin` itself (for example `python3 -m http.server` does not), so use nginx below or the script above.
+Set `listen` to the port or address you want. Add your own TLS certificate in the same server block. With the official nginx container image you can instead mount the template at `/etc/nginx/templates/default.conf.template` and set the `PENPOT_ORIGIN` environment variable, as `integration/penpot/docker-compose.isolated.yml` does.
 
-## nginx
+## Windows: IIS
 
-```nginx
-server {
-    listen 127.0.0.1:4400;
-    root /srv/layercode;          # the unpacked package folder
-    add_header Access-Control-Allow-Origin "https://penpot.example.internal" always;
-    add_header Cache-Control "no-cache" always;
-    location / { try_files $uri =404; }
-}
-```
-
-Replace the origin with the address users open Penpot at. For HTTPS, terminate TLS in the same server block with your own certificate.
-
-## PowerShell (Windows)
+`deploy/iis/web.config` sets the content types, the cross-origin header, `nosniff`, no caching and GET/HEAD only. It has **not** been exercised by the automated tests; the nginx configuration is the tested reference.
 
 ```powershell
-Expand-Archive layercode-<version>-plugin.zip -DestinationPath .
 Get-FileHash -Algorithm SHA256 layercode-<version>-plugin.zip   # compare with SHA256SUMS
-Set-Location layercode-<version>
-npx --yes http-server . -p 4400 -a 127.0.0.1 --cors -c-1
+Expand-Archive layercode-<version>-plugin.zip -DestinationPath C:\inetpub\layercode
+Copy-Item deploy\iis\web.config C:\inetpub\layercode\layercode-<version>\
+# edit web.config: replace https://penpot.example.internal with your Penpot address
 ```
 
-`http-server` is a third-party tool and is not part of LayerCode; use your organisation's approved static server if one exists. `--cors` adds the cross-origin header and `-c-1` disables caching.
+Create a site or application in IIS Manager whose physical path is the `layercode-<version>` folder. The `Access-Control-Allow-Origin` header needs no extra IIS module. nginx for Windows also works with the Linux configuration above.
 
-## Installing in Penpot
+## Other existing static servers
 
-Open the plugin manager (Ctrl+Alt+P, or Cmd+Alt+P on macOS), paste `http://localhost:4400/manifest.json` (or your server's URL) and install. The permission prompt must list only `content:read`.
+Any server that meets the requirements above works, for example Apache httpd (`Header set Access-Control-Allow-Origin "https://penpot.example.internal"`) or a company web server that already hosts static files. Plain development servers such as `python3 -m http.server` do not send the cross-origin header, so do not use them.
 
-## Upgrades and rollback
+## For evaluation on one machine (needs Node.js)
 
-Replace the served folder with the new package and reload the plugin. To roll back, serve the previous package folder again. The plugin keeps no data, so there is nothing to migrate.
+From a checkout of the repository, `node scripts/serve.mjs <folder>` serves a folder on `127.0.0.1:4400` with the headers Penpot needs. It is meant for trying the plugin out, not for shared hosting.
+
+## Self-hosted Penpot next to the plugin
+
+Run the plugin host as its own service or virtual host, for example a second nginx container on the same internal network, reachable by the users' browsers under its own host name. The isolated acceptance setup (`integration/penpot/docker-compose.isolated.yml`) shows this layout: `penpot-frontend` and `plugin-host` are separate origins on one internal network.
+
+If your Penpot runs without DNS or Internet access, the stock Penpot frontend image needs a site configuration change. That change is unrelated to LayerCode: see "Penpot without Internet access" in `docs/offline-verification.md`.
+
+## Installing, upgrading, rolling back, removing
+
+See `docs/installation.md`.

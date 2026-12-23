@@ -48,6 +48,39 @@ describe('integration strategies', () => {
     expect(mock).not.toMatch(/total: \d/);
   });
 
+  it('paging fields inside a wrapper object (meta, pagination) agree with the mock rows too', () => {
+    const spec = JSON.parse(BOUND_SPEC);
+    spec.components.schemas.StockPage = {
+      type: 'object',
+      required: ['items', 'meta'],
+      properties: {
+        items: { type: 'array', items: { $ref: '#/components/schemas/Stock' } },
+        meta: {
+          type: 'object',
+          required: ['total', 'pageSize', 'page'],
+          properties: {
+            total: { type: 'integer' },
+            pageSize: { type: 'integer' },
+            page: { type: 'integer' },
+          },
+        },
+      },
+    };
+    const { contract } = importOpenApi(JSON.stringify(spec));
+    const g = generate({
+      document: doc(),
+      config: boundConfig(
+        { ...DEFAULT_CONFIG, mode: 'component' },
+        { contract, integration: { strategy: 'generated-service', operation: 'listStock' } },
+      ),
+    });
+    const mock = file(g, 'inventory-mock.ts');
+    expect(mock).toMatch(/total: STOCK_MOCK_ROWS\.length/);
+    expect(mock).toMatch(/pageSize: STOCK_MOCK_ROWS\.length/);
+    expect(mock).toMatch(/page: 1/);
+    expect(mock).not.toMatch(/(total|pageSize): \d/);
+  });
+
   it('can import a shared API_BASE_URL token instead of generating api-config.ts', () => {
     const g = generate({
       document: doc(),

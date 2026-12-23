@@ -16,7 +16,7 @@ A container is generated only when a repeated row is bound to a contract model (
 
 - `inject(HttpClient)` and `inject(API_BASE_URL)`; one method per operation, returning a typed `Observable`.
 - Path parameters go through `encodeURIComponent`; query parameters through `HttpParams` (arrays are appended); literal path text is emitted as an escaped string, never inside a template literal.
-- `api-config.ts` exports `API_BASE_URL` (default: empty, i.e. the current origin). Provide your own value in your application. If you generate several components, keep a single copy of `api-config.ts` and point the services at it: separate copies create separate tokens.
+- `api-config.ts` exports `API_BASE_URL` (default: empty, i.e. the current origin). Provide your own value in your application. If you generate several components, set `integration.apiConfigImport` to the import path of one shared copy (for example `"../shared/api-config"`). The generated service then imports `API_BASE_URL` from there, and no `api-config.ts` is emitted; the path must pass the import policy. Without it, each export carries its own `api-config.ts`, and separate copies create separate tokens.
 - Your application must provide the HTTP client (`provideHttpClient()` or the legacy module). The generated specs use `provideHttpClientTesting()` and check method and URL of every operation.
 - Only JSON request and response bodies are modelled.
 

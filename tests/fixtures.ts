@@ -118,7 +118,7 @@ export const fixtures: Record<string, () => IRDocument> = {
                 w: 160,
                 h: 24,
                 text: {
-                  characters: 'Ada Lovelace',
+                  characters: 'Sample User',
                   typography: {
                     family: 'Inter',
                     size: 18,

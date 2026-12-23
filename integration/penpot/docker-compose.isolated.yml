@@ -5,6 +5,7 @@
 # The Penpot network becomes `internal` (no route to anything outside it, no published ports).
 # Penpot, an nginx plugin host using deploy/nginx/layercode.conf.template, and a test runner with
 # Chromium all live on that network only. All images must be present locally beforehand.
+# Needs Docker Compose 2.24 or newer (`!reset`).
 networks:
   penpot:
     internal: true
@@ -14,6 +15,9 @@ services:
     ports: !reset []
     environment:
       PENPOT_PUBLIC_URI: http://penpot-frontend:8080
+    volumes:
+      # Without DNS the stock frontend exits: it proxies two external hosts (see the file).
+      - ./airgap/external-locations.conf:/etc/nginx/overrides/location.d/external-locations.conf:ro
   penpot-backend:
     environment:
       PENPOT_PUBLIC_URI: http://penpot-frontend:8080
@@ -27,7 +31,8 @@ services:
     environment:
       PENPOT_ORIGIN: http://penpot-frontend:8080
     volumes:
-      - ../../dist:/usr/share/nginx/layercode:ro
+      # A copy of dist/ staged by penpot.sh isolated-test.
+      - ../../coverage/isolated-plugin:/usr/share/nginx/layercode:ro
       - ../../deploy/nginx/layercode.conf.template:/etc/nginx/templates/default.conf.template:ro
 
   runner:
@@ -37,7 +42,12 @@ services:
     working_dir: /repo
     volumes:
       - ../..:/repo
-      - ${CHROMIUM_DIR:-/opt/pw-browsers}:/opt/pw-browsers:ro
+      - type: bind
+        source: ${CHROMIUM_DIR:-/opt/pw-browsers}
+        target: /opt/pw-browsers
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
       PENPOT_URL: http://penpot-frontend:8080
       LC_URL: http://plugin-host:8080

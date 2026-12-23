@@ -1,6 +1,6 @@
 # LayerCode plugin host for nginx.
 #
-# Replace ${PENPOT_ORIGIN} with the exact address users open Penpot at (scheme, host and port,
+# Replace the PENPOT_ORIGIN placeholder below with the exact address users open Penpot at (scheme, host and port,
 # no trailing slash), or let the official nginx image substitute it from the environment
 # (/etc/nginx/templates). Put the unpacked runtime folder (layercode-<version>/) at the root below.
 # Tested with nginx 1.27 in the network-isolated acceptance run (docs/offline-verification.md).
@@ -36,14 +36,16 @@ server {
         try_files $uri =404;
     }
 
-    # The inspector page carries the same policy in a meta tag; the header repeats it.
+    # The inspector page carries the same policy in a meta tag; the header repeats it and adds
+    # frame-ancestors.
     location = /ui.html {
         limit_except GET HEAD { deny all; }
         add_header Access-Control-Allow-Origin "${PENPOT_ORIGIN}" always;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "no-referrer" always;
         add_header Cache-Control "no-cache" always;
-        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'" always;
+        # frame-ancestors cannot be set in a meta tag: only Penpot may embed the inspector.
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors ${PENPOT_ORIGIN}" always;
         try_files $uri =404;
     }
 }

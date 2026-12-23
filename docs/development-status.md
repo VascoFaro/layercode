@@ -1,6 +1,6 @@
 # Development status
 
-Version 1.0.0-rc.1 (release candidate, not published).
+Version 1.0.0 (technical release, not published; organisational approval is separate).
 
 ## Milestones
 

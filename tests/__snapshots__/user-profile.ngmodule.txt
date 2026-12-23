@@ -15,7 +15,7 @@ export class UserProfileComponent {
 <div class="user-profile">
   <img class="user-profile__image-avatar" src="assets/image-avatar.png" alt="Avatar" />
   <div class="user-profile__info">
-    <h3 class="user-profile__heading-h3">Ada Lovelace</h3>
+    <h3 class="user-profile__heading-h3">Sample User</h3>
     <p class="user-profile__role">Mathematician</p>
   </div>
 </div>

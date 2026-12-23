@@ -1,3 +1,4 @@
+import { cmp } from './contract';
 import type { BuildOutput } from './build';
 import type { GeneratorConfig } from './config';
 import { indentUnit } from './emit-html';
@@ -47,7 +48,7 @@ class Lines {
 }
 
 const importSpec = (names: string[], from: string, q: (s: string) => string) =>
-  `import { ${[...names].sort((a, b) => a.localeCompare(b)).join(', ')} } from ${q(from)};`;
+  `import { ${[...names].sort(cmp).join(', ')} } from ${q(from)};`;
 
 function stripExt(file: string): string {
   return file.replace(/\.ts$/, '');
@@ -101,7 +102,7 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       importSpec(f, '@angular/forms', (s) => tsString(s, q)),
     );
   }
-  for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
+  for (const imp of [...out.imports].sort((a, b) => cmp(a.symbol, b.symbol))) {
     L.add(
       0,
       importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
@@ -266,7 +267,7 @@ export function emitModule(
       0,
       importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)),
     );
-  for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
+  for (const imp of [...out.imports].sort((a, b) => cmp(a.symbol, b.symbol))) {
     L.add(
       0,
       importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),

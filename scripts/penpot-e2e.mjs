@@ -455,14 +455,14 @@ async function mainPass(browser) {
     await waitText(lc, '#copy', /Cop(ied|y failed)/, 5000);
     const label = (await lc.textContent('#copy')).trim();
     if (label !== 'Copied') throw new Error(`Copy reported "${label}"`);
-    const one = await page.evaluate(() => navigator.clipboard.readText());
+    const one = await readClipboard(page);
     const shown = await lc.evaluate(() =>
       [...document.querySelectorAll('.viewer .lc')].map((n) => n.textContent).join(''),
     );
     if (one.trim() !== shown.trim()) throw new Error('clipboard differs from the shown file');
     await lc.click('#copy-all');
     await waitText(lc, '#export-help', /Copied \d+ files/, 5000);
-    const all = await page.evaluate(() => navigator.clipboard.readText());
+    const all = await readClipboard(page);
     const files = (all.match(/^===== .+ =====$/gm) ?? []).length;
     if (files < 3) throw new Error('copy all produced ' + files + ' files');
     return `clipboard matches the shown file; copy all holds ${files} files`;
@@ -652,7 +652,7 @@ async function reopenPass(
         const arrived = s.downloads.length;
         await lc.click('#copy-all');
         await waitText(lc, '#export-help', /Copied \d+ files/, 5000);
-        const all = await page.evaluate(() => navigator.clipboard.readText());
+        const all = await readClipboard(page);
         if (!/===== login-form\.component\.ts =====/.test(all))
           throw new Error('copy all incomplete');
         return `downloads that still arrived: ${arrived}; help shown: "${shown.slice(0, 70)}…"; copy all complete`;
@@ -717,6 +717,29 @@ async function multiUserPass(browser) {
   }
 }
 
+/**
+ * Reads the clipboard. Plain-HTTP Penpot on a non-local host is not a secure context, so the
+ * Clipboard API is missing there; the text is then pasted into a temporary field, as a user would.
+ */
+async function readClipboard(page) {
+  if (await page.evaluate(() => window.isSecureContext && !!navigator.clipboard))
+    return page.evaluate(() => navigator.clipboard.readText());
+  await page.evaluate(() => {
+    const t = document.createElement('textarea');
+    t.id = 'lc-e2e-paste';
+    t.style.cssText = 'position:fixed;top:0;left:0;width:10px;height:10px;z-index:2147483647';
+    document.body.append(t);
+    t.focus();
+  });
+  await page.keyboard.press('Control+V');
+  return page.evaluate(() => {
+    const t = document.getElementById('lc-e2e-paste');
+    const v = t.value;
+    t.remove();
+    return v;
+  });
+}
+
 async function waitForPenpot() {
   const deadline = Date.now() + 300000;
   while (Date.now() < deadline) {
@@ -746,7 +769,9 @@ async function main() {
       process.env.COMMIT ??
       (() => {
         try {
-          return execSync('git rev-parse HEAD', { cwd: root }).toString().trim();
+          const head = execSync('git rev-parse HEAD', { cwd: root }).toString().trim();
+          const dirty = execSync('git status --porcelain', { cwd: root }).toString().trim();
+          return dirty ? `${head}+uncommitted-changes` : head;
         } catch {
           return 'unknown';
         }

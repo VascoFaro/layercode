@@ -1,6 +1,86 @@
-# Installation
+# Installation guide (administrators)
 
-Requirements: Node 20 or newer to build; a Penpot version that supports plugins with manifest v2.
+End users and administrators need **no Node.js, npm, command-line tool, build step or Internet access**. A release is eight static files served from an internal web server.
+
+## 1. Files
+
+From the release package (see `docs/release-process.md`):
+
+| File                                      | Purpose                                                 |
+| ----------------------------------------- | ------------------------------------------------------- |
+| `layercode-<version>-plugin.zip`          | the runtime: folder `layercode-<version>/` with 8 files |
+| `SHA256SUMS`                              | checksums of every release file                         |
+| `layercode-<version>-deployment-docs.zip` | this guide, server examples (nginx, IIS), checklists    |
+
+The runtime folder contains exactly `manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.svg`, `icon.png` and `VERSION`, and nothing else.
+
+## 2. Supported Penpot versions
+
+Penpot 2.18 is the reference: version 2.18.7 is exercised end to end, including in a network-isolated setup. Penpot 2.20.0 was also exercised end to end; see the matrix in `docs/penpot-compatibility.md`. Other versions that support manifest-v2 plugins are expected to work but are untested. Use the acceptance steps in section 7 before relying on another version.
+
+## 3. Permissions
+
+The plugin asks for one permission, `content:read` ("Read the content of files"). It never writes to designs, stores nothing, and makes no network requests (the UI's Content Security Policy is `connect-src 'none'`). If the install prompt lists anything else, stop: the files are not an unmodified release.
+
+## 4. Hosting
+
+Serve the unpacked folder from an internal static web server on **its own origin** (not a path on the Penpot host), with `Access-Control-Allow-Origin` set to the Penpot address. Ready-made configurations:
+
+- Linux: nginx, `deploy/nginx/layercode.conf.template` (tested)
+- Windows: IIS, `deploy/iis/web.config` (not tested by automation)
+
+Details and other servers: `docs/deployment.md`. Verify before serving:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+```powershell
+Get-FileHash -Algorithm SHA256 layercode-<version>-plugin.zip
+```
+
+## 5. Install in Penpot
+
+Each user does this once:
+
+1. Open a file in Penpot.
+2. Open the plugin manager (Ctrl+Alt+P, or ⌘+Alt+P on macOS, with the canvas focused).
+3. Paste `https://<plugin-host>/manifest.json` and click Install.
+4. Confirm that the prompt shows only "Read the content of files", then allow it.
+
+## 6. Configuration
+
+None is needed. Generation settings live in the plugin's Settings tab and are **not persisted**, because that would need an extra storage permission. Teams share a configuration as a JSON file through Settings → Export / Import. When downloads are blocked, use Settings → Copy settings instead. The format is described in `docs/configuration.md`.
+
+## 7. Verify (acceptance on site)
+
+1. Open the plugin. The LayerCode window shows "Select an element".
+2. Select a board. Code appears, and the Quality tab lists findings.
+3. Edit a text in the board. The output updates within a second.
+4. Click **Copy all** and paste the result into a text editor. Every file starts with a `===== path =====` line.
+5. Click **ZIP**. A ZIP is saved, or a note explains that the browser may have blocked it and that copying works instead.
+6. In the browser's network panel, only the plugin host and Penpot appear.
+7. Open the **Diagnostics** tab and run the self-test. All checks pass.
+
+Record the Penpot version, the browser and the result. The full checklist is in `docs/offline-verification.md`.
+
+## 8. Troubleshooting
+
+See `docs/troubleshooting.md`. The most common cases:
+
+- **Install fails:** the server does not send `Access-Control-Allow-Origin` for the Penpot origin, or it uses HTTP while Penpot uses HTTPS.
+- **Download does nothing:** the plugin frame cannot save files directly, so it uses a short-lived pop-up. If pop-ups or downloads are blocked, use Copy or Copy all. The plugin says so after every download.
+- **Copy fails:** select the code in the viewer and press Ctrl+C.
+
+## 9. Upgrade and rollback
+
+Replace the served folder with the new release folder, after verifying its checksums. Users get the new version the next time they open the plugin. To roll back, serve the previous folder again. Nothing is migrated, because the plugin keeps no data.
+
+## 10. Removal
+
+Each user removes LayerCode in the plugin manager (the trash icon next to its entry). The administrator then stops serving the folder. LayerCode leaves nothing behind in Penpot, in the designs or in browser storage.
+
+## Evaluation on one machine (developers only)
 
 ```bash
 npm ci
@@ -8,16 +88,4 @@ npm run build
 npm run serve
 ```
 
-`npm run serve` serves `dist/` on `http://localhost:4400` (localhost only). In Penpot open the plugins manager and install a plugin from the URL `http://localhost:4400/manifest.json`. Penpot asks you to approve the single permission, `content:read`.
-
-The served directory contains exactly: `manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.svg`, `icon.png`, `VERSION`. `npm run verify:dist` checks this.
-
-## How Penpot loads the plugin
-
-- Penpot fetches `manifest.json` and `plugin.js` from the Penpot page, so the server must send `Access-Control-Allow-Origin` (the bundled server sends `*`).
-- Penpot adds a `version` query parameter to the manifest request and a `__penpot_plugin_resource_cache_bust` parameter to the UI address, and for manifest v2 it moves the UI query into the URL fragment. The bundled server ignores query strings, and the UI reads its theme from either place (covered by a browser test).
-- The bundled server sends `Cache-Control: no-store`, so a rebuilt plugin is picked up when it is reopened.
-
-## Not verified
-
-Whether a given hosted or self-hosted Penpot, in a given browser, accepts a plugin from a local HTTP address has not been tested here. Some browsers block requests from an HTTPS page to HTTP addresses; serving `dist/` over HTTPS from an internal server avoids that.
+This serves `dist/` on `http://localhost:4400`. Install `http://localhost:4400/manifest.json` in a local Penpot.

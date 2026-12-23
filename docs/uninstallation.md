@@ -1,3 +1,3 @@
 # Uninstallation
 
-Open the Penpot plugins manager, remove LayerCode, and stop the static server that hosted it. LayerCode stores nothing in Penpot or in browser storage, so there is nothing else to clean up. Files you exported are yours and are not touched.
+See section 10 of `docs/installation.md`. In short: each user removes LayerCode in the Penpot plugin manager, then the administrator stops serving the folder. LayerCode stores nothing in Penpot, in designs or in browser storage, so nothing else needs cleaning up. Files users exported are theirs and are not touched.

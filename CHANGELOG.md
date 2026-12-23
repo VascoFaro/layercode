@@ -1,8 +1,49 @@
 # Changelog
 
-## 1.0.0-rc.1 — unreleased
+## 1.0.0 — not published
 
-Not declared stable: verification in a real Penpot covers version 2.18 only.
+Technical release. Organisational approval, licence choice and site acceptance are separate decisions (`docs/validation-results.md`, `docs/licensing-recommendation.md`).
+
+**Fixes**
+
+- Generated mocks: paging fields (`total`, `pageSize`, `page`, …) agree with the mock rows. This includes fields nested in wrapper objects such as `meta`. Previously, three rows reported a total of 1.
+- Downloads inside Penpot:
+  - The plugin can only start a download through a pop-up, and it cannot confirm that one succeeded. Chromium returns a live window object even when it blocks new windows.
+  - After every embedded download the plugin now names the **Copy** / **Copy all** fallback, and it reports a refused pop-up as "Nothing was saved".
+- Plugin controller:
+  - An update scheduled just before pausing live updates is dropped.
+  - Children added to the selected board are observed after a save.
+  - Message validation rejects non-finite selection counts.
+- Determinism: import and finding order no longer depends on the browser locale. Code-unit ordering is used everywhere, and ESLint now bans `localeCompare`, `Math.random` and `Date.now` in `src/core` and enforces its layering.
+- ZIP export:
+  - Paths that differ only in case are rejected as duplicates.
+  - Windows device names (`con`, `nul.txt`, …) and trailing dots are rejected.
+  - A component named like a device name becomes `<name>-block`.
+
+**Additions**
+
+- **Copy all**, **Copy settings** and explicit export help as download fallbacks that need neither pop-ups nor permissions.
+- `integration.apiConfigImport`: several generated components can share one `API_BASE_URL` token.
+- The example application hosts a second generated component (a Reactive Forms sign-in) next to the list.
+- Deployment:
+  - Tested nginx configuration: `deploy/nginx`, with exact-origin CORS, `nosniff`, a CSP header with `frame-ancestors`, and GET/HEAD only.
+  - IIS configuration: `deploy/iis`.
+  - Installation guide for administrators, with no Node.js needed.
+- Real-Penpot acceptance:
+  - `integration/penpot/penpot.sh` with project-scoped start, stop and cleanup.
+  - Grid, component, token and image scenarios.
+  - 50 open/close cycles with heap and frame checks.
+  - A multi-user pass, a pop-up-blocked pass, a reinstall pass and a Penpot-restart pass.
+  - A network-isolated run on an internal Docker network, with an egress counter.
+- `docs/offline-verification.md`, with four evidence levels and an administrator checklist.
+- Air-gap override for the Penpot frontend: `integration/penpot/airgap`.
+- `docs/licensing-recommendation.md`. No licence is applied.
+- Consolidated review package `LayerCode-Review/` (`*-review-package.zip`). The deployment-docs zip now contains the server configurations.
+- The licence inventory records file-level evidence for `@penpot/plugin-types` (MPL-2.0 text in the archive, verified integrity and hash). It fails if that evidence changes.
+
+## 1.0.0-rc.1 — not published
+
+Release candidate: at that time verification in a real Penpot covered version 2.18 only.
 
 - Real-Penpot acceptance suite (`npm run penpot:e2e`) with a test-only helper plugin; results in `docs/penpot-compatibility.md`.
 - Fix: downloads were silently dropped inside Penpot's plugin iframe (no `allow-downloads`); a sandbox-escaping pop-up is used when embedded.

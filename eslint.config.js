@@ -32,6 +32,25 @@ export default tseslint.config(
     },
   },
   {
+    // The generator core is pure and deterministic: no host or UI code, no locale or clock.
+    files: ['src/core/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['../penpot/*', '../ui/*', '../penpot', '../ui'] },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { property: 'innerHTML', message: 'Use textContent / DOM construction.' },
+        { property: 'outerHTML', message: 'Use DOM construction.' },
+        { property: 'insertAdjacentHTML', message: 'Use DOM construction.' },
+        { property: 'localeCompare', message: 'Locale-dependent; use cmp from contract.ts.' },
+        { object: 'Math', property: 'random', message: 'Output must be deterministic.' },
+        { object: 'Date', property: 'now', message: 'Output must be deterministic.' },
+      ],
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', 'eslint.config.js', 'vitest.config.ts'],
     languageOptions: {
       globals: { process: 'readonly', console: 'readonly', URL: 'readonly', Buffer: 'readonly' },

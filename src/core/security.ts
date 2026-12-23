@@ -252,9 +252,17 @@ export function camelCase(value: string): string {
   return p.charAt(0).toLowerCase() + p.slice(1);
 }
 
-/** Allows only safe relative file names: no separators, no traversal, no hidden files. */
+/**
+ * Allows only safe relative file names: no separators, no traversal, no hidden files, and nothing
+ * Windows cannot create (device names such as `con` or `nul.txt`, a trailing dot).
+ */
 export function isSafeFileName(name: string): boolean {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name) && !name.includes('..');
+  return (
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(name) &&
+    !name.includes('..') &&
+    !name.endsWith('.') &&
+    !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(name)
+  );
 }
 
 /** Validates ZIP entry paths: relative, forward slashes, no traversal, no empty segments. */
