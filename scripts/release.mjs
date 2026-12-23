@@ -71,9 +71,12 @@ run('git', [
   'HEAD',
 ]);
 
-// Runnable example application (sources only, no node_modules or build output).
+// Runnable example application (sources only, no node_modules or build output). Archiving a tree
+// (not a commit) would stamp entries with the current time, so pin them to the commit time.
+const commitTime = run('git', ['log', '-1', '--format=%cI', 'HEAD']).toString().trim();
 run('git', [
   'archive',
+  `--mtime=${commitTime}`,
   '--format=zip',
   `--prefix=${name}-example-app/`,
   '-o',
