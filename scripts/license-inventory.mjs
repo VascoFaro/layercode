@@ -57,7 +57,9 @@ for (const [title, file, note] of SETS) {
     const id = `${key.replace(/^.*node_modules\//, '')}@${meta.version}`;
     const ev = declared ? undefined : EVIDENCE[id];
     if (ev && ev.integrity !== meta.integrity) {
-      console.error(`Licence evidence for ${id} was recorded for a different archive (integrity differs).`);
+      console.error(
+        `Licence evidence for ${id} was recorded for a different archive (integrity differs).`,
+      );
       process.exit(1);
     }
     if (ev) {
