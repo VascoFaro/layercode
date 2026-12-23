@@ -9,7 +9,7 @@ export interface DiagnosticsDeps {
   getConfig(): GeneratorConfig;
   connected(): boolean;
   copy(text: string): Promise<boolean>;
-  download(name: string, text: string): 'started' | 'blocked';
+  download(name: string, text: string): 'started' | 'unconfirmed' | 'blocked';
 }
 
 /** Survives re-renders of the tab. */

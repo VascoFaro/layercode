@@ -30,7 +30,7 @@ volumes:
 
 services:
   penpot-frontend:
-    image: 'penpotapp/frontend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    image: 'penpotapp/frontend:${PENPOT_VERSION:-2.18}'
     ports:
       - '127.0.0.1:9001:8080'
     volumes:
@@ -45,7 +45,7 @@ services:
       PENPOT_IPV6_LISTEN_DIRECTIVE: '# IPv6 listener disabled'
 
   penpot-backend:
-    image: 'penpotapp/backend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    image: 'penpotapp/backend:${PENPOT_VERSION:-2.18}'
     volumes:
       - penpot_assets:/opt/data/assets
     depends_on:
@@ -62,7 +62,7 @@ services:
       PENPOT_TELEMETRY_ENABLED: 'false'
 
   penpot-exporter:
-    image: 'penpotapp/exporter:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
+    image: 'penpotapp/exporter:${PENPOT_VERSION:-2.18}'
     depends_on:
       penpot-valkey:
         condition: service_healthy

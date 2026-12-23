@@ -307,7 +307,8 @@ runner('inspector UI (Chromium)', () => {
     await f.click('#zip');
     await popup;
     expect(await download).toMatch(/\.zip$/);
-    expect(await f.isHidden('#export-help')).toBe(true);
+    // A pop-up download cannot be confirmed from inside the frame, so the copy fallback is always named.
+    expect(await f.textContent('#export-help')).toMatch(/If no file was saved.*Copy all/);
     await page.close();
   });
 

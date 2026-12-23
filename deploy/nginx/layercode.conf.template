@@ -1,0 +1,49 @@
+# LayerCode plugin host for nginx.
+#
+# Replace ${PENPOT_ORIGIN} with the exact address users open Penpot at (scheme, host and port,
+# no trailing slash), or let the official nginx image substitute it from the environment
+# (/etc/nginx/templates). Put the unpacked runtime folder (layercode-<version>/) at the root below.
+# Tested with nginx 1.27 in the network-isolated acceptance run (docs/offline-verification.md).
+
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/layercode;
+
+    # Only the eight runtime files exist; no directory listings, no other methods.
+    autoindex off;
+    charset utf-8;
+    types {
+        text/html              html;
+        text/javascript        js;
+        text/css               css;
+        application/json       json;
+        image/svg+xml          svg;
+        image/png              png;
+        text/plain             txt;
+    }
+    default_type application/octet-stream;
+
+    # Penpot loads the manifest and plugin code cross-origin; allow exactly the Penpot origin.
+    add_header Access-Control-Allow-Origin "${PENPOT_ORIGIN}" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    # Upgrades take effect on the next plugin start.
+    add_header Cache-Control "no-cache" always;
+
+    location / {
+        limit_except GET HEAD { deny all; }
+        try_files $uri =404;
+    }
+
+    # The inspector page carries the same policy in a meta tag; the header repeats it.
+    location = /ui.html {
+        limit_except GET HEAD { deny all; }
+        add_header Access-Control-Allow-Origin "${PENPOT_ORIGIN}" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Cache-Control "no-cache" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'" always;
+        try_files $uri =404;
+    }
+}

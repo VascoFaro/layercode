@@ -33,6 +33,6 @@ createServer(async (req, res) => {
     res.statusCode = 404;
     res.end('Not found');
   }
-}).listen(port, '127.0.0.1', () => {
+}).listen(port, process.env.HOST ?? '127.0.0.1', () => {
   console.log(`LayerCode is served at http://localhost:${port}/manifest.json`);
 });

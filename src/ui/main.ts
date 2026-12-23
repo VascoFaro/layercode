@@ -196,7 +196,13 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-type DownloadOutcome = 'started' | 'blocked';
+/**
+ * - `started`: a normal download link was used (standalone tab).
+ * - `unconfirmed`: a pop-up was used; browsers that block new windows can still hand back a live
+ *   window object (observed in Chromium with new windows blocked), so success cannot be confirmed.
+ * - `blocked`: the browser refused the pop-up outright.
+ */
+type DownloadOutcome = 'started' | 'unconfirmed' | 'blocked';
 
 /**
  * Saves a file through the browser, only ever from a user click.
@@ -207,8 +213,9 @@ type DownloadOutcome = 'started' | 'blocked';
  * clicked in a blank pop-up of the same origin that is closed again right away. Nothing is loaded
  * into the pop-up, the blob URL is revoked shortly after, and the pop-up's `opener` is cleared.
  *
- * If the browser blocks pop-ups the download is reported as blocked instead of failing silently;
- * the caller then points the user to copying, which needs no pop-up and no permission.
+ * If the browser refuses the pop-up the download is reported as blocked. Some blocking modes still
+ * return a window object, so a pop-up download is reported as unconfirmed and the caller always
+ * shows how to copy instead; copying needs no pop-up and no permission.
  * Standalone (own tab) a normal download link is used.
  */
 function downloadBlob(name: string, data: BlobPart, type: string): DownloadOutcome {
@@ -247,7 +254,7 @@ function downloadBlob(name: string, data: BlobPart, type: string): DownloadOutco
     const opened = popup;
     window.setTimeout(() => opened.close(), 1500);
     revoke();
-    return 'started';
+    return 'unconfirmed';
   } catch {
     popup.close();
     URL.revokeObjectURL(url);
@@ -257,8 +264,17 @@ function downloadBlob(name: string, data: BlobPart, type: string): DownloadOutco
 
 const BLOCKED_HELP =
   'The browser blocked the download window (pop-ups are disabled for this site). Nothing was saved. Use "Copy" or "Copy all" and paste into your editor, or ask for pop-ups to be allowed for the Penpot site.';
+const UNCONFIRMED_HELP =
+  'A download window was opened briefly. If no file was saved, this browser blocks pop-ups or downloads for the Penpot site: use "Copy" or "Copy all" and paste into your editor instead.';
 const COPY_HELP =
   'Copying was refused by the browser. Select the code in the viewer and press Ctrl+C (⌘C on macOS).';
+
+/** Help text for a download outcome; null when nothing needs explaining. */
+function downloadHelp(outcome: DownloadOutcome): string | null {
+  if (outcome === 'blocked') return BLOCKED_HELP;
+  if (outcome === 'unconfirmed') return UNCONFIRMED_HELP;
+  return null;
+}
 
 /** Shows (or clears) the export help line under the footer. */
 function exportHelp(text: string | null): void {
@@ -644,13 +660,13 @@ function qualityView(result: GenerationResult): HTMLElement {
         type: 'button',
         onclick: () =>
           exportHelp(
-            downloadBlob(
-              `${result.names.block}-quality-report.md`,
-              qualityReportMarkdown(result),
-              'text/markdown',
-            ) === 'blocked'
-              ? BLOCKED_HELP
-              : null,
+            downloadHelp(
+              downloadBlob(
+                `${result.names.block}-quality-report.md`,
+                qualityReportMarkdown(result),
+                'text/markdown',
+              ),
+            ),
           ),
       },
       'Report (.md)',
@@ -661,13 +677,13 @@ function qualityView(result: GenerationResult): HTMLElement {
         type: 'button',
         onclick: () =>
           exportHelp(
-            downloadBlob(
-              `${result.names.block}-quality-report.json`,
-              qualityReportJson(result),
-              'application/json',
-            ) === 'blocked'
-              ? BLOCKED_HELP
-              : null,
+            downloadHelp(
+              downloadBlob(
+                `${result.names.block}-quality-report.json`,
+                qualityReportJson(result),
+                'application/json',
+              ),
+            ),
           ),
       },
       'Report (.json)',
@@ -881,8 +897,8 @@ function setup(): void {
     const f = currentFile();
     if (!f) return;
     const outcome = downloadBlob(f.path, f.content, 'text/plain');
-    flash(e.currentTarget as HTMLElement, outcome === 'started' ? 'Saving…' : 'Blocked');
-    exportHelp(outcome === 'blocked' ? BLOCKED_HELP : null);
+    flash(e.currentTarget as HTMLElement, outcome === 'blocked' ? 'Blocked' : 'Saving…');
+    exportHelp(downloadHelp(outcome));
   });
   $('zip').addEventListener('click', (e) => {
     if (!state.result) return;
@@ -895,8 +911,8 @@ function setup(): void {
       return;
     }
     const outcome = downloadBlob(`${state.result.names.block}.zip`, archive, 'application/zip');
-    flash(e.currentTarget as HTMLElement, outcome === 'started' ? 'Saving…' : 'Blocked');
-    exportHelp(outcome === 'blocked' ? BLOCKED_HELP : null);
+    flash(e.currentTarget as HTMLElement, outcome === 'blocked' ? 'Blocked' : 'Saving…');
+    exportHelp(downloadHelp(outcome));
   });
   syncControls();
   renderAll();

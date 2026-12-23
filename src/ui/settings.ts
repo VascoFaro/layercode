@@ -153,7 +153,7 @@ export function createSettings(
   host: HTMLElement,
   getConfig: () => GeneratorConfig,
   setConfig: (c: GeneratorConfig) => void,
-  download: (name: string, text: string) => 'started' | 'blocked',
+  download: (name: string, text: string) => 'started' | 'unconfirmed' | 'blocked',
   copy: (text: string) => Promise<boolean> = async () => false,
 ): SettingsHandle {
   const dialog = h('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' });
@@ -363,7 +363,9 @@ export function createSettings(
               s.textContent =
                 outcome === 'blocked'
                   ? 'The browser blocked the download window. Use "Copy settings" and save the text as a .json file.'
-                  : 'Settings file download started.';
+                  : outcome === 'unconfirmed'
+                    ? 'A download window was opened. If no file was saved, use "Copy settings" and save the text as a .json file.'
+                    : 'Settings file download started.';
           },
         },
         'Export settings',
