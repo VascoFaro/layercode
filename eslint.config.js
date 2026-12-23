@@ -9,6 +9,7 @@ export default tseslint.config(
       'release/**',
       'coverage/**',
       'compat/**',
+      'examples/**',
       'node_modules/**',
       'tests/__snapshots__/**',
     ],
@@ -38,7 +39,7 @@ export default tseslint.config(
   },
   {
     // Opt-in real-Penpot acceptance script: runs in Node and evaluates code inside the browser page.
-    files: ['scripts/penpot-e2e.mjs'],
+    files: ['scripts/penpot-e2e.mjs', 'scripts/example-app-check.mjs'],
     languageOptions: {
       globals: {
         fetch: 'readonly',

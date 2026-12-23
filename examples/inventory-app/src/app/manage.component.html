@@ -1,0 +1,77 @@
+<h1>Manage stock</h1>
+
+<section class="tools" aria-label="Search and filter">
+  <label
+    >Search <input type="search" [ngModel]="query()" (ngModelChange)="setQuery($event)"
+  /></label>
+  <label>
+    Status
+    <select [ngModel]="status()" (ngModelChange)="setStatus($event)">
+      <option value="all">All</option>
+      <option value="active">Active</option>
+      <option value="archived">Archived</option>
+    </select>
+  </label>
+</section>
+
+<table>
+  <caption>
+    {{
+      filtered().length
+    }}
+    of
+    {{
+      store.count()
+    }}
+    items
+  </caption>
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th class="num">Quantity</th>
+      <th>Status</th>
+      <th><span class="sr">Actions</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (row of visible(); track row.id) {
+      <tr>
+        <td>{{ row.name }}</td>
+        <td class="num">{{ row.quantity }}</td>
+        <td>{{ row.status }}</td>
+        <td><button type="button" (click)="pending.set(row)">Remove</button></td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="4">No items match.</td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<nav class="pager" aria-label="Pages">
+  <button type="button" (click)="go(-1)" [disabled]="page() <= 1">Previous</button>
+  <span>Page {{ page() }} of {{ pageCount() }}</span>
+  <button type="button" (click)="go(1)" [disabled]="page() >= pageCount()">Next</button>
+</nav>
+
+<form class="add" (ngSubmit)="add()" aria-label="Add an item">
+  <h2>Add an item</h2>
+  <label>Name <input name="name" [(ngModel)]="newName" required /></label>
+  <label>Quantity <input name="quantity" type="number" min="0" [(ngModel)]="newQuantity" /></label>
+  <button type="submit">Add</button>
+  @if (error()) {
+    <p role="alert" class="error">{{ error() }}</p>
+  }
+</form>
+
+@if (pending(); as row) {
+  <div class="backdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h2 id="confirm-title">Remove {{ row.name }}?</h2>
+      <p>This only changes the in-memory example data.</p>
+      <button type="button" (click)="confirmRemove()">Remove</button>
+      <button type="button" (click)="pending.set(null)">Cancel</button>
+    </div>
+  </div>
+}

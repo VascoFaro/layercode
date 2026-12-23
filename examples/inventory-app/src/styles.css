@@ -1,0 +1,17 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1c1b1f;
+}
+body {
+  margin: 0;
+  background: #f6f6f8;
+}
+button,
+input,
+select {
+  font: inherit;
+  padding: 6px 10px;
+}
+button {
+  cursor: pointer;
+}

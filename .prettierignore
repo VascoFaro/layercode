@@ -10,3 +10,8 @@ dist-e2e
 compat/angular-current/package-lock.json
 compat/angular-current/node_modules
 compat/angular-current/.work
+examples/inventory-app/node_modules
+examples/inventory-app/dist
+examples/inventory-app/.angular
+examples/inventory-app/package-lock.json
+examples/inventory-app/src/app/generated

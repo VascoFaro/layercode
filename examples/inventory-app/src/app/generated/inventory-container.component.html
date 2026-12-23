@@ -1,0 +1,12 @@
+@if (state() === 'loading') {
+  <p role="status">Loading…</p>
+} @else if (state() === 'error') {
+  <div role="alert">
+    <p>Something went wrong</p>
+    <button type="button" (click)="load()">Retry</button>
+  </div>
+} @else if (state() === 'empty') {
+  <p role="status">Nothing to show</p>
+} @else {
+  <app-inventory [inventoryRows]="rows()" (removeRequested)="removeRequested.emit($event)"></app-inventory>
+}

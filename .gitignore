@@ -8,3 +8,6 @@ compat/angular/.work/
 compat/angular-current/node_modules/
 compat/angular-current/.work/
 dist-e2e/
+examples/inventory-app/node_modules/
+examples/inventory-app/dist/
+examples/inventory-app/.angular/

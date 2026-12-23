@@ -4,6 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..', process.argv[2] ?? 'dist');
+const index = process.env.INDEX ?? 'manifest.json';
 const port = Number(process.env.PORT ?? 4400);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -23,7 +24,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? '/', 'http://localhost');
     const rel = normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, '');
-    const file = resolve(join(root, rel === '' ? 'manifest.json' : rel));
+    const file = resolve(join(root, rel === '' ? index : rel));
     if (file !== root && !file.startsWith(root + sep)) throw new Error('outside root');
     if (!(await stat(file)).isFile()) throw new Error('not a file');
     res.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');

@@ -5,9 +5,11 @@ import { boundConfig } from '../tests/bound';
 import { fixtures } from '../tests/fixtures';
 
 /** Deterministic example output: a contract-bound inventory list with a generated service and mocks. */
-export function exampleFiles(): { path: string; content: string }[] {
+export function exampleFiles(
+  architecture: 'ngmodule' | 'standalone' = 'ngmodule',
+): { path: string; content: string }[] {
   const config = boundConfig(
-    { ...DEFAULT_CONFIG, mode: 'component' },
+    { ...DEFAULT_CONFIG, mode: 'component', architecture },
     { integration: { strategy: 'generated-service', operation: 'listStock' } },
   );
   const result = generate({
