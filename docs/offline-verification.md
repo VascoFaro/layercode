@@ -53,6 +53,8 @@ nginx resolves those names when it starts, so **without DNS the Penpot frontend 
 
 ## Administrator acceptance checklist (level 4, on site)
 
+A step-by-step version for one machine, Linux or Windows, with Internet disabled, clean profiles, two users, blocked pop-ups, restarts and Angular compilation, is in `docs/local-acceptance-guide.md`.
+
 Record the Penpot version, the browser and version, the date and the result of each step.
 
 1. Verify the release files: `sha256sum -c SHA256SUMS --ignore-missing` (or `Get-FileHash` on Windows).

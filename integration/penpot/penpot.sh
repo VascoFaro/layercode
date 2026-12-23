@@ -34,7 +34,9 @@ case "${1:-}" in
   up) compose up -d && wait_for ;;
   wait) wait_for ;;
   status) compose ps ;;
-  restart) compose restart penpot-backend penpot-frontend && wait_for ;;
+  # Backend first: the frontend's nginx resolves penpot-backend when it starts and exits if the
+  # backend container is down at that moment (seen with Penpot 2.20 when both restart together).
+  restart) compose restart penpot-backend && compose restart penpot-frontend && wait_for ;;
   stop) compose stop ;;
   down) compose down ;;
   clean) compose down --volumes --remove-orphans ;;
@@ -75,7 +77,7 @@ case "${1:-}" in
     status=0
     COMMIT="$commit" icompose run --rm runner || status=$?
     # A second run after restarting Penpot: new browser, new accounts, reinstall, still isolated.
-    icompose restart penpot-backend penpot-frontend || status=$?
+    { icompose restart penpot-backend && icompose restart penpot-frontend; } || status=$?
     COMMIT="$commit" CYCLES=5 REPORT_FILE=/repo/coverage/penpot-isolated-after-restart.json icompose run --rm runner || status=$?
     if [ "$counting" = 1 ]; then
       iptables -L DOCKER-USER -v -n -x | awk '/layercode-egress/ {print "packets that tried to leave the isolated network: " $1}'

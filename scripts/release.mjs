@@ -100,6 +100,8 @@ run('git', [
   'THIRD_PARTY_NOTICES.md',
   'deploy',
   'integration/penpot/airgap',
+  'integration/penpot/docker-compose.yml',
+  'integration/penpot/docker-compose.airgap.yml',
 ]);
 
 // Example generated output (deterministic, produced by the generator itself).
@@ -240,7 +242,12 @@ put('validation', join(root, 'docs', 'validation-results.md'));
 for (const f of readdirSync(join(root, 'docs', 'evidence')).sort())
   put('validation', join(root, 'docs', 'evidence', f));
 if (!process.env.LAYERCODE_SKIP_REPRO) put('validation', join(rel, `${name}-reproducibility.txt`));
-for (const f of ['docs/installation.md', 'docs/deployment.md', 'docs/uninstallation.md'])
+for (const f of [
+  'docs/installation.md',
+  'docs/local-acceptance-guide.md',
+  'docs/deployment.md',
+  'docs/uninstallation.md',
+])
   put('deployment', join(root, f));
 put('deployment', join(root, 'deploy', 'nginx', 'layercode.conf.template'));
 put('deployment', join(root, 'deploy', 'iis', 'web.config'));

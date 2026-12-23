@@ -26,6 +26,7 @@ The browser was Chromium 159.
 These are not LayerCode changes, but they affect the test setup and air-gapped sites:
 
 - **2.20:** the `admin-console` module is enabled by default. Without an admin-console URI the backend exits at start. The test compose file adds `disable-admin-console` to `PENPOT_FLAGS`; 2.18 ignores the flag.
+- **2.18 and 2.20:** the frontend nginx looks up `penpot-backend` when it starts, and exits if the backend container is down at that moment. Restart the backend first, then the frontend; `penpot.sh restart` does this. Restarting both at once failed intermittently with 2.20.
 - **2.18 and 2.20:** the frontend nginx proxies template files from `raw.githubusercontent.com` and fonts from Google. Without DNS the frontend container exits. See "Penpot without Internet access" in `docs/offline-verification.md`.
 
 ## What the acceptance suite checks
