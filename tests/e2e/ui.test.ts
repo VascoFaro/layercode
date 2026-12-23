@@ -134,6 +134,19 @@ runner('inspector UI (Chromium)', () => {
     );
     await page.keyboard.press('Enter');
     expect(await page.locator('.line.match-current').count()).toBe(1);
+    // The line-number gutter is not searched, and Shift+Enter starts from the last match.
+    await page.fill('#code-search', '7');
+    const expected = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('.line .lc')].filter((n) =>
+          (n.textContent ?? '').includes('7'),
+        ).length,
+    );
+    expect(await page.locator('.line.match').count()).toBe(expected);
+    if (expected > 1) {
+      await page.locator('#code-search').press('Shift+Enter');
+      expect(await page.textContent('.search-count')).toBe(`${expected} of ${expected}`);
+    }
     await page.fill('#code-search', 'zzz-not-present');
     expect(await page.textContent('.search-count')).toBe('No matches');
     expect(await page.locator('.line.match').count()).toBe(0);

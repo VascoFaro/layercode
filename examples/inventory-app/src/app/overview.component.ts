@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { InventoryContainerComponent } from './generated/inventory-container.component';
 import { InventoryStore } from './inventory.store';
 
@@ -11,9 +11,13 @@ import { InventoryStore } from './inventory.store';
       {{ store.count() }} items are tracked. The list below is the generated container with its mock
       service.
     </p>
-    <app-inventory-container (removeRequested)="store.remove($event)"></app-inventory-container>
+    <app-inventory-container
+      (removeRequested)="hint.set('Remove items on the Manage page.')"
+    ></app-inventory-container>
+    <p role="status">{{ hint() }}</p>
   `,
 })
 export class OverviewComponent {
+  readonly hint = signal('');
   constructor(protected readonly store: InventoryStore) {}
 }

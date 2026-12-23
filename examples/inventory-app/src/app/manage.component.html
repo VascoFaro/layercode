@@ -57,21 +57,35 @@
 
 <form class="add" (ngSubmit)="add()" aria-label="Add an item">
   <h2>Add an item</h2>
-  <label>Name <input name="name" [(ngModel)]="newName" required /></label>
+  <label
+    >Name
+    <input
+      name="name"
+      [(ngModel)]="newName"
+      required
+      [attr.aria-invalid]="error() ? true : null"
+      aria-describedby="form-error"
+  /></label>
   <label>Quantity <input name="quantity" type="number" min="0" [(ngModel)]="newQuantity" /></label>
   <button type="submit">Add</button>
   @if (error()) {
-    <p role="alert" class="error">{{ error() }}</p>
+    <p id="form-error" role="alert" class="error">{{ error() }}</p>
   }
 </form>
 
 @if (pending(); as row) {
   <div class="backdrop">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+      (keydown.escape)="pending.set(null)"
+    >
       <h2 id="confirm-title">Remove {{ row.name }}?</h2>
       <p>This only changes the in-memory example data.</p>
       <button type="button" (click)="confirmRemove()">Remove</button>
-      <button type="button" (click)="pending.set(null)">Cancel</button>
+      <button type="button" autofocus (click)="pending.set(null)">Cancel</button>
     </div>
   </div>
 }

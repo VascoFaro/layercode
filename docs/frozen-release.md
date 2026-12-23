@@ -8,7 +8,7 @@ An approved release is the plugin directory (`manifest.json`, `plugin.js`, `ui.h
 
 ## What can still change around it
 
-- **Penpot upgrades.** The plugin uses only the documented plugin API (`penpot.on`, `penpot.selection`, `penpot.ui`, shape properties). Every use is wrapped: an unsupported event, a missing property or a throwing call degrades to a notice or a finding instead of a crash (`src/penpot/plugin.ts`, `src/penpot/extract.ts`). After a Penpot upgrade run the acceptance suite (`npm run penpot:e2e`) or the manual checklist in `docs/penpot-compatibility.md`; only Penpot 2.18 has been exercised.
+- **Penpot upgrades.** The plugin uses only the documented plugin API (`penpot.on`, `penpot.selection`, `penpot.ui`, shape properties). Event registration is wrapped (`listen()` in `src/penpot/plugin.ts`): an event the host rejects is skipped silently and the manual refresh button keeps working. Extraction errors become a notice in the panel (`src/penpot/extract.ts`). Other API calls are not individually guarded. After a Penpot upgrade run the acceptance suite (`npm run penpot:e2e`) or the manual checklist in `docs/penpot-compatibility.md`; only Penpot 2.18 has been exercised.
 - **Angular releases.** Generated code is checked against two Angular majors (see `docs/angular-compatibility.md`). New majors are covered by running `npm run compat` against a new pinned environment; the plugin itself does not change.
 - **Browser changes.** The inspector uses plain DOM and standard APIs; the clipboard and download paths have documented fallbacks.
 

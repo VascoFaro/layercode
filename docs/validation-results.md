@@ -53,4 +53,12 @@ Example application (`examples/inventory-app`, Angular CLI with strict templates
 
 Reproducibility: `npm run repro` compared 8 of 8 `dist/` files between the working tree and a fresh clone built after `npm ci`: identical.
 
-Full `REQUIRE_BROWSER=1 npm run validate` (final run recorded at the end of this section):
+Full `REQUIRE_BROWSER=1 npm run validate` on the final tree: all 15 steps pass.
+
+- Tests: 350 in 21 files, including 17 Chromium UI tests. Coverage: statements 92.11%, branches 84.84%, functions 95.83%, lines 94.76% (thresholds 90/80/90/90 unchanged).
+- Generated Angular code on both pinned environments and the default output on the current one: 134 cases, 242 specs and 134 strict renders each, all passing.
+- Generated example files in sync, licence inventory up to date, build, `verify:dist`, and three `npm audit` runs (toolchain, current compatibility environment, example application): 0 vulnerabilities. The baseline compatibility environment keeps its known advisories and is not audited in this chain.
+- Example application build and behaviour check: pass.
+- The last real-Penpot run (`npm run penpot:e2e`, Penpot 2.18) on the final bundle: 28 of 28 passed (14 online, 14 with non-local requests blocked), after the independent review fixes.
+
+Independent review (a separate reviewing agent, read-only) reported search, shortcut, download-fallback, documentation and example-application findings. All confirmed ones were fixed: Shift+Enter start position, gutter text in search, Alt+digit on layouts where Option changes the character, an unguarded popup document access, overclaims in the security summary and frozen-release documents, stale version text, the example overview's inert removal, and form and dialog accessibility. Not addressed: the generated mock reports a total of 1 for three rows (sample value from the generator), the popup download route is exercised only by the opt-in real-Penpot run, and `npm run validate` skips the example check when its dependencies are not installed.

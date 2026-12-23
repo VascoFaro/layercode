@@ -221,12 +221,17 @@ function downloadBlob(name: string, data: BlobPart, type: string): void {
       popup = null;
     }
   }
-  if (popup && popup.document) {
-    clickAnchor(popup.document);
-    window.setTimeout(() => popup?.close(), 1500);
-  } else {
-    clickAnchor(document);
+  let done = false;
+  if (popup) {
+    try {
+      clickAnchor(popup.document);
+      window.setTimeout(() => popup?.close(), 1500);
+      done = true;
+    } catch {
+      done = false;
+    }
   }
+  if (!done) clickAnchor(document);
   window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
@@ -431,7 +436,9 @@ function searchBar(viewer: HTMLElement): HTMLElement {
     const needle = searchText.toLowerCase();
     current = -1;
     for (const l of lines()) {
-      const hit = needle.length > 0 && (l.textContent ?? '').toLowerCase().includes(needle);
+      const hit =
+        needle.length > 0 &&
+        (l.querySelector('.lc')?.textContent ?? '').toLowerCase().includes(needle);
       l.classList.toggle('match', hit);
       l.classList.remove('match-current');
     }
@@ -443,7 +450,8 @@ function searchBar(viewer: HTMLElement): HTMLElement {
     const all = matches();
     if (all.length === 0) return;
     all[current]?.classList.remove('match-current');
-    current = (current + dir + all.length) % all.length;
+    current =
+      current < 0 ? (dir === 1 ? 0 : all.length - 1) : (current + dir + all.length) % all.length;
     const target = all[current] as HTMLElement;
     target.classList.add('match-current');
     target.scrollIntoView({ block: 'center' });
@@ -789,9 +797,11 @@ function setup(): void {
       }
       return;
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && /^[1-5]$/.test(e.key)) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-5]$/.test(e.code)) {
       const tab =
-        document.querySelectorAll<HTMLButtonElement>('#view-tabs button')[Number(e.key) - 1];
+        document.querySelectorAll<HTMLButtonElement>('#view-tabs button')[
+          Number(e.code.slice(5)) - 1
+        ];
       if (tab) {
         e.preventDefault();
         tab.click();

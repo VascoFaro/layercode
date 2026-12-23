@@ -104,7 +104,8 @@ export function diagnosticsPanel(deps: DiagnosticsDeps): HTMLElement {
         type: 'button',
         onclick: () => {
           deps.download('layercode-diagnostics.json', reportText());
-          status.textContent = 'Report downloaded.';
+          status.textContent =
+            'Download started (check your downloads; copy the report if it did not arrive).';
         },
       },
       'Download report',
