@@ -196,43 +196,80 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+type DownloadOutcome = 'started' | 'blocked';
+
 /**
- * Penpot hosts the plugin in a sandboxed iframe that does not grant `allow-downloads`
- * (observed with a real Penpot instance), so an anchor click inside the frame is silently dropped.
- * The frame does allow popups that escape the sandbox, so when embedded the download link is
- * created in such a popup, where downloads work. Standalone (own tab) the anchor is used directly.
+ * Saves a file through the browser, only ever from a user click.
+ *
+ * Penpot hosts the plugin in a sandboxed iframe without `allow-downloads` (observed in Penpot
+ * 2.18), so a download link clicked inside the frame is silently dropped. The sandbox Penpot sets
+ * does include `allow-popups` and `allow-popups-to-escape-sandbox`, so when embedded the link is
+ * clicked in a blank pop-up of the same origin that is closed again right away. Nothing is loaded
+ * into the pop-up, the blob URL is revoked shortly after, and the pop-up's `opener` is cleared.
+ *
+ * If the browser blocks pop-ups the download is reported as blocked instead of failing silently;
+ * the caller then points the user to copying, which needs no pop-up and no permission.
+ * Standalone (own tab) a normal download link is used.
  */
-function downloadBlob(name: string, data: BlobPart, type: string): void {
+function downloadBlob(name: string, data: BlobPart, type: string): DownloadOutcome {
   const url = URL.createObjectURL(new Blob([data], { type }));
+  const revoke = (): void => {
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
   const clickAnchor = (doc: Document): void => {
     const a = doc.createElement('a');
     a.href = url;
     a.download = name;
+    a.rel = 'noopener';
     a.className = 'visually-hidden';
     doc.body.append(a);
     a.click();
     a.remove();
   };
-  let popup: Window | null = null;
-  if (window.top !== window) {
-    try {
-      popup = window.open('', '_blank');
-    } catch {
-      popup = null;
-    }
+  if (window.top === window) {
+    clickAnchor(document);
+    revoke();
+    return 'started';
   }
-  let done = false;
-  if (popup) {
-    try {
-      clickAnchor(popup.document);
-      window.setTimeout(() => popup?.close(), 1500);
-      done = true;
-    } catch {
-      done = false;
-    }
+  let popup: Window | null;
+  try {
+    popup = window.open('', '_blank');
+  } catch {
+    popup = null;
   }
-  if (!done) clickAnchor(document);
-  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  if (!popup) {
+    URL.revokeObjectURL(url);
+    return 'blocked';
+  }
+  try {
+    clickAnchor(popup.document);
+    popup.opener = null;
+    const opened = popup;
+    window.setTimeout(() => opened.close(), 1500);
+    revoke();
+    return 'started';
+  } catch {
+    popup.close();
+    URL.revokeObjectURL(url);
+    return 'blocked';
+  }
+}
+
+const BLOCKED_HELP =
+  'The browser blocked the download window (pop-ups are disabled for this site). Nothing was saved. Use "Copy" or "Copy all" and paste into your editor, or ask for pop-ups to be allowed for the Penpot site.';
+const COPY_HELP =
+  'Copying was refused by the browser. Select the code in the viewer and press Ctrl+C (⌘C on macOS).';
+
+/** Shows (or clears) the export help line under the footer. */
+function exportHelp(text: string | null): void {
+  const box = $('export-help');
+  box.textContent = text ?? '';
+  box.hidden = text === null;
+}
+
+/** All generated files in one text, each preceded by a marker line with its path. */
+function allFilesText(result: GenerationResult): string {
+  return result.files.map((f) => `===== ${f.path} =====\n${f.content}`).join('\n');
 }
 
 // ---- rendering -------------------------------------------------------------------------------
@@ -606,10 +643,14 @@ function qualityView(result: GenerationResult): HTMLElement {
       {
         type: 'button',
         onclick: () =>
-          downloadBlob(
-            `${result.names.block}-quality-report.md`,
-            qualityReportMarkdown(result),
-            'text/markdown',
+          exportHelp(
+            downloadBlob(
+              `${result.names.block}-quality-report.md`,
+              qualityReportMarkdown(result),
+              'text/markdown',
+            ) === 'blocked'
+              ? BLOCKED_HELP
+              : null,
           ),
       },
       'Report (.md)',
@@ -619,10 +660,14 @@ function qualityView(result: GenerationResult): HTMLElement {
       {
         type: 'button',
         onclick: () =>
-          downloadBlob(
-            `${result.names.block}-quality-report.json`,
-            qualityReportJson(result),
-            'application/json',
+          exportHelp(
+            downloadBlob(
+              `${result.names.block}-quality-report.json`,
+              qualityReportJson(result),
+              'application/json',
+            ) === 'blocked'
+              ? BLOCKED_HELP
+              : null,
           ),
       },
       'Report (.json)',
@@ -692,7 +737,8 @@ function renderFooter(): void {
     ).length;
     status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${state.live ? '' : ' · live paused'}`;
   } else status.textContent = state.live ? 'Idle' : 'Live paused';
-  for (const id of ['copy', 'download', 'zip']) ($(id) as HTMLButtonElement).disabled = !r;
+  for (const id of ['copy', 'copy-all', 'download', 'zip'])
+    ($(id) as HTMLButtonElement).disabled = !r;
   ($('copy') as HTMLButtonElement).disabled = !file || state.view !== 'code';
   ($('download') as HTMLButtonElement).disabled = !file || state.view !== 'code';
 }
@@ -718,6 +764,7 @@ function setup(): void {
       scheduleGenerate();
     },
     (name, text) => downloadBlob(name, text, 'application/json'),
+    copyText,
   );
   $('open-settings').addEventListener('click', () => settings.open());
   $('refresh').addEventListener('click', () => {
@@ -818,24 +865,38 @@ function setup(): void {
         : f.content,
     );
     flash(e.currentTarget as HTMLElement, ok ? 'Copied' : 'Copy failed');
+    exportHelp(ok ? null : COPY_HELP);
   });
-  $('download').addEventListener('click', () => {
+  $('copy-all').addEventListener('click', async (e) => {
+    if (!state.result) return;
+    const ok = await copyText(allFilesText(state.result));
+    flash(e.currentTarget as HTMLElement, ok ? 'Copied' : 'Copy failed');
+    exportHelp(
+      ok
+        ? `Copied ${state.result.files.length} files; each starts with a "===== path =====" line.`
+        : COPY_HELP,
+    );
+  });
+  $('download').addEventListener('click', (e) => {
     const f = currentFile();
-    if (f) downloadBlob(f.path, f.content, 'text/plain');
+    if (!f) return;
+    const outcome = downloadBlob(f.path, f.content, 'text/plain');
+    flash(e.currentTarget as HTMLElement, outcome === 'started' ? 'Saving…' : 'Blocked');
+    exportHelp(outcome === 'blocked' ? BLOCKED_HELP : null);
   });
   $('zip').addEventListener('click', (e) => {
     if (!state.result) return;
+    let archive: Uint8Array<ArrayBuffer>;
     try {
-      downloadBlob(
-        `${state.result.names.block}.zip`,
-        exportZip(state.result, state.config, state.exportMode) as Uint8Array<ArrayBuffer>,
-        'application/zip',
-      );
+      archive = exportZip(state.result, state.config, state.exportMode) as Uint8Array<ArrayBuffer>;
     } catch (err) {
       flash(e.currentTarget as HTMLElement, 'Export failed');
-      state.notice = err instanceof Error ? err.message : 'Export failed';
-      renderFooter();
+      exportHelp(`Export failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+      return;
     }
+    const outcome = downloadBlob(`${state.result.names.block}.zip`, archive, 'application/zip');
+    flash(e.currentTarget as HTMLElement, outcome === 'started' ? 'Saving…' : 'Blocked');
+    exportHelp(outcome === 'blocked' ? BLOCKED_HELP : null);
   });
   syncControls();
   renderAll();

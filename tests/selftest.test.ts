@@ -71,7 +71,7 @@ describe('diagnostic report', () => {
     getConfig: () => DEFAULT_CONFIG,
     connected: () => true,
     copy: async () => true,
-    download: () => undefined,
+    download: () => 'started' as const,
   };
 
   it('contains versions and capability flags but no design or endpoint data', () => {

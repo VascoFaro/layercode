@@ -539,3 +539,12 @@ dialog::backdrop {
   flex: 1;
   min-height: 0;
 }
+
+.export-help {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  background: var(--warning-bg, rgba(255, 170, 0, 0.15));
+}

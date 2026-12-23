@@ -43,13 +43,19 @@ const selectionMessage = (seq: number, name: string, count = 1) => {
   return toUi.selection(seq, d, count);
 };
 
-async function embedded(): Promise<{
+/** The sandbox Penpot 2.18 sets on the plugin iframe (observed), and the same without pop-ups. */
+const PENPOT_SANDBOX =
+  'allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation allow-same-origin';
+const NO_POPUP_SANDBOX = 'allow-scripts allow-forms allow-modals allow-same-origin';
+
+async function embedded(sandbox?: string): Promise<{
   page: Page;
   send: (m: unknown) => Promise<void>;
   readySeen: () => Promise<number>;
 }> {
   const page = await context.newPage();
-  await page.setContent(`<iframe id="f" title="plugin" style="width:460px;height:680px" src="${BASE}/ui.html?theme=light"></iframe>
+  const sb = sandbox === undefined ? '' : ` sandbox="${sandbox}"`;
+  await page.setContent(`<iframe id="f" title="plugin"${sb} style="width:460px;height:680px" src="${BASE}/ui.html?theme=light"></iframe>
     <script>window.received = []; window.addEventListener('message', (e) => window.received.push(e.data));</script>`);
   const frameEl = await page.waitForSelector('#f');
   const frame = (await frameEl.contentFrame())!;
@@ -286,6 +292,42 @@ runner('inspector UI (Chromium)', () => {
     expect(await page.getAttribute('#status', 'aria-live')).toBe('polite');
     expect(await page.locator('[role=tablist]').count()).toBe(2);
     expect(await page.getAttribute('.viewer', 'tabindex')).toBe('0');
+    await page.close();
+  });
+
+  it('inside a Penpot-like sandbox without allow-downloads, saves through a pop-up', async () => {
+    const { page, send } = await embedded(PENPOT_SANDBOX);
+    const f = await inFrame(page);
+    await send(selectionMessage(1, 'Alpha'));
+    await f.waitForSelector('.viewer');
+    const popup = context.waitForEvent('page');
+    const download = new Promise<string>((resolve) =>
+      context.once('page', (p) => p.once('download', (d) => resolve(d.suggestedFilename()))),
+    );
+    await f.click('#zip');
+    await popup;
+    expect(await download).toMatch(/\.zip$/);
+    expect(await f.isHidden('#export-help')).toBe(true);
+    await page.close();
+  });
+
+  it('with pop-ups blocked, reports the blocked download and keeps copying usable', async () => {
+    const { page, send } = await embedded(NO_POPUP_SANDBOX);
+    const f = await inFrame(page);
+    await send(selectionMessage(1, 'Alpha'));
+    await f.waitForSelector('.viewer');
+    let popups = 0;
+    context.on('page', () => (popups += 1));
+    await f.click('#download');
+    await f.waitForSelector('#export-help:not([hidden])');
+    expect(await f.textContent('#export-help')).toMatch(/blocked the download window/);
+    await f.click('#zip');
+    expect(await f.textContent('#export-help')).toMatch(/Nothing was saved/);
+    await f.click('#copy-all');
+    await f.waitForFunction(() =>
+      /Copied \d+ files/.test(document.querySelector('#export-help')?.textContent ?? ''),
+    );
+    expect(popups).toBe(0);
     await page.close();
   });
 

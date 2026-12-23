@@ -127,12 +127,16 @@
     <main id="main" class="main" tabindex="-1"></main>
 
     <footer class="footer">
+      <p id="export-help" class="export-help" role="alert" hidden></p>
       <div class="footer__info">
         <span id="footer-file" class="mono"></span>
         <span id="status" role="status" aria-live="polite"></span>
       </div>
       <div class="footer__actions">
         <button id="copy" type="button">Copy</button>
+        <button id="copy-all" type="button" title="Copy every generated file as one text">
+          Copy all
+        </button>
         <button id="download" type="button">Download</button>
         <button id="zip" type="button" class="primary">Export ZIP</button>
       </div>

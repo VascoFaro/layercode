@@ -9,7 +9,7 @@ export interface DiagnosticsDeps {
   getConfig(): GeneratorConfig;
   connected(): boolean;
   copy(text: string): Promise<boolean>;
-  download(name: string, text: string): void;
+  download(name: string, text: string): 'started' | 'blocked';
 }
 
 /** Survives re-renders of the tab. */
@@ -103,9 +103,10 @@ export function diagnosticsPanel(deps: DiagnosticsDeps): HTMLElement {
       {
         type: 'button',
         onclick: () => {
-          deps.download('layercode-diagnostics.json', reportText());
           status.textContent =
-            'Download started (check your downloads; copy the report if it did not arrive).';
+            deps.download('layercode-diagnostics.json', reportText()) === 'blocked'
+              ? 'The browser blocked the download window. Use "Copy report" instead.'
+              : 'Download started (check your downloads; copy the report if it did not arrive).';
         },
       },
       'Download report',
