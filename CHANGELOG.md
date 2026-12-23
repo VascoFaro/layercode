@@ -6,6 +6,8 @@ Technical release. Organisational approval, licence choice and site acceptance a
 
 **Fixes**
 
+- Inspector, Data panel: after an applied import or change, the panel is rebuilt synchronously, and the success message appears only together with the updated contract. Before, the message was written into the old panel and the rebuild was deferred, so it could show beside stale content (seen as an intermittent browser-test failure in CI).
+- Acceptance tooling: `penpot.sh restart` restarts Penpot's backend before its frontend. A simultaneous restart could make Penpot 2.20's frontend exit.
 - Generated mocks: paging fields (`total`, `pageSize`, `page`, …) agree with the mock rows. This includes fields nested in wrapper objects such as `meta`. Previously, three rows reported a total of 1.
 - Downloads inside Penpot:
   - The plugin can only start a download through a pop-up, and it cannot confirm that one succeeded. Chromium returns a live window object even when it blocks new windows.
@@ -36,6 +38,7 @@ Technical release. Organisational approval, licence choice and site acceptance a
   - A multi-user pass, a pop-up-blocked pass, a reinstall pass and a Penpot-restart pass.
   - A network-isolated run on an internal Docker network, with an egress counter.
 - `docs/offline-verification.md`, with four evidence levels and an administrator checklist.
+- `docs/local-acceptance-guide.md`: Linux and Windows steps for a local self-hosted Penpot with networking disabled, clean browser profiles, two users, restricted pop-ups, server restarts and Angular compilation. Also `integration/penpot/docker-compose.airgap.yml`.
 - Air-gap override for the Penpot frontend: `integration/penpot/airgap`.
 - `docs/licensing-recommendation.md`. No licence is applied.
 - Consolidated review package `LayerCode-Review/` (`*-review-package.zip`). The deployment-docs zip now contains the server configurations.

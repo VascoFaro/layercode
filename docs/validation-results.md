@@ -7,14 +7,14 @@ Every report states its version, commit, environment, date, result and limitatio
 ### Static checks, unit, snapshot and browser tests, generated Angular code
 
 - **Command:** `REQUIRE_BROWSER=1 npm run validate`
-- **Version / commit:** 1.0.0, tree of `40ac71f` (validated immediately before that commit; the commit added no code beyond what was validated).
+- **Version / commit:** 1.0.0, commit `6762006` (clean tree). The later commits touch only documentation and evidence files.
 - **Environment:** development container, Linux, Node 22.24.0, Chromium 159 (`/opt/pw-browsers`).
 - **Date:** 2026-12-23.
 
 | Check                                                                      | Result                                                                                                                                                                              |
 | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | typecheck, lint (including the new determinism and layering rules), format | pass                                                                                                                                                                                |
-| Tests with coverage                                                        | **367 tests in 21 files passed**, including 19 Chromium UI tests. Coverage: statements 92.13%, branches 85.01%, functions 95.84%, lines 94.78% (thresholds 90/80/90/90, unchanged). |
+| Tests with coverage                                                        | **368 tests in 21 files passed**, including 20 Chromium UI tests. Coverage: statements 92.13%, branches 85.01%, functions 95.84%, lines 94.78% (thresholds 90/80/90/90, unchanged). |
 | Generated Angular code, baseline environment                               | 134 cases: Sass, strict `ngc`, 242/242 generated specs, 134/134 strict-CSP renders, 0 network requests                                                                              |
 | Generated Angular code, current environment                                | same: 134 cases, 242/242 specs, 134/134 renders, 0 network requests                                                                                                                 |
 | Default output on the current environment                                  | same                                                                                                                                                                                |
@@ -31,17 +31,20 @@ See `docs/penpot-compatibility.md` for what each scenario checks, and `docs/offl
 
 All runs used Chromium 159 (headless, through Playwright), on a Linux development container with Docker Compose. The image digests are in `docs/penpot-compatibility.md`.
 
-| Run                                                                                                                           | Version / commit                                                                                | Penpot | Date (UTC)       | Result                                       | Report                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------ | ---------------- | -------------------------------------------- | ------------------------------------------------------- |
-| Host mode: `penpot.sh test` (main, multi-user, pop-up-blocked, browser-level offline with reinstall, Penpot restart)          | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:32 | **37 of 37 passed**                          | `docs/evidence/penpot-2.18-host.json`                   |
-| Network-isolated: `penpot.sh isolated-test`, first pass (main, multi-user, pop-up-blocked)                                    | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:26 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated.json`               |
-| Network-isolated, second pass after restarting Penpot's backend and frontend (new accounts, new browser, reinstall; 5 cycles) | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:29 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated-after-restart.json` |
-| Host mode: `penpot.sh test`                                                                                                   | 1.0.0 / working tree on `b995e21` with the code changes later committed as `40ac71f` (see note) | 2.20.0 | 2026-12-23 11:11 | **37 of 37 passed**                          | `docs/evidence/penpot-2.20.0-host.json`                 |
+| Run                                                                                                                                                                                                             | Version / commit  | Penpot | Date (UTC)       | Result                                       | Report                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------ | ---------------- | -------------------------------------------- | ------------------------------------------------------- |
+| Host mode: `penpot.sh test` (main, multi-user, pop-up-blocked, browser-level offline with reinstall, Penpot restart)                                                                                            | 1.0.0 / `20a6649` | 2.18.7 | 2026-12-23 13:14 | **37 of 37 passed**                          | `docs/evidence/penpot-2.18-host.json`                   |
+| Network-isolated: `penpot.sh isolated-test`, first pass (main, multi-user, pop-up-blocked)                                                                                                                      | 1.0.0 / `20a6649` | 2.18.7 | 2026-12-23 13:07 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated.json`               |
+| Network-isolated, second pass after restarting Penpot's backend and frontend (new accounts, new browser, reinstall; 5 cycles)                                                                                   | 1.0.0 / `20a6649` | 2.18.7 | 2026-12-23 13:11 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated-after-restart.json` |
+| Host mode: `penpot.sh test`                                                                                                                                                                                     | 1.0.0 / `6762006` | 2.20.0 | 2026-12-23 13:42 | **37 of 37 passed**                          | `docs/evidence/penpot-2.20.0-host.json`                 |
+| Local acceptance guide setup (Linux): Penpot started with the air-gap override, plugin host is the guide's `nginx` container serving the unpacked release archive; then `penpot.sh test` against it (10 cycles) | 1.0.0 / `6762006` | 2.18.7 | 2026-12-23 13:52 | **37 of 37 passed**                          | `docs/evidence/penpot-2.18-guide-setup.json`            |
+
+The `20a6649` runs predate only the restart-order change in `6762006`, which touches test tooling (`penpot.sh`), not the runtime: the runtime archive hash is identical for both commits.
 
 Selected observations:
 
-- **50 open/close cycles:** no plugin frame left in any run. Heap change: 2.18 host 125.4 → 126.9 MiB, 2.18 isolated 125.4 → 127.1 MiB, 2.20 190.6 → 191.1 MiB. After the cycles there is exactly one update per selection change.
-- **Network:** the plugin host received requests only for the seven runtime files. In the isolated runs, nginx logged 446 requests, all for those files, none with an error status.
+- **50 open/close cycles:** no plugin frame left in any run. Heap change: 2.18 host 125.4 → 126.8 MiB, 2.18 isolated 125.4 → 126.9 MiB, 2.20 190.9 → 191.6 MiB (guide setup, 10 cycles: 125.4 → 125.9 MiB). After the cycles there is exactly one update per selection change.
+- **Network:** the plugin host received requests only for the seven runtime files. In the isolated runs, nginx logged 448 requests, all for those files, none with an error status.
   - **External:** no external request was made by the plugin or by Penpot in any pass.
   - **Before the isolated run:** external DNS did not resolve and a direct connection failed (`ENETUNREACH`).
   - **Egress counter:** **0 packets** tried to leave the network.
@@ -49,7 +52,7 @@ Selected observations:
 - **Pop-up blocker on, new windows blocked:** Chromium still let the click-initiated download pop-ups through; 2 downloads arrived. The plugin showed the copy-fallback note, and Copy all produced every file.
 - **Permission prompt:** "Read the content of files that users have access to" only.
 
-**Note on the 2.20.0 run:** it was made before the report recorded uncommitted trees. At that time the working tree held the source changes committed in `40ac71f`; the later changes before that commit touched only documentation, deployment configuration and test tooling.
+**Penpot 2.20.0 restart defect (test tooling):** restarting the backend and frontend together could make 2.20's frontend nginx exit with `host not found in upstream "penpot-backend"`, which failed the restart scenario twice (33 of 37). `penpot.sh` now restarts the backend first and the frontend after it (`6762006`); the rerun passed 37 of 37. The plugin was not involved.
 
 **Limitations:**
 
@@ -61,13 +64,13 @@ Selected observations:
 ### Release package
 
 - **Command:** `npm run release`
-- **Version / commit:** 1.0.0, from commit `3d4713a`.
+- **Version / commit:** 1.0.0, from the final release-freeze commit (the release records it in `layercode-1.0.0-reproducibility.txt`); whole-package reproducibility was first shown at `3d4713a`.
 - **Environment:** the same container, Node 22.24.0.
 - **Date:** 2026-12-23.
 
 **Results:**
 
-- **Runtime archive** `layercode-1.0.0-plugin.zip`: exactly the 8 runtime files with fixed timestamps, 316,339 bytes uncompressed. It contains no development dependencies, source maps, credentials or temporary files. SHA-256 `098fce2d0111e343301dbc56800afb5f054b14dc00ffcf31b4297ce0443c4fe7`.
+- **Runtime archive** `layercode-1.0.0-plugin.zip`: exactly the 8 runtime files with fixed timestamps, 316,280 bytes uncompressed. It contains no development dependencies, source maps, credentials or temporary files. SHA-256 `bd1b650f349430c0a444d56009817070310af43039de28f1c05bd020d953d607`. GitHub Actions built the same archive with the same hash (run `51339475073`, commit `20a6649`).
   - This hash depends only on the runtime files and the version, so documentation-only commits do not change it.
 - **Runtime bundle reproducibility** (`npm run repro`, also run inside the release): 8 of 8 files identical between the working tree and a fresh clone built after `npm ci`.
 - **Whole-package reproducibility:**

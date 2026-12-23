@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
-  "commit": "40ac71fec1d8fc1ae2aa317b9a316877773f286a",
-  "date": "2026-12-23T11:29:52.946Z",
+  "commit": "20a66490b0e48d5894baf76b5e559ae79a076620",
+  "date": "2026-12-23T13:11:41.215Z",
   "environment": "network-isolated docker network (internal), nginx plugin host, Chromium in a container",
   "penpot": "http://penpot-frontend:8080",
   "pluginHost": "http://plugin-host:8080",
@@ -13,127 +13,127 @@
     {
       "name": "login and create a file",
       "status": "pass",
-      "ms": 8212,
+      "ms": 9185,
       "detail": ""
     },
     {
       "name": "install the helper and LayerCode from manifest URLs (first installation)",
       "status": "pass",
-      "ms": 6904,
+      "ms": 6917,
       "detail": "'LAYERCODE' PLUGIN WANTS ACCESS TO: Read the content of files that users have access to. Please note that this plugin is created by an external party, so ensure you trust it before granting access. Your data privacy and security are important to us. If you have any concerns, please contact support."
     },
     {
       "name": "build the synthetic design (flex, grid, component, image, token)",
       "status": "pass",
-      "ms": 4567,
+      "ms": 4388,
       "detail": "built, grid built, component built, image built, token applied"
     },
     {
       "name": "open LayerCode (window, icon, first launch)",
       "status": "pass",
-      "ms": 3402,
+      "ms": 3439,
       "detail": ""
     },
     {
       "name": "selecting a board generates Angular source",
       "status": "pass",
-      "ms": 408,
+      "ms": 414,
       "detail": "5 files · 0 issues"
     },
     {
       "name": "flex layout becomes CSS flexbox",
       "status": "pass",
-      "ms": 133,
+      "ms": 149,
       "detail": ""
     },
     {
       "name": "repeated rows become a list",
       "status": "pass",
-      "ms": 404,
+      "ms": 399,
       "detail": ""
     },
     {
       "name": "grid layout becomes CSS grid",
       "status": "pass",
-      "ms": 507,
+      "ms": 483,
       "detail": "grid-template-columns: 1fr 1fr"
     },
     {
       "name": "component instance generates code",
       "status": "pass",
-      "ms": 324,
+      "ms": 366,
       "detail": "5 files · 1 issue"
     },
     {
       "name": "applied colour token is named in the styles",
       "status": "pass",
-      "ms": 460,
+      "ms": 494,
       "detail": "3  --token-brand-primary: #1a73e8;"
     },
     {
       "name": "image fill is reported, not exported",
       "status": "pass",
-      "ms": 438,
+      "ms": 501,
       "detail": "5 files · 0 issues; finding mentions the image"
     },
     {
       "name": "nested selection (child layer)",
       "status": "pass",
-      "ms": 606,
+      "ms": 628,
       "detail": "Selection (+2 more)"
     },
     {
       "name": "live update after a text change (edited in the Penpot UI)",
       "status": "pass",
-      "ms": 1056,
+      "ms": 1140,
       "detail": ""
     },
     {
       "name": "live update after a size change (edited in the Penpot UI)",
       "status": "pass",
-      "ms": 568,
+      "ms": 619,
       "detail": ""
     },
     {
       "name": "copy the current file and all files",
       "status": "pass",
-      "ms": 186,
+      "ms": 238,
       "detail": "clipboard matches the shown file; copy all holds 5 files"
     },
     {
       "name": "individual download and ZIP export",
       "status": "pass",
-      "ms": 172,
+      "ms": 219,
       "detail": "login-form.component.html and login-form.zip; open pages afterwards: 3"
     },
     {
       "name": "adding and opening another page clears the selection",
       "status": "pass",
-      "ms": 3282,
+      "ms": 3177,
       "detail": ""
     },
     {
       "name": "plugin lifecycle: 5 open and close cycles",
       "status": "pass",
-      "ms": 13336,
-      "detail": "heap 125.4 -> 126.5 MiB; no plugin frames left"
+      "ms": 13361,
+      "detail": "heap 125.2 -> 125.8 MiB; no plugin frames left"
     },
     {
       "name": "after the cycles: one fresh instance, one update per change, no stale result",
       "status": "pass",
-      "ms": 4293,
+      "ms": 4369,
       "detail": "1 update(s) for one selection change"
     },
     {
       "name": "switching to another file shows no stale result",
       "status": "pass",
-      "ms": 10605,
+      "ms": 10829,
       "detail": ""
     },
     {
       "name": "browser refresh keeps the plugin installed and working",
       "status": "pass",
-      "ms": 8874,
+      "ms": 9008,
       "detail": ""
     },
     {
@@ -145,25 +145,25 @@
     {
       "name": "multi-user: second account installs and both generate at the same time",
       "status": "pass",
-      "ms": 27433,
+      "ms": 28660,
       "detail": "user A: Inventory list, user B: Login form"
     },
     {
       "name": "pop-up blocker on, new windows blocked: new browser, login, reopen the existing document",
       "status": "pass",
-      "ms": 8648,
+      "ms": 8560,
       "detail": ""
     },
     {
       "name": "pop-up blocker on, new windows blocked: open LayerCode and generate",
       "status": "pass",
-      "ms": 2278,
+      "ms": 2330,
       "detail": ""
     },
     {
       "name": "pop-up blocker on, new windows blocked: download fallback note shown; copying still works",
       "status": "pass",
-      "ms": 3251,
+      "ms": 3298,
       "detail": "downloads that still arrived: 2; help shown: \"A download window was opened briefly. If no file was saved, this brows…\"; copy all complete"
     },
     {
@@ -181,11 +181,11 @@
     ],
     "lifecycle": {
       "cycles": 5,
-      "heapBefore": 131444516,
-      "heapAfter": 132677732,
+      "heapBefore": 131320508,
+      "heapAfter": 131953708,
       "pluginFramesAfterClose": 0
     },
-    "secondFile": "41e449a2-2c1e-8090-8009-23eee897769c",
+    "secondFile": "ffed2a14-68dc-81c2-8009-24063cbcd095",
     "externalRequests": [],
     "pluginHostRequests": [
       "http://plugin-host:8080/icon.png",

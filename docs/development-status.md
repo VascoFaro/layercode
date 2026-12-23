@@ -2,6 +2,8 @@
 
 Version 1.0.0 (technical release, not published; organisational approval is separate).
 
+**Feature freeze:** feature development is frozen at 1.0.0. Until the release is approved or rejected, only defect fixes found by local acceptance testing or the security review are accepted, each with a regression test and new evidence in `docs/validation-results.md`.
+
 ## Milestones
 
 | Milestone              | Outcome                                                                                |

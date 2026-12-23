@@ -14,16 +14,23 @@ Technical readiness is not organisational approval: this PR claims no certificat
 
 | Mandatory criterion                   | Evidence                                                                                                                                      |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Build, tests, regression tests        | `REQUIRE_BROWSER=1 npm run validate`: 367 tests, coverage 92.13 / 85.01 / 95.84 / 94.78                                                       |
+| Build, tests, regression tests        | `REQUIRE_BROWSER=1 npm run validate` at `6762006`: 368 tests, coverage 92.13 / 85.01 / 95.84 / 94.78                                          |
 | Angular compile, NgModule, standalone | 134 cases × 2 pinned Angular environments: strict `ngc`, 242/242 specs, 134/134 strict-CSP renders; example app with two generated components |
-| Real Penpot                           | 2.18.7: 37/37; 2.20.0: 37/37                                                                                                                  |
+| Real Penpot                           | 2.18.7: 37/37 (`20a6649`), 37/37 with the acceptance guide's setup (`6762006`); 2.20.0: 37/37 (`6762006`)                                     |
 | Restart, lifecycle                    | Penpot restart passes, 50 open/close cycles (no frames left, heap stable), browser refresh and restart                                        |
-| Offline                               | Browser-level offline pass; network-isolated run 27/27 + 27/27 with 0 egress packets                                                          |
+| Offline                               | Browser-level offline pass; network-isolated run 27/27 + 27/27 with 0 egress packets (`20a6649`)                                              |
 | Export fallback                       | Copy / Copy all / Copy settings; pop-up-blocked pass                                                                                          |
 | No critical/high runtime findings     | Runtime has zero dependencies; audits 0 (toolchain, current env, example app)                                                                 |
 | Accurate licensing                    | Inventory plus verified file evidence; no licence applied                                                                                     |
 | Verified archives, reproducible       | Two builds and a fresh clone give identical `SHA256SUMS`; review-package checksums pass                                                       |
 | Admin documentation                   | `docs/installation.md`, `docs/deployment.md`, `docs/offline-verification.md`                                                                  |
+
+## Release freeze (final changes)
+
+- **CI failure fixed at its root:** the Browser tests job of run `51324654920` failed in the local OpenAPI import test. The Data panel wrote its success message into the old panel and rebuilt the panel later (`setTimeout`), so the message could be read beside stale content. The panel is now rebuilt synchronously, and the message is shown only by the rebuilt panel (`20a6649`). A new test checks the message and the contract in the same task. It fails on the old code and passes on the new. No waits, timeouts or assertions were changed. The Data tests passed 25 of 25 repeated runs, and the full browser suite passed 20 of 20.
+- **Penpot 2.20 restart:** restarting backend and frontend together could make the frontend exit. `penpot.sh` now restarts the backend first (`6762006`). The rerun passed 37/37.
+- **Local acceptance guide** for Windows and Linux: `docs/local-acceptance-guide.md`.
+- **Feature freeze:** only defect fixes from acceptance testing or security review are accepted from now on.
 
 ## Corrections in this PR
 
@@ -104,4 +111,4 @@ Technical readiness is not organisational approval: this PR claims no certificat
 
 `npm ci && npm run release` at this branch's head rebuilds every artifact byte-identically; the procedure is in `docs/release-process.md`. The CI `package` job also uploads `release/` as a workflow artifact, kept for 90 days. **This repository is public**, so that artifact is publicly downloadable. It contains only material derived from the public source.
 
-Runtime archive SHA-256: `098fce2d0111e343301dbc56800afb5f054b14dc00ffcf31b4297ce0443c4fe7`.
+Runtime archive SHA-256: `bd1b650f349430c0a444d56009817070310af43039de28f1c05bd020d953d607` (identical in the local build and in GitHub Actions). The checksums of every artifact are in `SHA256SUMS` inside the CI artifact `layercode-release`.
