@@ -1,0 +1,11 @@
+{
+  "@penpot/plugin-types@1.7.0": {
+    "license": "MPL-2.0",
+    "evidence": "LICENSE file in the published npm archive (Mozilla Public License Version 2.0, full text including Exhibits A and B); package.json declares no \"license\" field",
+    "licenseFile": "LICENSE",
+    "licenseFileSha256": "5f6ffaee9f6b91edeceb058d3a37279c64406c7d2685d9d5fb1903d7f04e9288",
+    "integrity": "sha512-2NLqTzsKlNkNfdwGP4Dp40G8zBUbOhj/uk2ba2xtQitNZrp+SehR1+2YnHYwgqjl9JY/1QQL1oY+kC2gbHa1Pw==",
+    "shipped": false,
+    "note": "Type declarations only (index.d.ts), used at compile time; erased from the bundle. Source headers carry no licence notice. The upstream repository was not consulted from the authoring environment."
+  }
+}

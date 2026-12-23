@@ -16,9 +16,8 @@ await build({
   outfile: out,
   logLevel: 'error',
 });
-const { exampleFiles } = await import(pathToFileURL(out).href);
-const keep = (p) => !/\.spec\.ts$|manifest\.json$|README\.md$|\.module\.ts$/.test(p);
-const files = exampleFiles('standalone').filter((f) => keep(f.path) && f.content.length > 0);
+const { exampleAppFiles } = await import(pathToFileURL(out).href);
+const files = exampleAppFiles();
 const check = process.argv.includes('--check');
 let drift = 0;
 for (const f of files) {

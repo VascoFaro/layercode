@@ -148,6 +148,17 @@ try {
     'confirming removes the item',
   );
 
+  await page.click('a:has-text("Form")');
+  await page.waitForSelector('app-sign-in form');
+  await page.fill('#sign-in-email', 'user@example.com');
+  await page.check('input[name=rememberMe]');
+  await page.click('app-sign-in button[type=submit]');
+  await expectSoon(
+    async () =>
+      /user@example\.com, remember me: true/.test((await page.textContent('.result')) ?? ''),
+    'second generated component (Reactive Forms) emits its typed value',
+  );
+
   report(errors.length === 0, `no console or page errors ${errors.join(' | ')}`);
   report(remote.length === 0, `no non-local requests ${remote.join(', ')}`);
 } finally {

@@ -24,9 +24,7 @@ _devDependencies, never shipped. Source: `package-lock.json`._
 | ISC | 7 |
 | MIT | 162 |
 | MPL-2.0 | 12 |
-| (not declared) | 1 |
-
-Not declared: @penpot/plugin-types@1.7.0. Packages without a declared licence need a maintainer decision before any redistribution of them; they are not part of the shipped bundle.
+| MPL-2.0 (licence file; no metadata) | 1 |
 
 ## Compatibility environment, baseline
 
@@ -76,4 +74,10 @@ _separate package, not part of the plugin. Source: `examples/inventory-app/packa
 | ISC | 15 |
 | MIT | 339 |
 | MPL-2.0 | 12 |
+
+## Licence evidence beyond package metadata
+
+Recorded in `scripts/license-evidence.json` after inspecting the published archive. When the package is installed, the script checks the archive integrity against the lockfile and the licence file against the recorded SHA-256.
+
+- **@penpot/plugin-types@1.7.0**: MPL-2.0. LICENSE file in the published npm archive (Mozilla Public License Version 2.0, full text including Exhibits A and B); package.json declares no "license" field. Licence file SHA-256 `5f6ffaee9f6b91edeceb058d3a37279c64406c7d2685d9d5fb1903d7f04e9288`. Archive integrity `sha512-2NLqTzsKlNkNfdwGP4Dp40G8zBUbOhj/uk2ba2xtQitNZrp+SehR1+2YnHYwgqjl9JY/1QQL1oY+kC2gbHa1Pw==`. Shipped in the plugin: no. Type declarations only (index.d.ts), used at compile time; erased from the bundle. Source headers carry no licence notice. The upstream repository was not consulted from the authoring environment.
 

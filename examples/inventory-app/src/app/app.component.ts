@@ -10,6 +10,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       <nav aria-label="Main">
         <a routerLink="/overview" routerLinkActive="active">Overview</a>
         <a routerLink="/manage" routerLinkActive="active">Manage</a>
+        <a routerLink="/form" routerLinkActive="active">Form</a>
       </nav>
     </header>
     <main class="page"><router-outlet /></main>

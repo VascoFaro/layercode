@@ -86,6 +86,12 @@ export interface IntegrationConfig {
   serviceMethod: string;
   /** Emit deterministic mock rows (and a mock service for generated-service). */
   mocks: boolean;
+  /**
+   * Module that exports the shared `API_BASE_URL` token (generated-service). Empty: a local
+   * `api-config.ts` is generated. Set it (for example `../shared/api-config`) when several
+   * generated components live in one application, so that they all use one token.
+   */
+  apiConfigImport: string;
   /** Visible, configurable state labels. */
   labels: { loading: string; empty: string; error: string; retry: string };
 }
@@ -97,6 +103,7 @@ export const DEFAULT_INTEGRATION: IntegrationConfig = {
   serviceImport: '',
   serviceMethod: '',
   mocks: true,
+  apiConfigImport: '',
   labels: {
     loading: 'Loading…',
     empty: 'Nothing to show',
@@ -367,6 +374,7 @@ function parseIntegration(
     'serviceMethod',
     'mocks',
     'labels',
+    'apiConfigImport',
   ]);
   for (const k of Object.keys(raw))
     if (!known.has(k)) errors.push(`integration.${k} is not a known setting.`);
@@ -410,6 +418,12 @@ function parseIntegration(
     if (typeof from === 'string' && (from === '' || isImportAllowed(from, policy)))
       out.serviceImport = from;
     else errors.push('integration.serviceImport is rejected by the import policy.');
+  }
+  const shared = raw['apiConfigImport'];
+  if (shared !== undefined) {
+    if (typeof shared === 'string' && (shared === '' || isImportAllowed(shared, policy)))
+      out.apiConfigImport = shared;
+    else errors.push('integration.apiConfigImport is rejected by the import policy.');
   }
   if (raw['labels'] !== undefined) {
     if (!isPlainObject(raw['labels'])) errors.push('integration.labels must be an object.');

@@ -10,6 +10,6 @@ export const STOCK_MOCK_ROWS: readonly Stock[] = [
 /** Deterministic stand-in for the generated API service; provide it with `useClass` in tests or demos. */
 export class InventoryMockApiService {
   listStock(): Observable<StockPage> {
-    return of({ items: STOCK_MOCK_ROWS, total: 1 });
+    return of({ items: STOCK_MOCK_ROWS, total: STOCK_MOCK_ROWS.length });
   }
 }

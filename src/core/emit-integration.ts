@@ -121,7 +121,7 @@ export function emitApiService(
   );
   L.add(0, importLine(['Injectable', 'inject'], '@angular/core', Q));
   L.add(0, importLine(['Observable'], 'rxjs', Q));
-  L.add(0, importLine(['API_BASE_URL'], './api-config', Q));
+  L.add(0, importLine(['API_BASE_URL'], config.integration.apiConfigImport || './api-config', Q));
   if (usedModels.size > 0) L.add(0, importLine([...usedModels], './models', Q));
   L.add(0);
   L.add(0, "@Injectable({ providedIn: 'root' })".replace(/'/g, q));
@@ -269,6 +269,23 @@ export function emitApiConfig(config: GeneratorConfig): string {
 }
 
 /** A typed response literal: the rows property holds the mock rows, other required fields get mock values. */
+/**
+ * Paging fields of a wrapped list response must agree with the mock rows: a total or count is the
+ * number of rows, a page number is the first page and a page size covers all rows. Other numbers
+ * keep their ordinary sample value.
+ */
+export function pagingExpr(name: string, type: TypeRef, rowsName: string): string | null {
+  if (type.kind !== 'number') return null;
+  const n = name.toLowerCase().replace(/[^a-z]/g, '');
+  if (/^(total|count|totalcount|totalitems|totalelements|totalresults|itemcount|length)$/.test(n))
+    return `${rowsName}.length`;
+  if (/^(pagesize|perpage|limit|size)$/.test(n)) return `${rowsName}.length`;
+  if (/^(page|pagenumber|currentpage)$/.test(n)) return '1';
+  if (/^(totalpages|pagecount|pages)$/.test(n)) return '1';
+  if (/^(offset|skip|start)$/.test(n)) return '0';
+  return null;
+}
+
 function responseExpr(
   contract: Contract,
   response: TypeRef,
@@ -280,7 +297,7 @@ function responseExpr(
     .filter((p) => p.required || p.name === rowsProperty)
     .map((p) => {
       const key = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(p.name) ? p.name : tsString(p.name);
-      return `${key}: ${p.name === rowsProperty ? rowsName : mockExpr(contract, p.type, 1, p.name, 1)}`;
+      return `${key}: ${p.name === rowsProperty ? rowsName : (pagingExpr(p.name, p.type, rowsName) ?? mockExpr(contract, p.type, 1, p.name, 1))}`;
     });
   return `{ ${parts.join(', ')} }`;
 }
@@ -682,13 +699,14 @@ export function emitIntegration(
       );
     wrapped = rs.property;
     const svc = emitApiService(contract, names, config);
-    result.files.push(
-      {
+    if (config.integration.apiConfigImport === '')
+      result.files.push({
         path: 'api-config.ts',
         content: emitApiConfig(config),
         language: 'typescript',
         role: 'integration',
-      },
+      });
+    result.files.push(
       {
         path: `${names.block}-api.service.ts`,
         content: svc.content,

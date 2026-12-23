@@ -1,5 +1,6 @@
 // Writes docs/license-inventory.md from the lockfiles (declared licence strings only; no licence is assigned).
 // `--check` fails when the committed file is out of date.
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,10 @@ const SETS = [
     'separate package, not part of the plugin',
   ],
 ];
+// Packages whose npm metadata lacks a licence string but whose archive carries a licence file.
+// Each entry was inspected by hand; when the package is installed its licence file hash is verified.
+const EVIDENCE = JSON.parse(readFileSync(join(root, 'scripts/license-evidence.json'), 'utf8'));
+const verified = [];
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 let md = `# Licence inventory
 
@@ -48,8 +53,26 @@ for (const [title, file, note] of SETS) {
   for (const [key, meta] of Object.entries(lock.packages ?? {})) {
     if (key === '') continue;
     total += 1;
-    const lic = typeof meta.license === 'string' ? meta.license : meta.license?.type;
-    if (!lic) unknown.push(`${key.replace(/^.*node_modules\//, '')}@${meta.version}`);
+    const declared = typeof meta.license === 'string' ? meta.license : meta.license?.type;
+    const id = `${key.replace(/^.*node_modules\//, '')}@${meta.version}`;
+    const ev = declared ? undefined : EVIDENCE[id];
+    if (ev && ev.integrity !== meta.integrity) {
+      console.error(`Licence evidence for ${id} was recorded for a different archive (integrity differs).`);
+      process.exit(1);
+    }
+    if (ev) {
+      const file = join(dirname(path), key, ev.licenseFile);
+      if (existsSync(file)) {
+        const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+        if (hash !== ev.licenseFileSha256) {
+          console.error(`Licence file of ${id} does not match the recorded evidence.`);
+          process.exit(1);
+        }
+      }
+      if (!verified.includes(id)) verified.push(id);
+    }
+    const lic = declared ?? (ev ? `${ev.license} (licence file; no metadata)` : undefined);
+    if (!lic) unknown.push(id);
     else counts.set(lic, (counts.get(lic) ?? 0) + 1);
   }
   md += `${total} packages.\n\n| Declared licence | Packages |\n| --- | ---: |\n`;
@@ -59,6 +82,12 @@ for (const [title, file, note] of SETS) {
   if (unknown.length > 0)
     md += `Not declared: ${unknown.sort(cmp).join(', ')}. Packages without a declared licence need a maintainer decision before any redistribution of them; they are not part of the shipped bundle.\n\n`;
 }
+md += `## Licence evidence beyond package metadata\n\nRecorded in \`scripts/license-evidence.json\` after inspecting the published archive. When the package is installed, the script checks the archive integrity against the lockfile and the licence file against the recorded SHA-256.\n\n`;
+for (const id of verified.sort(cmp)) {
+  const ev = EVIDENCE[id];
+  md += `- **${id}**: ${ev.license}. ${ev.evidence}. Licence file SHA-256 \`${ev.licenseFileSha256}\`. Archive integrity \`${ev.integrity}\`. Shipped in the plugin: ${ev.shipped ? 'yes' : 'no'}. ${ev.note}\n`;
+}
+md += '\n';
 const out = join(root, 'docs/license-inventory.md');
 if (process.argv.includes('--check')) {
   if (!existsSync(out) || readFileSync(out, 'utf8') !== md) {

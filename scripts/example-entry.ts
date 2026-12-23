@@ -39,3 +39,24 @@ configuration, and (for a demo without a backend) provide the mock service in pl
     { path: 'README.md', content: readme },
   ];
 }
+
+/**
+ * Files of the runnable example application's generated folder: the bound inventory list (with
+ * container, service and mocks) and an independently generated sign-in form, both standalone.
+ * Specs, module files, manifests and empty files are left out of the application.
+ */
+export function exampleAppFiles(): { path: string; content: string }[] {
+  const signIn = generate({
+    document: fixtures['login-form']!(),
+    config: { ...DEFAULT_CONFIG, architecture: 'standalone', reactiveForms: true },
+    componentName: 'sign-in',
+  });
+  const keep = (p: string, content: string): boolean =>
+    !/\.spec\.ts$|manifest\.json$|README\.md$|\.module\.ts$/.test(p) && content.length > 0;
+  return [
+    ...exampleFiles('standalone'),
+    ...signIn.files.map((f) => ({ path: f.path, content: f.content })),
+  ]
+    .filter((f) => keep(f.path, f.content))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}

@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, parseConfig } from '../src/core/config';
 import { generate } from '../src/core/generate';
 import { importOpenApi } from '../src/core/openapi';
 import { mockExpr } from '../src/core/mock';
+import { pagingExpr } from '../src/core/emit-integration';
 import { BOUND_SPEC, boundConfig } from './bound';
 import { fixtures } from './fixtures';
 
@@ -35,6 +36,44 @@ describe('integration strategies', () => {
     expect(file(g, 'inventory-mock.ts')).toContain('STOCK_MOCK_ROWS');
     expect(file(g, 'api.service.spec.ts')).toContain('HttpTestingController');
     expect(file(g, 'inventory.module.ts')).toContain('InventoryContainerComponent');
+  });
+
+  it('mock paging fields agree with the mock rows (regression: three rows reported a total of 1)', () => {
+    const g = generate({
+      document: doc(),
+      config: cfg({ strategy: 'generated-service', operation: 'listStock' }),
+    });
+    const mock = file(g, 'inventory-mock.ts');
+    expect(mock).toContain('return of({ items: STOCK_MOCK_ROWS, total: STOCK_MOCK_ROWS.length });');
+    expect(mock).not.toMatch(/total: \d/);
+  });
+
+  it('can import a shared API_BASE_URL token instead of generating api-config.ts', () => {
+    const g = generate({
+      document: doc(),
+      config: cfg({
+        strategy: 'generated-service',
+        operation: 'listStock',
+        apiConfigImport: '../shared/api-config',
+      }),
+    });
+    expect(g.files.some((f) => f.path === 'api-config.ts')).toBe(false);
+    expect(file(g, 'api.service.ts')).toContain(
+      "import { API_BASE_URL } from '../shared/api-config';",
+    );
+    const local = generate({
+      document: doc(),
+      config: cfg({ strategy: 'generated-service', operation: 'listStock' }),
+    });
+    expect(local.files.some((f) => f.path === 'api-config.ts')).toBe(true);
+    expect(file(local, 'api.service.ts')).toContain("from './api-config';");
+  });
+
+  it('rejects a shared token import outside the import policy', () => {
+    for (const bad of ['https://example.com/x', '../../../a/../b', 'javascript:x'])
+      expect(
+        parseConfig({ ...DEFAULT_CONFIG, integration: { apiConfigImport: bad } }).errors.join(' '),
+      ).toMatch(/apiConfigImport/);
   });
 
   it('is deterministic', () => {
@@ -147,5 +186,22 @@ describe('mocks', () => {
       "'2024-01-03T00:00:00.000Z'",
     );
     expect(mockExpr(contract, { kind: 'number', integer: false }, 1)).toBe('1.5');
+  });
+});
+
+describe('mock paging values', () => {
+  const n = { kind: 'number', integer: true } as const;
+  it('derives counts, page numbers and offsets from the rows for common field names', () => {
+    expect(pagingExpr('total', n, 'ROWS')).toBe('ROWS.length');
+    expect(pagingExpr('totalCount', n, 'ROWS')).toBe('ROWS.length');
+    expect(pagingExpr('total_elements', n, 'ROWS')).toBe('ROWS.length');
+    expect(pagingExpr('pageSize', n, 'ROWS')).toBe('ROWS.length');
+    expect(pagingExpr('page', n, 'ROWS')).toBe('1');
+    expect(pagingExpr('totalPages', n, 'ROWS')).toBe('1');
+    expect(pagingExpr('offset', n, 'ROWS')).toBe('0');
+  });
+  it('leaves other numbers and non-numeric fields alone', () => {
+    expect(pagingExpr('version', n, 'ROWS')).toBeNull();
+    expect(pagingExpr('total', { kind: 'string' }, 'ROWS')).toBeNull();
   });
 });
