@@ -1,4 +1,4 @@
-// Builds a release candidate package under release/: plugin zip, source archive, SBOMs, checksums, manifest.
+// Builds the release candidate package under release/: plugin, source, example app, docs and security-review archives, SBOMs, compat inventory, reproducibility record and SHA256SUMS.
 // It never publishes anything.
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
@@ -61,6 +61,42 @@ run('git', [
   'HEAD',
 ]);
 
+// Complete source as a zip as well (git archive stamps every entry with the commit time: reproducible).
+run('git', [
+  'archive',
+  '--format=zip',
+  `--prefix=${name}-src/`,
+  '-o',
+  join(rel, `${name}-source.zip`),
+  'HEAD',
+]);
+
+// Runnable example application (sources only, no node_modules or build output).
+run('git', [
+  'archive',
+  '--format=zip',
+  `--prefix=${name}-example-app/`,
+  '-o',
+  join(rel, `${name}-example-app.zip`),
+  'HEAD:examples/inventory-app',
+]);
+
+// Deployment and documentation pack.
+run('git', [
+  'archive',
+  '--format=zip',
+  `--prefix=${name}-docs/`,
+  '-o',
+  join(rel, `${name}-deployment-docs.zip`),
+  'HEAD',
+  'docs',
+  'README.md',
+  'CHANGELOG.md',
+  'ROADMAP.md',
+  'SECURITY.md',
+  'THIRD_PARTY_NOTICES.md',
+]);
+
 // Example generated output (deterministic, produced by the generator itself).
 const exampleOut = join(root, 'coverage', 'example-entry.mjs');
 await build({
@@ -98,6 +134,9 @@ const secDocs = [
   'docs/validation-results.md',
   'docs/penpot-compatibility.md',
   'THIRD_PARTY_NOTICES.md',
+  'docs/security-review-summary.md',
+  'docs/license-inventory.md',
+  'docs/reproducibility.md',
 ];
 const secNames = [];
 for (const d of secDocs) {
@@ -125,7 +164,34 @@ const sbom = (file, extra) =>
     ]),
   );
 sbom(`${name}-sbom-runtime.cdx.json`, ['--omit', 'dev']);
-sbom(`${name}-sbom-dev.cdx.json`, []);
+sbom(`${name}-sbom-build-environment.cdx.json`, []);
+
+// Inventory of the test-only compatibility environments and the example application (never shipped
+// inside the plugin): name, version and integrity of every locked package.
+const inventory = {};
+for (const dir of ['compat/angular', 'compat/angular-current', 'examples/inventory-app']) {
+  const lock = JSON.parse(readFileSync(join(root, dir, 'package-lock.json'), 'utf8'));
+  inventory[dir] = Object.entries(lock.packages)
+    .filter(([key]) => key !== '')
+    .map(([key, m]) => ({
+      name: key.replace(/^.*node_modules\//, ''),
+      version: m.version,
+      license: typeof m.license === 'string' ? m.license : null,
+      integrity: m.integrity ?? null,
+      dev: m.dev === true,
+    }))
+    .sort((a, b) => (a.name + a.version < b.name + b.version ? -1 : 1));
+}
+writeFileSync(
+  join(rel, `${name}-compat-inventory.json`),
+  JSON.stringify(inventory, null, 2) + '\n',
+);
+
+// Reproducibility: an independent clean build must match this tree's dist/ byte for byte.
+if (!process.env.LAYERCODE_SKIP_REPRO) {
+  const repro = run('node', ['scripts/repro-check.mjs']).toString();
+  writeFileSync(join(rel, `${name}-reproducibility.txt`), repro);
+}
 
 // Checksums.
 const lines = readdirSync(rel)

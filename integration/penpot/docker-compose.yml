@@ -42,7 +42,7 @@ services:
     environment:
       <<: [*flags, *uri]
       # Hosts without IPv6 (some containers and VMs) make nginx abort on the default directive.
-      PENPOT_IPV6_LISTEN_DIRECTIVE: "# IPv6 listener disabled"
+      PENPOT_IPV6_LISTEN_DIRECTIVE: '# IPv6 listener disabled'
 
   penpot-backend:
     image: 'penpotapp/backend:${PENPOT_VERSION:?set PENPOT_VERSION to a released Penpot tag}'
