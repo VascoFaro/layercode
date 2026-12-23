@@ -1,5 +1,100 @@
 # Validation results
 
+Every report states its version, commit, environment, date, result and limitations. Current results come first; older iterations are kept below as history. Raw machine reports of the real-Penpot runs are in `docs/evidence/`. Nothing here is simulated unless it says so.
+
+## 1.0.0 (current)
+
+### Static checks, unit, snapshot and browser tests, generated Angular code
+
+- **Command:** `REQUIRE_BROWSER=1 npm run validate`
+- **Version / commit:** 1.0.0, tree of `40ac71f` (validated immediately before that commit; the commit added no code beyond what was validated).
+- **Environment:** development container, Linux, Node 22.24.0, Chromium 159 (`/opt/pw-browsers`).
+- **Date:** 2026-12-23.
+
+| Check                                                                      | Result                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typecheck, lint (including the new determinism and layering rules), format | pass                                                                                                                                                                                |
+| Tests with coverage                                                        | **367 tests in 21 files passed**, including 19 Chromium UI tests. Coverage: statements 92.13%, branches 85.01%, functions 95.84%, lines 94.78% (thresholds 90/80/90/90, unchanged). |
+| Generated Angular code, baseline environment                               | 134 cases: Sass, strict `ngc`, 242/242 generated specs, 134/134 strict-CSP renders, 0 network requests                                                                              |
+| Generated Angular code, current environment                                | same: 134 cases, 242/242 specs, 134/134 renders, 0 network requests                                                                                                                 |
+| Default output on the current environment                                  | same                                                                                                                                                                                |
+| Example application                                                        | generated files in sync; production build; 18 behaviour checks pass in Chromium (including the second generated component), no console errors, no non-local requests                |
+| Licence inventory                                                          | up to date. `@penpot/plugin-types` evidence (archive integrity and licence-file hash) verified.                                                                                     |
+| build, `verify:dist`                                                       | pass: 8 files, permissions `["content:read"]`                                                                                                                                       |
+| `npm audit`                                                                | toolchain 0, current Angular environment 0, example application 0. The baseline environment has 8 known advisories and is not shipped (`docs/security-review-summary.md`, R4).      |
+
+**Limitations:** Chromium only. The two Angular environments are pinned; other majors are inferred.
+
+### Real Penpot
+
+See `docs/penpot-compatibility.md` for what each scenario checks, and `docs/offline-verification.md` for the evidence levels.
+
+All runs used Chromium 159 (headless, through Playwright), on a Linux development container with Docker Compose. The image digests are in `docs/penpot-compatibility.md`.
+
+| Run                                                                                                                           | Version / commit                                                                                | Penpot | Date (UTC)       | Result                                       | Report                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------ | ---------------- | -------------------------------------------- | ------------------------------------------------------- |
+| Host mode: `penpot.sh test` (main, multi-user, pop-up-blocked, browser-level offline with reinstall, Penpot restart)          | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:32 | **37 of 37 passed**                          | `docs/evidence/penpot-2.18-host.json`                   |
+| Network-isolated: `penpot.sh isolated-test`, first pass (main, multi-user, pop-up-blocked)                                    | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:26 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated.json`               |
+| Network-isolated, second pass after restarting Penpot's backend and frontend (new accounts, new browser, reinstall; 5 cycles) | 1.0.0 / `40ac71f`                                                                               | 2.18.7 | 2026-12-23 11:29 | **27 of 27 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated-after-restart.json` |
+| Host mode: `penpot.sh test`                                                                                                   | 1.0.0 / working tree on `b995e21` with the code changes later committed as `40ac71f` (see note) | 2.20.0 | 2026-12-23 11:11 | **37 of 37 passed**                          | `docs/evidence/penpot-2.20.0-host.json`                 |
+
+Selected observations:
+
+- **50 open/close cycles:** no plugin frame left in any run. Heap change: 2.18 host 125.4 → 126.9 MiB, 2.18 isolated 125.4 → 127.1 MiB, 2.20 190.6 → 191.1 MiB. After the cycles there is exactly one update per selection change.
+- **Network:** the plugin host received requests only for the seven runtime files. In the isolated runs, nginx logged 446 requests, all for those files, none with an error status.
+  - **External:** no external request was made by the plugin or by Penpot in any pass.
+  - **Before the isolated run:** external DNS did not resolve and a direct connection failed (`ENETUNREACH`).
+  - **Egress counter:** **0 packets** tried to leave the network.
+  - **Server side:** Penpot's logs show only the expected connection-refused lines while the backend restarted.
+- **Pop-up blocker on, new windows blocked:** Chromium still let the click-initiated download pop-ups through; 2 downloads arrived. The plugin showed the copy-fallback note, and Copy all produced every file.
+- **Permission prompt:** "Read the content of files that users have access to" only.
+
+**Note on the 2.20.0 run:** it was made before the report recorded uncommitted trees. At that time the working tree held the source changes committed in `40ac71f`; the later changes before that commit touched only documentation, deployment configuration and test tooling.
+
+**Limitations:**
+
+- Chromium only, and one container host.
+- Synthetic designs built by the helper plugin, not organisation designs.
+- No evidence at level 4 (the deploying organisation's own environment).
+- Penpot behaviour beyond the scenarios was not examined.
+
+### Release package
+
+Recorded in the next revision of this file, after the package was built twice from the commit that adds the evidence above.
+
+### Independent audit
+
+A separate reviewing agent audited the tree read-only from six perspectives: Angular developer, frontend architect, security engineer, Penpot plugin maintainer, system administrator and maintainer.
+
+**Fixed, with regression tests where applicable:**
+
+- Nested paging totals in mocks.
+- Locale-dependent sorting (now lint-enforced).
+- Two plugin-controller lifecycle gaps.
+- Message count validation.
+- ZIP case and Windows-name rules.
+- Missing `frame-ancestors`.
+- The isolated run's host-rule handling, and an isolation probe that could not fail.
+- Missing server configurations in the deployment-docs archive.
+- A missing offline-verification document.
+- Stale and contradictory README and documentation claims.
+- A real person's name in a fixture.
+
+**Classified, not fixed** (`docs/known-limitations.md`):
+
+- Native table markup and per-row accessible names in generated output.
+- Nested `<main>` in screen mode.
+- Dialog labelling.
+- Repeated heading levels.
+- Long derived ids.
+- Placeholder images.
+
+## History
+
+Older iterations, kept unchanged as a record. Statements in them describe the state at that time.
+
+### 0.1.0-rc.2
+
 Results of `REQUIRE_BROWSER=1 npm run validate` in the development container (Node 22.24.0, Linux, system Chromium) for version 0.1.0-rc.2. Nothing below is simulated unless listed under "Simulated or not verified".
 
 | Check                                                               | Result                                                                                                                                                                            |
@@ -16,36 +111,36 @@ Results of `REQUIRE_BROWSER=1 npm run validate` in the development container (No
 | `npm audit` in `compat/angular-current`                             | 0 vulnerabilities                                                                                                                                                                 |
 | `npm run release`                                                   | plugin zip, source archive, CycloneDX SBOMs and `SHA256SUMS`; the runtime SBOM lists no components                                                                                |
 
-## Continuous integration
+### Continuous integration
 
 The GitHub Actions workflow has run on GitHub. For commit `53423ca` on `main`, all 8 jobs passed: typecheck/lint/format, unit and snapshot tests with coverage, browser tests (Google Chrome on the runner), the three generated-Angular-code jobs (baseline, current, default output on current), dependency audit, and the release-candidate package. The baseline environment's audit step is advisory (see below). An earlier run failed in the browser tests because one test read asynchronous `postMessage` traffic too early; the test now waits for delivery.
 
-## Detection evidence
+### Detection evidence
 
 - The strict-render check found a real template injection on its first run: hostile design text was evaluated by the generated component (CSP `unsafe-eval` violation inside the component template). Fixed; the same check now compares the hostile text in the DOM character for character.
 - An independent review fuzzed the template escapers with 20,000 random and 37 hand-written strings through Angular's own template parser (both versions) and confirmed that only plain text and string-literal interpolations or bindings come out. It also reported three non-security bugs (type names clashing with Angular imports, mapped outputs clashing with members, a named token rebinding a colour variable), all fixed with regression tests.
 - `ngc` was shown to fail on an injected invalid binding, so the compile step does detect template errors.
 
-## Known audit findings
+### Known audit findings
 
 `npm audit` in `compat/angular` (Angular 18 baseline test harness, never shipped) reports 8 advisories (1 low, 4 moderate, 3 high) in Angular 18 packages and `@babel/core` that are fixed only in later majors. See dependency-policy.md.
 
-## Simulated or not verified
+### Simulated or not verified (at 0.1.0-rc.2; superseded by the real-Penpot runs above)
 
 - Penpot itself: simulated by a fake host in `tests/plugin.test.ts`; screenshots are in preview mode. The manual procedure in testing.md has not been performed.
 - Angular majors 19–21 were not compiled separately.
 
-## M17-M22 evidence (this iteration)
+### M17-M22 evidence
 
 - 299 unit tests pass; eslint, prettier and tsc are clean.
 - `compat` on Angular 18.2 and 22.3: 122 cases, 170 specs, 122 strict renders each pass, 0 network requests. The cases include contract-bound lists with `models.ts`.
 - Real Penpot: **not verified**. An isolated Penpot could not be started because container image pulls were refused (Docker Hub rate limit; mirror host blocked by the network policy).
 
-## Final run for 0.1.0-rc.3
+### Final run for 0.1.0-rc.3
 
 `REQUIRE_BROWSER=1 npm run validate`: typecheck, lint, format, tests with coverage (338 tests including 15 browser tests; statements 92.09%, branches 84.98%), compat on both Angular environments (134 cases, 242 specs, 134 strict renders each, 0 network requests), default output on the current environment, build, verify:dist and both npm audits all pass. The `--major 18` run on the current environment also passes. Coverage is lower than the previous candidate because the new UI panel and integration emitters are covered mainly by compat and browser tests.
 
-## Final completion iteration (1.0.0-rc.1)
+### Final completion iteration (1.0.0-rc.1)
 
 Real Penpot 2.18 (self-hosted with `integration/penpot/docker-compose.yml`, headless Chromium through Playwright), `npm run penpot:e2e`: 14 scenarios online and 14 offline (every non-local request aborted), all passing in the final run. The first runs found and led to the fix of the download defect (see `docs/penpot-compatibility.md`). **Real vs simulated:** these runs use a real Penpot and a real plugin iframe; the "offline" pass simulates a machine without Internet at the browser level and is not a test of an air-gapped network. Not verified: other Penpot versions, Penpot restart, listener clean-up, real designs beyond the synthetic one.
 
