@@ -60,6 +60,8 @@ export function indentUnit(config: Pick<GeneratorConfig, 'indent'>): string {
 
 function attrToString(a: ViewAttr, tag: string): string {
   if (!ATTR_NAME.test(a.name)) throw new Error(`Unsafe attribute name: ${a.name}`);
+  // Event handler attributes would run text as script in the browser.
+  if (/^on/i.test(a.name)) throw new Error(`Unsafe attribute name: ${a.name}`);
   if (a.value === null) return a.name;
   if (a.kind === 'binding') {
     const target = a.name.replace(/^[[(]|[\])]$/g, '');
