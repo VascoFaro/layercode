@@ -29,7 +29,7 @@ The runtime is eight static files served from an internal web server.
    - Licence inventory of every build-time package.
    - Evidence for packages without licence metadata (`license-evidence.json`).
    - Third-party notices.
-   - The licensing recommendation for LayerCode itself (no licence is applied yet).
+   - LayerCode's licence (`LICENSE`, MIT), the Generated Code Permission (`GENERATED_CODE.md`) and the licensing decision record (`licensing.md`). `LICENSE` and `GENERATED_CODE.md` are also at the top level of this folder.
 5. **`sbom/`.** CycloneDX SBOMs for the runtime (no components) and for the build environment, plus the inventory of the test-only Angular compatibility environments and the example application.
 6. **`deployment/`.** Installation guide (files, supported Penpot versions, permissions, hosting, install, configuration, verification, troubleshooting, rollback, removal), plus the nginx and IIS configurations and the Penpot air-gap override.
 7. **`documentation/`.** All project documentation, including the compatibility matrix (`penpot-compatibility.md`, `angular-compatibility.md`) and the known limitations (`known-limitations.md`).

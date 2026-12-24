@@ -2,7 +2,14 @@
 
 ## 1.0.0 — not published
 
-Technical release. Organisational approval, licence choice and site acceptance are separate decisions (`docs/validation-results.md`, `docs/licensing-recommendation.md`).
+Technical release, licensed under the MIT License. Organisational approval and site acceptance are separate decisions (`docs/validation-results.md`).
+
+**Licensing**
+
+- LayerCode is licensed under the MIT License (`LICENSE`, `Copyright (c) 2026 Vasco Faro`); `package.json` declares `"license": "MIT"` and stays `"private": true`. This replaces the earlier Apache-2.0 recommendation.
+- `GENERATED_CODE.md`: generated Angular output may be used in private, proprietary and commercial applications without attributing LayerCode.
+- `LICENSE` ships in the runtime plugin archive; `LICENSE`, `GENERATED_CODE.md` and `THIRD_PARTY_NOTICES.md` ship in the source, security-review, deployment-docs and review packages. The bundled `plugin.js` and `ui.js` carry a one-line MIT banner. The SBOMs record MIT for LayerCode, and the release and inventory scripts fail if the declarations disagree.
+- `docs/licensing-recommendation.md` became the decision record `docs/licensing.md`.
 
 **Fixes**
 
@@ -40,7 +47,7 @@ Technical release. Organisational approval, licence choice and site acceptance a
 - `docs/offline-verification.md`, with four evidence levels and an administrator checklist.
 - `docs/local-acceptance-guide.md`: Linux and Windows steps for a local self-hosted Penpot with networking disabled, clean browser profiles, two users, restricted pop-ups, server restarts and Angular compilation. Also `integration/penpot/docker-compose.airgap.yml`.
 - Air-gap override for the Penpot frontend: `integration/penpot/airgap`.
-- `docs/licensing-recommendation.md`. No licence is applied.
+- Licensing recommendation (since superseded by the MIT decision, `docs/licensing.md`).
 - Consolidated review package `LayerCode-Review/` (`*-review-package.zip`). The deployment-docs zip now contains the server configurations.
 - The licence inventory records file-level evidence for `@penpot/plugin-types` (MPL-2.0 text in the archive, verified integrity and hash). It fails if that evidence changes.
 

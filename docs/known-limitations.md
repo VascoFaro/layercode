@@ -41,4 +41,4 @@ The verification status of each claim is in `docs/validation-results.md`.
 - Penpot design-token API mapped to generated design tokens. Applied colour tokens are already named in the styles.
 - Asset and SVG export, if Penpot export APIs can be used without widening permissions.
 - Generated output compiled against further Angular majors; only the two pinned environments are exercised (see `docs/angular-compatibility.md`).
-- No licence has been selected (owner decision; see `docs/licensing-recommendation.md`).
+- `@penpot/plugin-types` (development only, MPL-2.0) has no licence metadata; its licence evidence is the text in its archive, to be confirmed by legal review (`docs/licensing.md`).

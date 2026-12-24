@@ -19,11 +19,11 @@ Offline Penpot plugin: selection → versioned IR → deterministic Angular sour
 
 ## Rules that must not be broken
 
-1. Everything written in English; generic neutral examples only; no organisation, customer or personal references.
+1. Everything written in English; generic neutral examples only; no organisation, customer or personal references. The single exception is the copyright line `Copyright (c) 2026 Vasco Faro` in `LICENSE` and the places that reproduce it (bundle banner, licensing docs), decided by the maintainer.
 2. README never states Angular version numbers; versions live in docs, manifests and tests.
 3. Design text and names are untrusted: always pass through `src/core/security.ts` escapers/validators. Remember Angular decodes HTML entities before parsing templates: entity-escaped braces are NOT safe; use the escapers. No `innerHTML`, `eval`, `fetch`, storage, remote URLs (enforced by tests and ESLint).
 4. Output must be deterministic: sorted keys, no timestamps, no randomness.
 5. Permissions stay `content:read` unless documented in `docs/security-model.md`.
 6. Never weaken or delete tests to get green; never claim validation without evidence in `docs/validation-results.md`.
-7. Do not add a licence file without maintainer decision; no paid or cloud dependencies; pin versions and keep lockfiles.
+7. LayerCode is licensed under the MIT License (`LICENSE`, decided by the maintainer); generated output is covered by `GENERATED_CODE.md`. Do not change either, or relicense third-party material, without maintainer authorisation. No paid or cloud dependencies; pin versions and keep lockfiles.
 8. Penpot is not runnable in CI here: adapter behaviour is tested with a fake host only. Be explicit about that.

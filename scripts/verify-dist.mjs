@@ -2,19 +2,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LEGAL_BANNER, RUNTIME_FILES } from './package-contents.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
-const expected = [
-  'VERSION',
-  'icon.png',
-  'icon.svg',
-  'manifest.json',
-  'plugin.js',
-  'ui.css',
-  'ui.html',
-  'ui.js',
-];
+const expected = RUNTIME_FILES;
 const problems = [];
 const actual = readdirSync(dist).sort();
 if (JSON.stringify(actual) !== JSON.stringify(expected))
@@ -39,6 +31,7 @@ for (const f of ['ui.css', 'icon.svg']) {
 }
 for (const f of ['plugin.js', 'ui.js']) {
   const text = readFileSync(join(dist, f), 'utf8');
+  if (!text.startsWith(`${LEGAL_BANNER}\n`)) problems.push(`${f}: missing MIT licence banner`);
   for (const pat of [
     /\beval\s*\(/,
     /new Function\s*\(/,

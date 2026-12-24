@@ -129,4 +129,4 @@ See `docs/installation.md`, `docs/deployment.md` and `docs/offline-verification.
 
 ## 11. Licence
 
-No licence is applied to LayerCode (owner decision). See `docs/licensing-recommendation.md`. Dependency licences are inventoried in `docs/license-inventory.md`: declared strings plus file evidence where metadata is missing. This is not legal advice.
+LayerCode is licensed under the MIT License (`LICENSE`, maintainer decision); generated output is covered by the additional permission in `GENERATED_CODE.md`. The runtime bundle contains no third-party code. See `docs/licensing.md` and `THIRD_PARTY_NOTICES.md`. Dependency licences are inventoried in `docs/license-inventory.md`: declared strings plus file evidence where metadata is missing. This is not legal advice.

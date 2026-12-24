@@ -2,6 +2,7 @@
 import { build } from 'esbuild';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { LEGAL_BANNER } from './package-contents.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 // LAYERCODE_OUT_DIR lets tests build into their own folder (a directory name under the repo).
@@ -21,6 +22,7 @@ const common = {
   sourcemap: false,
   logLevel: 'error',
   charset: 'utf8',
+  banner: { js: LEGAL_BANNER },
 };
 
 await build({

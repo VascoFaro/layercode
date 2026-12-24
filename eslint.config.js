@@ -6,6 +6,7 @@ export default tseslint.config(
     ignores: [
       'dist/**',
       'dist-e2e/**',
+      'dist-license/**',
       'release/**',
       'coverage/**',
       'compat/**',

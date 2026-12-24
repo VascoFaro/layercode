@@ -10,7 +10,7 @@
 
    | File                                                           | Contents                                                          |
    | -------------------------------------------------------------- | ----------------------------------------------------------------- |
-   | `*-plugin.zip`                                                 | the runtime: 8 files                                              |
+   | `*-plugin.zip`                                                 | the runtime: 8 files + `LICENSE`                                  |
    | `*-source.zip`, `*-source.tar.gz`                              | the complete source at HEAD                                       |
    | `*-example-app.zip`                                            | the example Angular application, sources only                     |
    | `*-deployment-docs.zip`                                        | docs, nginx/IIS configurations, Penpot air-gap override           |
@@ -32,4 +32,4 @@ The CI `package` job also uploads the release folder as a workflow artifact (kep
 
 ## Publishing
 
-Publishing is a maintainer action outside this repository's automation: no workflow publishes anything. Choosing a licence is required before any public release (`docs/licensing-recommendation.md`).
+Publishing is a maintainer action outside this repository's automation: no workflow publishes anything. LayerCode is licensed under the MIT License; every archive carries the licence as described in `docs/licensing.md`, and `package.json` stays `"private": true` so nothing is published to npm by accident.

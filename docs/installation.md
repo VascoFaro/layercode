@@ -6,11 +6,11 @@ End users and administrators need **no Node.js, npm, command-line tool, build st
 
 From the release package (see `docs/release-process.md`):
 
-| File                                      | Purpose                                                 |
-| ----------------------------------------- | ------------------------------------------------------- |
-| `layercode-<version>-plugin.zip`          | the runtime: folder `layercode-<version>/` with 8 files |
-| `SHA256SUMS`                              | checksums of every release file                         |
-| `layercode-<version>-deployment-docs.zip` | this guide, server examples (nginx, IIS), checklists    |
+| File                                      | Purpose                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------- |
+| `layercode-<version>-plugin.zip`          | the runtime: folder `layercode-<version>/` with 8 files and `LICENSE` |
+| `SHA256SUMS`                              | checksums of every release file                                       |
+| `layercode-<version>-deployment-docs.zip` | this guide, server examples (nginx, IIS), checklists                  |
 
 The runtime folder contains exactly `manifest.json`, `plugin.js`, `ui.html`, `ui.js`, `ui.css`, `icon.svg`, `icon.png` and `VERSION`, and nothing else.
 

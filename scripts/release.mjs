@@ -15,6 +15,13 @@ import {
 } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  DEPLOYMENT_DOCS_PATHS,
+  REVIEW_LICENSE_FILES,
+  REVIEW_TOP_LEVEL_FILES,
+  SECURITY_REVIEW_DOCS,
+  pluginZipEntries,
+} from './package-contents.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const rel = join(root, 'release');
@@ -42,14 +49,24 @@ run('node', ['scripts/verify-dist.mjs']);
 const stage = join(root, 'coverage', 'stage');
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(join(stage, name), { recursive: true });
-const files = readdirSync(join(root, 'dist')).sort();
-for (const f of files) copyFileSync(join(root, 'dist', f), join(stage, name, f));
+const distFiles = readdirSync(join(root, 'dist')).sort();
+const files = pluginZipEntries(distFiles);
+for (const f of files)
+  copyFileSync(join(root, distFiles.includes(f) ? 'dist' : '.', f), join(stage, name, f));
 for (const f of files) utimesSync(join(stage, name, f), 315532800, 315532800);
 execFileSync(
   'zip',
   ['-X', '-q', join(rel, `${name}-plugin.zip`), ...files.map((f) => `${name}/${f}`)],
   { cwd: stage },
 );
+const zipped = run('unzip', ['-Z1', join(rel, `${name}-plugin.zip`)])
+  .toString()
+  .trim()
+  .split('\n');
+if (JSON.stringify(zipped) !== JSON.stringify(files.map((f) => `${name}/${f}`))) {
+  console.error(`Plugin archive has unexpected entries: ${zipped.join(', ')}`);
+  process.exit(1);
+}
 
 // Source archive of the committed tree (HEAD).
 run('git', [
@@ -92,16 +109,7 @@ run('git', [
   '-o',
   join(rel, `${name}-deployment-docs.zip`),
   'HEAD',
-  'docs',
-  'README.md',
-  'CHANGELOG.md',
-  'ROADMAP.md',
-  'SECURITY.md',
-  'THIRD_PARTY_NOTICES.md',
-  'deploy',
-  'integration/penpot/airgap',
-  'integration/penpot/docker-compose.yml',
-  'integration/penpot/docker-compose.airgap.yml',
+  ...DEPLOYMENT_DOCS_PATHS,
 ]);
 
 // Example generated output (deterministic, produced by the generator itself).
@@ -132,23 +140,7 @@ execFileSync('zip', ['-X', '-q', join(rel, `${name}-example-output.zip`), ...exN
 const secStage = join(root, 'coverage', 'stage-security');
 rmSync(secStage, { recursive: true, force: true });
 mkdirSync(join(secStage, `${name}-security-review`), { recursive: true });
-const secDocs = [
-  'SECURITY.md',
-  'docs/security-model.md',
-  'docs/threat-model.md',
-  'docs/dependency-policy.md',
-  'docs/known-limitations.md',
-  'docs/validation-results.md',
-  'docs/penpot-compatibility.md',
-  'THIRD_PARTY_NOTICES.md',
-  'docs/security-review-summary.md',
-  'docs/license-inventory.md',
-  'docs/licensing-recommendation.md',
-  'docs/reproducibility.md',
-  'docs/offline-verification.md',
-  'docs/installation.md',
-  'docs/deployment.md',
-];
+const secDocs = SECURITY_REVIEW_DOCS;
 const secNames = [];
 for (const d of secDocs) {
   const target = join(secStage, `${name}-security-review`, d.split('/').pop());
@@ -176,6 +168,15 @@ const sbom = (file, extra) =>
   );
 sbom(`${name}-sbom-runtime.cdx.json`, ['--omit', 'dev']);
 sbom(`${name}-sbom-build-environment.cdx.json`, []);
+// Both SBOMs must record LayerCode's own licence (MIT, read by cyclonedx-npm from package.json).
+for (const file of [`${name}-sbom-runtime.cdx.json`, `${name}-sbom-build-environment.cdx.json`]) {
+  const doc = JSON.parse(readFileSync(join(rel, file), 'utf8'));
+  const ids = (doc.metadata?.component?.licenses ?? []).map((l) => l.license?.id ?? l.expression);
+  if (!ids.includes('MIT')) {
+    console.error(`${file}: root component does not record the MIT licence`);
+    process.exit(1);
+  }
+}
 
 // Inventory of the test-only compatibility environments and the example application (never shipped
 // inside the plugin): name, version and integrity of every locked package.
@@ -228,13 +229,8 @@ for (const f of [
   'docs/offline-verification.md',
 ])
   put('security', join(root, f));
-for (const f of [
-  'THIRD_PARTY_NOTICES.md',
-  'docs/license-inventory.md',
-  'docs/licensing-recommendation.md',
-  'scripts/license-evidence.json',
-])
-  put('licenses', join(root, f));
+for (const f of REVIEW_LICENSE_FILES) put('licenses', join(root, f));
+for (const f of REVIEW_TOP_LEVEL_FILES) put('.', join(root, f));
 put('sbom', join(rel, `${name}-sbom-runtime.cdx.json`));
 put('sbom', join(rel, `${name}-sbom-build-environment.cdx.json`));
 put('sbom', join(rel, `${name}-compat-inventory.json`));

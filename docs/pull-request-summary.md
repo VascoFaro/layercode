@@ -4,11 +4,11 @@ Branch `claude/wizardly-maxwell-8224f0` → `main`. Nothing has been merged into
 
 ## Release decision
 
-| Decision                   | Verdict                               | Basis                                                                                                                                                                                                                                                                                            |
-| -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Technical release          | **STABLE (1.0.0)**                    | Every mandatory criterion has evidence in `docs/validation-results.md` (see the table below).                                                                                                                                                                                                    |
-| Security review submission | **READY WITH DOCUMENTED LIMITATIONS** | No critical or high finding is open in the runtime scope. The limitations are stated in `docs/security-review-summary.md` §5 and §7: Chromium only, no site-level (level 4) evidence, no licence chosen, plugin-types licence evidence to be confirmed by legal review, and no penetration test. |
-| Production deployment      | **READY FOR SITE ACCEPTANCE**         | Admin guide, nginx/IIS configurations and an acceptance checklist are provided. What remains is organisational: security approval, the licence decision, and the site's own acceptance run on its network, Penpot and browsers.                                                                  |
+| Decision                   | Verdict                               | Basis                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Technical release          | **STABLE (1.0.0)**                    | Every mandatory criterion has evidence in `docs/validation-results.md` (see the table below).                                                                                                                                                                                 |
+| Security review submission | **READY WITH DOCUMENTED LIMITATIONS** | No critical or high finding is open in the runtime scope. The limitations are stated in `docs/security-review-summary.md` §5 and §7: Chromium only, no site-level (level 4) evidence, plugin-types licence evidence to be confirmed by legal review, and no penetration test. |
+| Production deployment      | **READY FOR SITE ACCEPTANCE**         | Admin guide, nginx/IIS configurations and an acceptance checklist are provided. What remains is organisational: security approval and the site's own acceptance run on its network, Penpot and browsers.                                                                      |
 
 Technical readiness is not organisational approval: this PR claims no certification or approval.
 
@@ -21,7 +21,7 @@ Technical readiness is not organisational approval: this PR claims no certificat
 | Offline                               | Browser-level offline pass; network-isolated run 27/27 + 27/27 with 0 egress packets (`20a6649`)                                              |
 | Export fallback                       | Copy / Copy all / Copy settings; pop-up-blocked pass                                                                                          |
 | No critical/high runtime findings     | Runtime has zero dependencies; audits 0 (toolchain, current env, example app)                                                                 |
-| Accurate licensing                    | Inventory plus verified file evidence; no licence applied                                                                                     |
+| Accurate licensing                    | MIT (`LICENSE`), Generated Code Permission, inventory plus verified file evidence                                                             |
 | Verified archives, reproducible       | Two builds and a fresh clone give identical `SHA256SUMS`; review-package checksums pass                                                       |
 | Admin documentation                   | `docs/installation.md`, `docs/deployment.md`, `docs/offline-verification.md`                                                                  |
 
@@ -76,7 +76,7 @@ Technical readiness is not organisational approval: this PR claims no certificat
 
 - `@penpot/plugin-types` 1.7.0 has no licence metadata. Its archive contains the MPL-2.0 text; integrity and file hash are verified by the inventory script.
 - It is types only and absent from `dist/`.
-- `docs/licensing-recommendation.md` recommends Apache-2.0 subject to owner rights confirmation. **Nothing is applied.**
+- LayerCode is licensed under the MIT License (maintainer decision), with the Generated Code Permission in `GENERATED_CODE.md`; see `docs/licensing.md`.
 
 **Documentation**
 
@@ -97,18 +97,16 @@ Technical readiness is not organisational approval: this PR claims no certificat
 - IIS configuration untested.
 - Native table markup and per-row accessible names in generated code (documented workaround).
 - No penetration test.
-- No licence.
 
 ## Owner decisions
 
-1. Choose and apply a licence. Apache-2.0 is recommended if rights are confirmed.
-2. Have legal confirm the plugin-types evidence.
-3. Approve the security submission.
-4. Approve the site acceptance run and choose the target Penpot version.
-5. Merge into `main` and decide whether, and where, to publish.
+1. Have legal confirm the plugin-types evidence.
+2. Approve the security submission.
+3. Approve the site acceptance run and choose the target Penpot version.
+4. Merge into `main` and decide whether, and where, to publish.
 
 ## Artifacts
 
 `npm ci && npm run release` at this branch's head rebuilds every artifact byte-identically; the procedure is in `docs/release-process.md`. The CI `package` job also uploads `release/` as a workflow artifact, kept for 90 days. **This repository is public**, so that artifact is publicly downloadable. It contains only material derived from the public source.
 
-Runtime archive SHA-256: `bd1b650f349430c0a444d56009817070310af43039de28f1c05bd020d953d607` (identical in the local build and in GitHub Actions). The checksums of every artifact are in `SHA256SUMS` inside the CI artifact `layercode-release`.
+Runtime archive SHA-256 before the MIT licence change: `bd1b650f349430c0a444d56009817070310af43039de28f1c05bd020d953d607` (identical in the local build and in GitHub Actions). The licence change adds `LICENSE` to the archive and a banner to the bundles, so the checksum changes; the current value is in the release's `SHA256SUMS`. The checksums of every artifact are in `SHA256SUMS` inside the CI artifact `layercode-release`.
