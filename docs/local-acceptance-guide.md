@@ -189,7 +189,7 @@ With Node.js 20+, a Chromium at `/opt/pw-browsers` (or `CHROMIUM_PATH`), and the
 
 ```bash
 npm ci
-integration/penpot/penpot.sh test            # host mode: 37 scenarios incl. multi-user, pop-ups blocked, offline, restart
+integration/penpot/penpot.sh test            # host mode: 38 scenarios incl. multi-user, pop-ups blocked, offline, restart
 integration/penpot/penpot.sh isolated-test   # internal network, no route out, egress counter; needs root for iptables
 integration/penpot/penpot.sh clean && integration/penpot/penpot.sh isolated-clean
 ```

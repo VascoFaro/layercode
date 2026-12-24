@@ -2,7 +2,86 @@
 
 Every report states its version, commit, environment, date, result and limitations. Current results come first; older iterations are kept below as history. Raw machine reports of the real-Penpot runs are in `docs/evidence/`. Nothing here is simulated unless it says so.
 
-## 1.0.0 (current)
+## 1.0.0 (current): MIT licence and interaction layer
+
+This section replaces the evidence below for everything the runtime does: the MIT licence banner and the interaction layer changed the runtime, so none of the earlier runtime evidence is reused.
+
+### Static checks, unit, snapshot and browser tests, generated Angular code
+
+- **Command:** `REQUIRE_BROWSER=1 npm run validate`
+- **Version / commit:** 1.0.0. The run used the code of `04216c5`, with the documentation of `37458fd` in the working tree. `37458fd` changes documentation and the real-Penpot test script only.
+- **Environment:** development container, Linux, Node 22.24.0, Chromium 159 (`/opt/pw-browsers`).
+- **Date:** 2026-12-24.
+
+| Check                                                  | Result                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| typecheck, lint, format                                | pass                                                                                                                                                                                                                                                                                             |
+| Tests with coverage                                    | **723 tests in 24 files passed**, including the Chromium UI tests and the new Interactions tab tests. Coverage: statements 91.92%, branches 83.97%, functions 95.60%, lines 93.87% (thresholds 90/80/90/90, unchanged; slightly lower than before because the interaction layer is large).       |
+| Generated Angular code, baseline environment (18.2.14) | 308 cases: Sass, strict `ngc`, 1040/1040 generated specs, 308/308 strict-CSP renders, 0 network requests. The cases include every fixture in functional mode and the interaction fixtures in events and functional mode.                                                                         |
+| Generated Angular code, current environment (22.3.4)   | same: 308 cases, 1040/1040 specs, 308/308 renders, 0 network requests                                                                                                                                                                                                                            |
+| Default (major 18) output on the current environment   | same                                                                                                                                                                                                                                                                                             |
+| Example application                                    | 18 generated files in sync; production build; **26 behaviour checks pass** in Chromium: loading, search, empty state, filters, reset, header sort, paging, selection, confirmation dialog (focus, Escape, confirm), toast, form validation and submit. No console errors, no non-local requests. |
+| Licence inventory                                      | up to date                                                                                                                                                                                                                                                                                       |
+| build, `verify:dist`                                   | pass: 8 files, permissions `["content:read"]`                                                                                                                                                                                                                                                    |
+| `npm audit`                                            | toolchain 0, current Angular environment 0, example application 0                                                                                                                                                                                                                                |
+
+**Limitations:** Chromium only. The two Angular environments are pinned; other majors are inferred. Interaction behaviour is checked by the generated specs, the unit tests and the example application, not in a real Angular application from a third party.
+
+### Real Penpot
+
+The host-mode scenario list now includes **"Interactions tab: functional mode makes the list searchable and paged"**: in the real plugin, it switches the Interactions mode to functional, finds pagination in the generated template, and switches back. The isolated runs include it too. Chromium 159, Linux container, Docker Compose, the image digests in `docs/penpot-compatibility.md`.
+
+| Run                                                                                                    | Commit    | Penpot | Date (UTC)       | Result                                       | Report                                                               |
+| ------------------------------------------------------------------------------------------------------ | --------- | ------ | ---------------- | -------------------------------------------- | -------------------------------------------------------------------- |
+| Host mode: `penpot.sh test`                                                                            | `37458fd` | 2.18.7 | 2026-12-24 09:23 | **38 of 38 passed**                          | `docs/evidence/penpot-2.18-host-interactions.json`                   |
+| Network-isolated: `penpot.sh isolated-test`, first pass                                                | `37458fd` | 2.18.7 | 2026-12-24 09:30 | **28 of 28 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated-interactions.json`               |
+| Network-isolated, second pass after restarting Penpot's backend and frontend (new accounts, reinstall) | `37458fd` | 2.18.7 | 2026-12-24 09:34 | **28 of 28 passed**; 0 non-internal requests | `docs/evidence/penpot-2.18-isolated-after-restart-interactions.json` |
+| Host mode: `penpot.sh test`                                                                            | `37458fd` | 2.20.0 | 2026-12-24 09:37 | **38 of 38 passed**                          | `docs/evidence/penpot-2.20.0-host-interactions.json`                 |
+
+Observations:
+
+- **Open/close cycles:** no plugin frame left in any run. Heap: 2.18 host 125.6 → 127.0 MiB (50 cycles), 2.18 isolated 125.5 → 127.1 MiB (50), after restart 125.3 → 125.6 MiB (5), 2.20 190.7 → 191.3 MiB (50).
+- **Isolation:** before the run, external DNS did not resolve and a direct connection failed (`ENETUNREACH`). The egress counter recorded **0 packets** leaving the network. The plugin host logged 446 requests, all for the seven runtime files, none with an error status.
+- **Permission prompt:** "Read the content of files that users have access to" only.
+
+**Limitations:** as before: Chromium only, one container host, synthetic designs, no evidence in the deploying organisation's own environment.
+
+### Release package
+
+- **Command:** `npm run release`, after `npm ci`.
+- **Version / commit:** 1.0.0 at `37458fd`. Later commits that touch only documentation change the documentation archives, not the runtime archive.
+- **Date:** 2026-12-24.
+
+**Results:**
+
+- **Runtime archive** `layercode-1.0.0-plugin.zip`: the 8 runtime files plus `LICENSE`, fixed timestamps, 480,613 bytes uncompressed (127,786 bytes compressed). No development dependencies, source maps, credentials or temporary files. **SHA-256 `97cf47b361faedc49f3f913316ea0be1e271578f6f3ce6a4f50ce1e6fa76ed49`.**
+- **Runtime bundle reproducibility** (`npm run repro`, inside the release): 8 of 8 files identical between the working tree and a fresh clone built after `npm ci`.
+- **Whole-package reproducibility** (`LAYERCODE_SKIP_REPRO=1` on both sides):
+  - Two consecutive release builds produced identical `SHA256SUMS`.
+  - A release built in a fresh clone of `37458fd` after `npm ci` produced the same `SHA256SUMS` as the working tree.
+- **Defect in the procedure, found again:** a first comparison differed in the build-environment SBOM, and so in the review package that contains it. The working tree's `node_modules` came from an older install that lacked some integrity and development fields. After `npm ci` in the working tree, every checksum matched. Build releases after `npm ci`, as `docs/release-process.md` says.
+- `sha256sum -c SHA256SUMS` passes in `release/`.
+
+**Limitations:** one OS, one Node version, one npm version.
+
+### Independent review of the interaction layer
+
+A separate reviewing agent reviewed the interaction layer read-only: generated-code correctness, template safety, determinism and accessibility. Eight findings were fixed with regression tests (`04216c5`):
+
+- rows or fields named like browser globals made generation throw;
+- menus lacked keyboard focus handling;
+- the sort spec used the wrong field;
+- a removal could be confirmed by an unrelated dialog;
+- reset did not clear a pending debounced search;
+- radio groups shared one name across component instances;
+- removing rows could leave the page past the end;
+- prototype keys and colliding generated names were accepted in the configuration.
+
+The review found no way to turn design text or configuration into an executable expression. Presentation-mode output is unchanged, except the intentional `Input/Date` and `Input/File` markup documented in `docs/code-generation.md`.
+
+## 1.0.0 release freeze, before the MIT licence and the interaction layer (superseded)
+
+The evidence below was produced at `20a6649` and `6762006`. The runtime has changed since then, so it is kept only as a record.
 
 ### Static checks, unit, snapshot and browser tests, generated Angular code
 
