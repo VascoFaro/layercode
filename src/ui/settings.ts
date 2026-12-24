@@ -153,7 +153,8 @@ export function createSettings(
   host: HTMLElement,
   getConfig: () => GeneratorConfig,
   setConfig: (c: GeneratorConfig) => void,
-  download: (name: string, text: string) => void,
+  download: (name: string, text: string) => 'started' | 'unconfirmed' | 'blocked',
+  copy: (text: string) => Promise<boolean> = async () => false,
 ): SettingsHandle {
   const dialog = h('dialog', { class: 'settings', 'aria-labelledby': 'settings-title' });
   host.append(dialog);
@@ -203,6 +204,23 @@ export function createSettings(
     });
     prefix.value = cfg.prefix;
     body.append(row('set-prefix', 'Selector prefix', 'Prefix of the component selector.', prefix));
+
+    const trackBy = h('input', {
+      id: 'set-trackBy',
+      type: 'text',
+      maxlength: 40,
+      placeholder: 'index',
+      onchange: (e) => apply({ trackBy: (e.target as HTMLInputElement).value.trim() }),
+    });
+    trackBy.value = cfg.trackBy;
+    body.append(
+      row(
+        'set-trackBy',
+        'Track list rows by',
+        'Name of a text layer in repeated rows that identifies a row (e.g. id); empty tracks by index.',
+        trackBy,
+      ),
+    );
 
     for (const f of ENUMS) {
       const sel = h('select', {
@@ -297,7 +315,7 @@ export function createSettings(
       onchange: (e: Event) => {
         const file = (e.target as HTMLInputElement).files?.[0];
         if (!file) return;
-        if (file.size > 256 * 1024) {
+        if (file.size > 1024 * 1024) {
           status.textContent = 'Configuration file is too large.';
           return;
         }
@@ -338,9 +356,34 @@ export function createSettings(
         'button',
         {
           type: 'button',
-          onclick: () => download('layercode.config.json', serializeConfig(getConfig())),
+          onclick: () => {
+            const outcome = download('layercode.config.json', serializeConfig(getConfig()));
+            const s = dialog.querySelector('.settings__status');
+            if (s)
+              s.textContent =
+                outcome === 'blocked'
+                  ? 'The browser blocked the download window. Use "Copy settings" and save the text as a .json file.'
+                  : outcome === 'unconfirmed'
+                    ? 'A download window was opened. If no file was saved, use "Copy settings" and save the text as a .json file.'
+                    : 'Settings file download started.';
+          },
         },
         'Export settings',
+      ),
+      h(
+        'button',
+        {
+          type: 'button',
+          onclick: async () => {
+            const ok = await copy(serializeConfig(getConfig()));
+            const s = dialog.querySelector('.settings__status');
+            if (s)
+              s.textContent = ok
+                ? 'Settings copied as JSON.'
+                : 'Copying was refused by the browser.';
+          },
+        },
+        'Copy settings',
       ),
       h(
         'button',

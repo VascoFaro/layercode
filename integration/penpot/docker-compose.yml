@@ -1,0 +1,103 @@
+# Isolated, local-only Penpot for manual plugin verification.
+#
+# STATUS: derived from the structure of the official self-hosting compose file; used by the
+# acceptance runs recorded in docs/validation-results.md. Everything is bound to 127.0.0.1,
+# telemetry and e-mail are disabled, and the throw-away credentials below must never be reused.
+# Prefer integration/penpot/penpot.sh, which scopes every command to its own project.
+#
+#   PENPOT_VERSION=<tag, default 2.18> docker compose -p lcpenpot -f integration/penpot/docker-compose.yml up -d
+#   open http://localhost:9001  (register any local test account; e-mail verification is off)
+x-flags: &flags
+  # disable-admin-console: from Penpot 2.20 the admin-console module is on by default and the
+  # backend exits without an admin-console URI; it is not used here (unknown flags are ignored).
+  PENPOT_FLAGS: disable-email-verification disable-registration-email-verification disable-secure-session-cookies enable-registration disable-admin-console
+
+x-uri: &uri
+  PENPOT_PUBLIC_URI: http://localhost:9001
+
+x-secret: &secret
+  PENPOT_SECRET_KEY: local-test-only-not-a-secret
+
+x-database: &database
+  PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+  PENPOT_DATABASE_USERNAME: penpot
+  PENPOT_DATABASE_PASSWORD: penpot
+
+networks:
+  penpot:
+
+volumes:
+  penpot_postgres:
+  penpot_assets:
+
+services:
+  penpot-frontend:
+    image: 'penpotapp/frontend:${PENPOT_VERSION:-2.18}'
+    ports:
+      - '127.0.0.1:9001:8080'
+    volumes:
+      - penpot_assets:/opt/data/assets
+    depends_on:
+      - penpot-backend
+      - penpot-exporter
+    networks: [penpot]
+    environment:
+      <<: [*flags, *uri]
+      # Hosts without IPv6 (some containers and VMs) make nginx abort on the default directive.
+      PENPOT_IPV6_LISTEN_DIRECTIVE: '# IPv6 listener disabled'
+
+  penpot-backend:
+    image: 'penpotapp/backend:${PENPOT_VERSION:-2.18}'
+    volumes:
+      - penpot_assets:/opt/data/assets
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+    networks: [penpot]
+    environment:
+      <<: [*flags, *uri, *secret, *database]
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: 'false'
+
+  penpot-exporter:
+    image: 'penpotapp/exporter:${PENPOT_VERSION:-2.18}'
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
+    networks: [penpot]
+    environment:
+      <<: [*flags, *secret, *uri]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+
+  penpot-postgres:
+    image: 'postgres:15'
+    stop_signal: SIGINT
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U penpot']
+      interval: 2s
+      timeout: 10s
+      retries: 5
+      start_period: 2s
+    volumes:
+      - penpot_postgres:/var/lib/postgresql/data
+    networks: [penpot]
+    environment:
+      POSTGRES_INITDB_ARGS: --data-checksums
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: penpot
+
+  penpot-valkey:
+    image: valkey/valkey:8.1
+    healthcheck:
+      test: ['CMD-SHELL', 'valkey-cli ping | grep PONG']
+      interval: 1s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    networks: [penpot]

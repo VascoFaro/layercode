@@ -1,6 +1,8 @@
+import { cmp } from './contract';
 import type { BuildOutput } from './build';
 import type { GeneratorConfig } from './config';
 import { indentUnit } from './emit-html';
+import { emptyCode, type InteractionCode } from './interactions/context';
 import { tsString } from './security';
 
 export interface Names {
@@ -47,7 +49,7 @@ class Lines {
 }
 
 const importSpec = (names: string[], from: string, q: (s: string) => string) =>
-  `import { ${[...names].sort((a, b) => a.localeCompare(b)).join(', ')} } from ${q(from)};`;
+  `import { ${[...names].sort(cmp).join(', ')} } from ${q(from)};`;
 
 function stripExt(file: string): string {
   return file.replace(/\.ts$/, '');
@@ -66,14 +68,30 @@ function tsLiteral(value: string | number | boolean, q: "'" | '"'): string {
   return typeof value === 'string' ? tsString(value, q) : String(value);
 }
 
-export function emitComponent(out: BuildOutput, names: Names, config: GeneratorConfig): string {
+/** Expands the leading `\t` markers of generated lines into the configured indent unit. */
+function indentLines(lines: string[], u: string): string[] {
+  return lines.map((l) => {
+    const m = /^\t*/.exec(l)?.[0].length ?? 0;
+    return u.repeat(m) + l.slice(m);
+  });
+}
+
+export function emitComponent(
+  out: BuildOutput,
+  names: Names,
+  config: GeneratorConfig,
+  code: InteractionCode = emptyCode(),
+): string {
   const q: "'" | '"' = config.quote === 'single' ? "'" : '"';
   const u = indentUnit(config);
   const L = new Lines(u);
   const standalone = config.architecture === 'standalone';
   const signals = config.signals;
 
-  const core = new Set<string>(['Component']);
+  const core = new Set<string>(['Component', ...code.core]);
+  if (code.destroy.length) core.add('OnDestroy');
+  if (out.repeats.some((r) => r.stateful && !r.asInput)) core.add('signal');
+  if (out.repeats.some((r) => r.stateful?.source)) core.add('signal');
   if (config.changeDetection === 'onpush') core.add('ChangeDetectionStrategy');
   const inputsAsMembers = out.inputs.length > 0 || out.repeats.some((r) => r.asInput);
   if (inputsAsMembers) core.add(signals ? 'input' : 'Input');
@@ -94,25 +112,36 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       importSpec(['NgFor'], '@angular/common', (s) => tsString(s, q)),
     );
   if (out.usesForms) {
-    const f = ['FormControl', 'FormGroup'];
+    const f = ['FormControl', 'FormGroup', ...code.forms];
     if (standalone) f.push('ReactiveFormsModule');
     L.add(
       0,
       importSpec(f, '@angular/forms', (s) => tsString(s, q)),
     );
   }
-  for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
+  for (const imp of [...out.imports].sort((a, b) => cmp(a.symbol, b.symbol))) {
     L.add(
       0,
       importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
     );
   }
+  const boundModels = [...new Set(out.repeats.flatMap((r) => (r.model ? [r.model] : [])))];
+  if (boundModels.length > 0)
+    L.add(
+      0,
+      importSpec(boundModels, './models', (s) => tsString(s, q)),
+    );
   L.add(0);
 
   for (const r of out.repeats) {
+    if (r.model) continue;
     L.add(0, `export interface ${r.itemType} {`);
     for (const f of r.fields) L.add(1, `readonly ${f.name}: string;`);
     L.add(0, '}');
+    L.add(0);
+  }
+  for (const d of code.declarations) {
+    indentLines(d, u).forEach((line) => L.out.push(line));
     L.add(0);
   }
   if (out.submit?.reactive) {
@@ -142,7 +171,10 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
     L.add(1, 'standalone: false,');
   }
   L.add(0, '})');
-  L.add(0, `export class ${names.className} {`);
+  L.add(
+    0,
+    `export class ${names.className}${code.destroy.length ? ' implements OnDestroy' : ''} {`,
+  );
 
   const members: string[][] = [];
   for (const i of out.inputs) {
@@ -158,19 +190,54 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       return `${u}{ ${props.join(', ')} },`;
     });
     const type = `readonly ${r.itemType}[]`;
+    if (r.stateful?.source) {
+      // Decorator input backed by a signal, so that derived state (filters, pages) follows it.
+      members.push([
+        `@Input() set ${r.listName}(value: ${type}) {`,
+        `${u}this.${r.stateful.source}.set(value);`,
+        '}',
+        `get ${r.listName}(): ${type} {`,
+        `${u}return this.${r.stateful.source}();`,
+        '}',
+      ]);
+      members.push(
+        rows && rows.length > 0
+          ? [`readonly ${r.stateful.source} = signal<${type}>([`, ...rows, ']);']
+          : [`readonly ${r.stateful.source} = signal<${type}>([]);`],
+      );
+      continue;
+    }
+    if (r.stateful && !r.asInput) {
+      members.push(
+        rows && rows.length > 0
+          ? [`readonly ${r.listName} = signal<${type}>([`, ...rows, ']);']
+          : [`readonly ${r.listName} = signal<${type}>([]);`],
+      );
+      continue;
+    }
+    if (!rows || rows.length === 0) {
+      members.push([
+        r.asInput
+          ? signals
+            ? `readonly ${r.listName} = input<${type}>([]);`
+            : `@Input() ${r.listName}: ${type} = [];`
+          : `readonly ${r.listName}: ${type} = [];`,
+      ]);
+      continue;
+    }
     const head = r.asInput
       ? signals
         ? `readonly ${r.listName} = input<${type}>([`
         : `@Input() ${r.listName}: ${type} = [`
       : `readonly ${r.listName}: ${type} = [`;
     const tail = r.asInput && signals ? ']);' : '];';
-    members.push([head, ...(rows ?? []), tail]);
+    members.push([head, ...rows, tail]);
   }
   for (const o of out.outputs) {
     members.push([
       signals
-        ? `readonly ${o.name} = output<void>();`
-        : `@Output() readonly ${o.name} = new EventEmitter<void>();`,
+        ? `readonly ${o.name} = output<${o.payload ?? 'void'}>();`
+        : `@Output() readonly ${o.name} = new EventEmitter<${o.payload ?? 'void'}>();`,
     ]);
   }
   if (out.submit) {
@@ -184,17 +251,38 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   if (out.usesForms) {
     const lines = ['readonly form = new FormGroup({'];
     for (const c of out.controls) {
+      const validators = c.validators?.length ? `, validators: [${c.validators.join(', ')}]` : '';
       lines.push(
-        `${u}${c.key}: new FormControl${c.type === 'boolean' ? '<boolean>' : '<string>'}(${c.type === 'boolean' ? 'false' : q + q}, { nonNullable: true }),`,
+        `${u}${c.key}: new FormControl${c.type === 'boolean' ? '<boolean>' : '<string>'}(${c.type === 'boolean' ? 'false' : q + q}, { nonNullable: true${validators} }),`,
       );
     }
     lines.push('});');
     members.push(lines);
   }
+  for (const r of out.repeats) {
+    if (!r.trackFn) continue;
+    members.push([
+      `${r.trackFn}(_index: number, ${r.itemVar}: ${r.itemType}): ${r.model ? 'string | number' : 'string'} {`,
+      `${u}return ${r.itemVar}.${r.track.split('.')[1]};`,
+      '}',
+    ]);
+  }
+  for (const m of code.members) members.push(indentLines(m, u));
+  const invalid = out.submit?.invalid?.length
+    ? [
+        `${u}if (this.form.invalid) {`,
+        ...indentLines(out.submit.invalid, u).map((l) => u + u + l),
+        `${u}${u}return;`,
+        `${u}}`,
+      ]
+    : [];
+  const after = indentLines(out.submit?.after ?? [], u).map((l) => u + l);
   if (out.submit?.reactive) {
     members.push([
       'onSubmit(): void {',
+      ...invalid,
       `${u}this.${out.submit.output}.emit(this.form.getRawValue());`,
+      ...after,
       '}',
     ]);
   } else if (out.submit) {
@@ -202,9 +290,12 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
       'onSubmit(event: Event): void {',
       `${u}event.preventDefault();`,
       `${u}this.${out.submit.output}.emit();`,
+      ...after,
       '}',
     ]);
   }
+  if (code.destroy.length)
+    members.push(['ngOnDestroy(): void {', ...indentLines(code.destroy, u).map((l) => u + l), '}']);
   members.forEach((m, idx) => {
     if (idx > 0 && (m.length > 1 || (members[idx - 1] as string[]).length > 1)) L.add(0);
     m.forEach((line) => L.out.push(`${u}${line}`));
@@ -213,15 +304,21 @@ export function emitComponent(out: BuildOutput, names: Names, config: GeneratorC
   return L.toString();
 }
 
-export function emitModule(out: BuildOutput, names: Names, config: GeneratorConfig): string {
+export function emitModule(
+  out: BuildOutput,
+  names: Names,
+  config: GeneratorConfig,
+  container: { className: string; file: string } | null = null,
+): string {
   const q: "'" | '"' = config.quote === 'single' ? "'" : '"';
   const u = indentUnit(config);
   const L = new Lines(u);
   const ng: string[] = [];
-  if (out.usesNgFor) ng.push('CommonModule');
+  const needsCommon = out.usesNgFor || (container !== null && config.controlFlow === 'directives');
+  if (needsCommon) ng.push('CommonModule');
   if (out.usesForms) ng.push('ReactiveFormsModule');
   ng.push(...out.imports.map((i) => i.symbol));
-  if (out.usesNgFor)
+  if (needsCommon)
     L.add(
       0,
       importSpec(['CommonModule'], '@angular/common', (s) => tsString(s, q)),
@@ -235,7 +332,7 @@ export function emitModule(out: BuildOutput, names: Names, config: GeneratorConf
       0,
       importSpec(['ReactiveFormsModule'], '@angular/forms', (s) => tsString(s, q)),
     );
-  for (const imp of [...out.imports].sort((a, b) => a.symbol.localeCompare(b.symbol))) {
+  for (const imp of [...out.imports].sort((a, b) => cmp(a.symbol, b.symbol))) {
     L.add(
       0,
       importSpec([imp.symbol], imp.from, (s) => tsString(s, q)),
@@ -245,28 +342,85 @@ export function emitModule(out: BuildOutput, names: Names, config: GeneratorConf
     0,
     importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
   );
+  if (container)
+    L.add(
+      0,
+      importSpec([container.className], `./${stripExt(container.file)}`, (s) => tsString(s, q)),
+    );
   L.add(0);
+  const declared = [names.className, ...(container ? [container.className] : [])].join(', ');
   L.add(0, '@NgModule({');
-  L.add(1, `declarations: [${names.className}],`);
+  L.add(1, `declarations: [${declared}],`);
   if (ng.length) L.add(1, `imports: [${ng.join(', ')}],`);
-  L.add(1, `exports: [${names.className}],`);
+  L.add(1, `exports: [${declared}],`);
   L.add(0, '})');
   L.add(0, `export class ${names.moduleName} {}`);
   return L.toString();
 }
 
-export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig): string {
+/** A value that passes the generator's own validators (used by the generated submit test). */
+function validSample(validators: string[]): string {
+  const num = (name: string): number | null => {
+    const m = new RegExp(`^Validators\\.${name}\\((-?\\d+(?:\\.\\d+)?)\\)$`).exec(
+      validators.find((v) => v.startsWith(`Validators.${name}(`)) ?? '',
+    );
+    return m ? Number(m[1]) : null;
+  };
+  const min = num('min');
+  const max = num('max');
+  if (min !== null || max !== null) return String(min ?? Math.min(1, max ?? 1));
+  const minLength = num('minLength') ?? 1;
+  if (validators.includes('Validators.email')) {
+    const domain = '@example.com';
+    return 'a'.repeat(Math.max(1, minLength - domain.length)) + domain;
+  }
+  return 'a'.repeat(Math.max(1, minLength));
+}
+
+export function emitSpec(
+  out: BuildOutput,
+  names: Names,
+  config: GeneratorConfig,
+  code: InteractionCode = emptyCode(),
+): string {
   const q: "'" | '"' = config.quote === 'single' ? "'" : '"';
   const u = indentUnit(config);
   const L = new Lines(u);
   const standalone = config.architecture === 'standalone';
   L.add(
     0,
-    importSpec(['ComponentFixture', 'TestBed'], '@angular/core/testing', (s) => tsString(s, q)),
+    importSpec(['ComponentFixture', 'TestBed', ...code.specImports], '@angular/core/testing', (s) =>
+      tsString(s, q),
+    ),
   );
+  const rowTypes = [
+    ...new Set(
+      out.clickTargets.flatMap((t) => {
+        const list = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;
+        return list && !list.model ? [list.itemType] : [];
+      }),
+    ),
+  ].sort();
+  // Types declared by interactions (and row types) that the generated specs refer to.
+  const specText = code.specs.map((b) => b.body.join('\n')).join('\n');
+  const declared = [
+    ...code.declarations.flatMap((d) =>
+      [...d.join('\n').matchAll(/^export (?:type|interface) ([A-Za-z_][A-Za-z0-9_]*)/gm)].map(
+        (m) => m[1] as string,
+      ),
+    ),
+    ...out.repeats.filter((r) => !r.model).map((r) => r.itemType),
+  ];
+  const specTypes = [...new Set(declared)]
+    .filter((t) => !rowTypes.includes(t) && new RegExp(`\\b${t}\\b`).test(specText))
+    .sort();
   L.add(
     0,
-    importSpec([names.className], `./${stripExt(names.files.component)}`, (s) => tsString(s, q)),
+    importSpec(
+      [names.className, ...rowTypes, ...specTypes],
+      `./${stripExt(names.files.component)}`,
+      (s) => tsString(s, q),
+    ),
   );
   if (!standalone) {
     // The generated module already declares the component and imports what its template needs.
@@ -294,11 +448,15 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
   L.add(2, 'expect(component).toBeTruthy();');
   L.add(1, '});');
   for (const t of out.clickTargets) {
+    // Bound lists carry no sample rows, so there is nothing to click in the default fixture.
+    if (t.rowOf && out.repeats.find((r) => r.listName === t.rowOf)?.model) continue;
     L.add(0);
     L.add(1, `it(${tsString(`should emit ${t.output} when clicked`, q)}, () => {`);
-    L.add(2, 'let count = 0;');
-    L.add(2, `component.${t.output}.subscribe(() => {`);
-    L.add(3, 'count += 1;');
+    const rowList = t.rowOf ? out.repeats.find((r) => r.listName === t.rowOf) : undefined;
+    if (rowList) L.add(2, `const received: ${rowList.itemType}[] = [];`);
+    else L.add(2, 'let count = 0;');
+    L.add(2, `component.${t.output}.subscribe(${rowList ? '(value) => {' : '() => {'}`);
+    L.add(3, rowList ? 'received.push(value);' : 'count += 1;');
     L.add(2, '});');
     L.add(
       2,
@@ -306,7 +464,13 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
     );
     L.add(2, 'expect(target).not.toBeNull();');
     L.add(2, 'target?.click();');
-    L.add(2, 'expect(count).toBe(1);');
+    if (rowList) {
+      const list =
+        (config.signals && rowList.asInput) || (rowList.stateful && !rowList.asInput)
+          ? `component.${rowList.listName}()`
+          : `component.${rowList.listName}`;
+      L.add(2, `expect(received).toEqual([${list}[0] as ${rowList.itemType}]);`);
+    } else L.add(2, 'expect(count).toBe(1);');
     L.add(1, '});');
   }
   if (out.submit) {
@@ -325,11 +489,24 @@ export function emitSpec(out: BuildOutput, names: Names, config: GeneratorConfig
       `const form = (fixture.nativeElement as HTMLElement).querySelector(${tsString('form', q)});`,
     );
     L.add(2, 'expect(form).not.toBeNull();');
+    const valid = out.controls
+      .filter((c) => c.type === 'string' && c.validators?.length)
+      .map((c) => `${c.key}: ${tsString(validSample(c.validators ?? []), q)}`);
+    if (valid.length > 0) {
+      // Validation is generated: submit values that satisfy every rule.
+      L.add(2, `component.form.patchValue({ ${valid.join(', ')} });`);
+    }
     L.add(2, `const event = new Event(${tsString('submit', q)}, { cancelable: true });`);
     L.add(2, 'form?.dispatchEvent(event);');
     L.add(2, 'expect(count).toBe(1);');
     L.add(2, 'expect(event.defaultPrevented).toBe(true);');
     L.add(1, '});');
+  }
+  for (const s of code.specs) {
+    L.add(0);
+    L.add(1, `it(${tsString(s.title, q)}, ${s.fakeAsync ? 'fakeAsync(' : ''}() => {`);
+    indentLines(s.body, u).forEach((line) => L.out.push(u + u + line));
+    L.add(1, s.fakeAsync ? '}));' : '});');
   }
   L.add(0, '});');
   return L.toString();

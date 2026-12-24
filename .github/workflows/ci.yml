@@ -146,7 +146,7 @@ jobs:
         working-directory: compat/angular
 
   package:
-    name: Build and package release candidate
+    name: Build and package release
     needs: [test, browser, compat, security]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -168,6 +168,7 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: layercode-release-candidate
+          name: layercode-release
           path: release/
           if-no-files-found: error
+          retention-days: 90

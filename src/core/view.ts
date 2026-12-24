@@ -35,6 +35,10 @@ export interface ViewRepeat {
   type: 'repeat';
   itemVar: string;
   listExpr: string;
+  /** Tracking expression for control-flow blocks: `$index` or `row.field`. */
+  track: string;
+  /** Name of the tracking method used by `*ngFor`; absent when tracking by index. */
+  trackFn?: string;
   children: ViewNode[];
 }
 

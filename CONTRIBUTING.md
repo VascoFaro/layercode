@@ -8,3 +8,4 @@
 6. Write English only, use neutral examples, and do not mention Angular version numbers in README.md.
 7. New dependencies need justification under [docs/dependency-policy.md](docs/dependency-policy.md): pinned exactly, open-source, no network use at runtime.
 8. Commit messages: short imperative summary, explanation in the body.
+9. Contributions are accepted under the project's licence, the MIT License ([LICENSE](LICENSE)). Any third-party material needs an entry in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and keeps its own licence.

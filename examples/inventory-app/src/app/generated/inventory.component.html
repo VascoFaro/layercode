@@ -1,0 +1,16 @@
+<div class="inventory">
+  @for (inventoryRow of inventoryRows; track inventoryRow.id) {
+    <div class="inventory__inventory-row">
+      <span class="inventory__id">{{ inventoryRow.id }}</span>
+      <span class="inventory__name">{{ inventoryRow.name }}</span>
+      <span class="inventory__quantity">{{ inventoryRow.quantity }}</span>
+      <button
+        class="inventory__button-remove"
+        type="button"
+        (click)="removeRequested.emit(inventoryRow.id)"
+      >
+        Remove
+      </button>
+    </div>
+  }
+</div>

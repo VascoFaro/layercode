@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>LayerCode test helper</title>
+<body style="font: 13px sans-serif; padding: 8px">
+  <button id="build">build</button>
+  <button id="retext">retext</button>
+  <button id="resize">resize</button>
+  <button id="page">page</button>
+  <button id="grid">grid</button>
+  <button id="component">component</button>
+  <button id="image">image</button>
+  <button id="token">token</button>
+  <p id="result" role="status"></p>
+  <script>
+    for (const id of ['build', 'retext', 'resize', 'page', 'grid', 'component', 'image', 'token'])
+      document.getElementById(id).addEventListener('click', () => parent.postMessage(id, '*'));
+    window.addEventListener('message', (e) => {
+      document.getElementById('result').textContent = String(e.data);
+    });
+  </script>
+</body>

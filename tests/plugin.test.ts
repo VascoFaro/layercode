@@ -102,6 +102,23 @@ describe('plugin controller', () => {
     expect(p.selectionMessages()[0]?.document?.root.name).toBe('Alpha');
   });
 
+  it('keeps working when the host rejects some event registrations', () => {
+    const original = p.on.bind(p);
+    p.on = (type, cb, props) => {
+      if (type === 'filechange' || type === 'themechange') throw new Error(`unknown event ${type}`);
+      return original(type, cb, props);
+    };
+    p.selection = [board('a', 'Alpha')];
+    expect(() => make()).not.toThrow();
+    expect(p.count('selectionchange')).toBe(1);
+    expect(p.count('filechange')).toBe(0);
+    p.fromUi(toPlugin.ready());
+    expect(p.selectionMessages()[0]?.document?.root.name).toBe('Alpha');
+    p.emit('selectionchange');
+    flush();
+    expect(p.selectionMessages().length).toBeGreaterThan(1);
+  });
+
   it('debounces selection changes into one update', () => {
     make();
     p.fromUi(toPlugin.ready());
@@ -198,6 +215,33 @@ describe('plugin controller', () => {
     expect(p.selectionMessages()).toHaveLength(1);
     p.fromUi(toPlugin.live(true));
     expect(p.selectionMessages().at(-1)?.document?.root.name).toBe('A');
+  });
+
+  it('drops an update scheduled just before pausing', () => {
+    make();
+    p.fromUi(toPlugin.ready());
+    p.selection = [board('a', 'A')];
+    p.emit('selectionchange');
+    flush();
+    p.sent.length = 0;
+    p.emit('shapechange');
+    p.fromUi(toPlugin.live(false));
+    flush();
+    expect(p.selectionMessages()).toHaveLength(0);
+  });
+
+  it('observes children added to the selected board after a save', () => {
+    make();
+    p.fromUi(toPlugin.ready());
+    const parent = board('a', 'A');
+    p.selection = [parent];
+    p.emit('selectionchange');
+    flush();
+    const before = p.count('shapechange');
+    (parent as { children?: ShapeLike[] }).children = [board('b', 'B')];
+    p.emit('contentsave');
+    flush();
+    expect(p.count('shapechange')).toBe(before + 1);
   });
 
   it('forwards theme changes', () => {
@@ -307,6 +351,8 @@ describe('message validation', () => {
       { type: 'theme', theme: 'dark' },
       { source: 'layercode', type: 'theme', theme: 'blue' },
       { source: 'layercode', type: 'selection', seq: 'x', selectionCount: 0, document: null },
+      { source: 'layercode', type: 'selection', seq: 1, selectionCount: NaN, document: null },
+      { source: 'layercode', type: 'selection', seq: 1, selectionCount: Infinity, document: null },
       { source: 'layercode', type: 'navigate-result', ok: 'y' },
       { source: 'layercode', type: 'other' },
     ]) {
@@ -318,9 +364,10 @@ describe('message validation', () => {
       source: 'layercode',
       type: 'selection',
       seq: 1,
-      selectionCount: 1,
+      selectionCount: -3.5,
       document: { version: 99 },
     });
+    expect(bad).toMatchObject({ selectionCount: 0 });
     expect(bad).toMatchObject({
       type: 'selection',
       document: null,

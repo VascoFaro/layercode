@@ -1,0 +1,7 @@
+{
+  "name": "LayerCode test helper",
+  "description": "Test-only plugin that builds and edits a synthetic design for LayerCode acceptance tests.",
+  "version": 2,
+  "code": "plugin.js",
+  "permissions": ["content:read", "content:write", "library:write"]
+}

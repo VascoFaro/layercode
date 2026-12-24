@@ -14,9 +14,12 @@ import { parsePluginMessage, toPlugin } from '../penpot/messages';
 import { clear, h } from './dom';
 import { highlight, type Language } from './highlight';
 import { sampleDocument } from './sample';
+import { dataPanel } from './data-panel';
+import { diagnosticsPanel } from './diagnostics-panel';
+import { interactionsPanel } from './interactions-panel';
 import { createSettings } from './settings';
 
-type View = 'code' | 'inspect' | 'quality';
+type View = 'code' | 'inspect' | 'quality' | 'data' | 'diagnostics' | 'interactions';
 
 interface State {
   document: IRDocument | null;
@@ -28,6 +31,7 @@ interface State {
   exportMode: ExportMode;
   view: View;
   fileRole: GeneratedFile['role'];
+  filePath: string | null;
   live: boolean;
   result: GenerationResult | null;
   error: string | null;
@@ -48,6 +52,7 @@ const state: State = {
   exportMode: 'component',
   view: 'code',
   fileRole: 'template',
+  filePath: null,
   live: true,
   result: null,
   error: null,
@@ -69,8 +74,19 @@ const ROLE_LABEL: Record<GeneratedFile['role'], string> = {
   component: 'TypeScript',
   module: 'Module',
   spec: 'Tests',
+  model: 'Models',
+  integration: 'Integration',
+  'integration-spec': 'Integration tests',
+  'integration-template': 'Container HTML',
 };
-const ROLE_ORDER: GeneratedFile['role'][] = ['template', 'style', 'component', 'module', 'spec'];
+const ROLE_ORDER: GeneratedFile['role'][] = [
+  'template',
+  'style',
+  'component',
+  'module',
+  'spec',
+  'model',
+];
 
 // ---- theme -----------------------------------------------------------------------------------
 
@@ -80,7 +96,7 @@ function setTheme(theme: 'light' | 'dark'): void {
 // Penpot moves the UI query of manifest v2 plugins into the URL fragment, so read both.
 const themeParam =
   new URLSearchParams(location.search).get('theme') ??
-  new URLSearchParams(location.hash.replace(/^#\??/, '')).get('theme');
+  new URLSearchParams(location.hash.replace(/^#\/?\??/, '')).get('theme');
 setTheme(
   themeParam === 'dark' || themeParam === 'light'
     ? themeParam
@@ -97,6 +113,16 @@ function scheduleGenerate(): void {
   regenTimer = window.setTimeout(runGenerate, 40);
 }
 
+/** Generates the current selection with a configuration; the caller handles errors. */
+function generateWith(config: GeneratorConfig): GenerationResult | null {
+  if (!state.document) return null;
+  return generate({
+    document: state.document,
+    config: { ...config },
+    ...(state.componentName ? { componentName: state.componentName } : {}),
+  });
+}
+
 function runGenerate(): void {
   if (!state.document) {
     state.result = null;
@@ -104,12 +130,7 @@ function runGenerate(): void {
     return;
   }
   try {
-    const config: GeneratorConfig = { ...state.config };
-    state.result = generate({
-      document: state.document,
-      config,
-      ...(state.componentName ? { componentName: state.componentName } : {}),
-    });
+    state.result = generateWith(state.config);
     state.error = null;
   } catch (e) {
     state.result = null;
@@ -181,20 +202,108 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-function downloadBlob(name: string, data: BlobPart, type: string): void {
+/**
+ * - `started`: a normal download link was used (standalone tab).
+ * - `unconfirmed`: a pop-up was used; browsers that block new windows can still hand back a live
+ *   window object (observed in Chromium with new windows blocked), so success cannot be confirmed.
+ * - `blocked`: the browser refused the pop-up outright.
+ */
+type DownloadOutcome = 'started' | 'unconfirmed' | 'blocked';
+
+/**
+ * Saves a file through the browser, only ever from a user click.
+ *
+ * Penpot hosts the plugin in a sandboxed iframe without `allow-downloads` (observed in Penpot
+ * 2.18), so a download link clicked inside the frame is silently dropped. The sandbox Penpot sets
+ * does include `allow-popups` and `allow-popups-to-escape-sandbox`, so when embedded the link is
+ * clicked in a blank pop-up of the same origin that is closed again right away. Nothing is loaded
+ * into the pop-up, the blob URL is revoked shortly after, and the pop-up's `opener` is cleared.
+ *
+ * If the browser refuses the pop-up the download is reported as blocked. Some blocking modes still
+ * return a window object, so a pop-up download is reported as unconfirmed and the caller always
+ * shows how to copy instead; copying needs no pop-up and no permission.
+ * Standalone (own tab) a normal download link is used.
+ */
+function downloadBlob(name: string, data: BlobPart, type: string): DownloadOutcome {
   const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = h('a', { href: url, download: name, class: 'visually-hidden' });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const revoke = (): void => {
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  const clickAnchor = (doc: Document): void => {
+    const a = doc.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    a.className = 'visually-hidden';
+    doc.body.append(a);
+    a.click();
+    a.remove();
+  };
+  if (window.top === window) {
+    clickAnchor(document);
+    revoke();
+    return 'started';
+  }
+  let popup: Window | null;
+  try {
+    popup = window.open('', '_blank');
+  } catch {
+    popup = null;
+  }
+  if (!popup) {
+    URL.revokeObjectURL(url);
+    return 'blocked';
+  }
+  try {
+    clickAnchor(popup.document);
+    popup.opener = null;
+    const opened = popup;
+    window.setTimeout(() => opened.close(), 1500);
+    revoke();
+    return 'unconfirmed';
+  } catch {
+    popup.close();
+    URL.revokeObjectURL(url);
+    return 'blocked';
+  }
+}
+
+const BLOCKED_HELP =
+  'The browser blocked the download window (pop-ups are disabled for this site). Nothing was saved. Use "Copy" or "Copy all" and paste into your editor, or ask for pop-ups to be allowed for the Penpot site.';
+const UNCONFIRMED_HELP =
+  'A download window was opened briefly. If no file was saved, this browser blocks pop-ups or downloads for the Penpot site: use "Copy" or "Copy all" and paste into your editor instead.';
+const COPY_HELP =
+  'Copying was refused by the browser. Select the code in the viewer and press Ctrl+C (⌘C on macOS).';
+
+/** Help text for a download outcome; null when nothing needs explaining. */
+function downloadHelp(outcome: DownloadOutcome): string | null {
+  if (outcome === 'blocked') return BLOCKED_HELP;
+  if (outcome === 'unconfirmed') return UNCONFIRMED_HELP;
+  return null;
+}
+
+/** Shows (or clears) the export help line under the footer. */
+function exportHelp(text: string | null): void {
+  const box = $('export-help');
+  box.textContent = text ?? '';
+  box.hidden = text === null;
+}
+
+/** All generated files in one text, each preceded by a marker line with its path. */
+function allFilesText(result: GenerationResult): string {
+  return result.files.map((f) => `===== ${f.path} =====\n${f.content}`).join('\n');
 }
 
 // ---- rendering -------------------------------------------------------------------------------
 
 function currentFile(): GeneratedFile | null {
   const files = state.result?.files ?? [];
-  return files.find((f) => f.role === state.fileRole) ?? files[0] ?? null;
+  return (
+    files.find((f) => f.path === state.filePath) ??
+    files.find((f) => f.role === state.fileRole) ??
+    files[0] ??
+    null
+  );
 }
 
 function renderAll(): void {
@@ -220,10 +329,14 @@ function renderTabs(): void {
   const bar = $('file-tabs');
   clear(bar);
   bar.hidden = state.view !== 'code';
-  ROLE_ORDER.forEach((role) => {
-    const f = files.find((x) => x.role === role);
-    if (!f) return;
-    const selected = currentFile()?.role === role;
+  const current = currentFile();
+  const ordered = ROLE_ORDER.flatMap((role) =>
+    files.filter((x) => x.role === role).sort((a, b) => a.path.localeCompare(b.path)),
+  );
+  ordered.forEach((f) => {
+    const role = f.role;
+    const unique = files.filter((x) => x.role === role).length === 1;
+    const selected = current?.path === f.path;
     bar.append(
       h(
         'button',
@@ -237,10 +350,11 @@ function renderTabs(): void {
           title: f.path,
           onclick: () => {
             state.fileRole = role;
+            state.filePath = f.path;
             renderAll();
           },
         },
-        ROLE_LABEL[role],
+        unique ? ROLE_LABEL[role] : f.path,
       ),
     );
   });
@@ -259,6 +373,8 @@ function renderTabs(): void {
 
 function renderMain(): void {
   const main = $('main');
+  // Panels are rebuilt after every regeneration: remember the focused control to restore it.
+  const focused = main.contains(document.activeElement) ? document.activeElement?.id : '';
   clear(main);
   main.setAttribute('aria-busy', 'false');
   if (state.error) {
@@ -269,6 +385,62 @@ function renderMain(): void {
         h('strong', {}, 'Generation failed'),
         h('p', {}, state.error),
       ),
+    );
+    return;
+  }
+  if (state.view === 'data') {
+    main.append(
+      dataPanel({
+        getConfig: () => state.config,
+        setConfig: (c) => {
+          state.config = c;
+          syncControls();
+          scheduleGenerate();
+        },
+        findings: () => state.result?.findings ?? [],
+        rerender: renderMain,
+      }),
+    );
+    return;
+  }
+  if (state.view === 'interactions') {
+    main.append(
+      interactionsPanel({
+        getConfig: () => state.config,
+        setConfig: (c) => {
+          // Regenerate right away so the rebuilt panel never shows the previous result.
+          window.clearTimeout(regenTimer);
+          state.config = c;
+          syncControls();
+          runGenerate();
+        },
+        result: () => state.result,
+        trial: (c) => {
+          try {
+            return generateWith(c);
+          } catch {
+            return null;
+          }
+        },
+        showCode: () => {
+          state.view = 'code';
+          state.fileRole = 'component';
+          state.filePath = null;
+          renderAll();
+        },
+      }),
+    );
+    if (focused) document.getElementById(focused)?.focus();
+    return;
+  }
+  if (state.view === 'diagnostics') {
+    main.append(
+      diagnosticsPanel({
+        getConfig: () => state.config,
+        connected: () => state.connected,
+        copy: copyText,
+        download: (name, text) => downloadBlob(name, text, 'application/json'),
+      }),
     );
     return;
   }
@@ -326,11 +498,69 @@ function codeView(file: GeneratedFile | null): HTMLElement {
     frag.append(line);
   });
   code.append(frag);
-  return h(
+  const viewer = h(
     'pre',
     { class: 'viewer', tabindex: '0', role: 'region', 'aria-label': `Generated ${file.path}` },
     code,
   );
+  return h('div', { class: 'code-wrap' }, searchBar(viewer), viewer);
+}
+
+/** Remembered while the page lives; never persisted and never sent anywhere. */
+let searchText = '';
+
+function searchBar(viewer: HTMLElement): HTMLElement {
+  const count = h('span', { class: 'search-count', role: 'status', 'aria-live': 'polite' });
+  const input = h('input', {
+    type: 'search',
+    id: 'code-search',
+    class: 'search',
+    placeholder: 'Search in file ( / )',
+    'aria-label': 'Search in the shown file',
+    value: searchText,
+  }) as HTMLInputElement;
+  let current = -1;
+  const lines = (): HTMLElement[] => Array.from(viewer.querySelectorAll<HTMLElement>('.line'));
+  const matches = (): HTMLElement[] => lines().filter((l) => l.classList.contains('match'));
+  const apply = (): void => {
+    searchText = input.value;
+    const needle = searchText.toLowerCase();
+    current = -1;
+    for (const l of lines()) {
+      const hit =
+        needle.length > 0 &&
+        (l.querySelector('.lc')?.textContent ?? '').toLowerCase().includes(needle);
+      l.classList.toggle('match', hit);
+      l.classList.remove('match-current');
+    }
+    const n = matches().length;
+    count.textContent =
+      needle.length === 0 ? '' : n === 0 ? 'No matches' : `${n} match${n === 1 ? '' : 'es'}`;
+  };
+  const step = (dir: 1 | -1): void => {
+    const all = matches();
+    if (all.length === 0) return;
+    all[current]?.classList.remove('match-current');
+    current =
+      current < 0 ? (dir === 1 ? 0 : all.length - 1) : (current + dir + all.length) % all.length;
+    const target = all[current] as HTMLElement;
+    target.classList.add('match-current');
+    target.scrollIntoView({ block: 'center' });
+    count.textContent = `${current + 1} of ${all.length}`;
+  };
+  input.addEventListener('input', apply);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      step(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+      input.value = '';
+      apply();
+      viewer.focus();
+    }
+  });
+  queueMicrotask(apply);
+  return h('div', { class: 'search-bar' }, input, count);
 }
 
 const describeFill = (n: IRNode): string => {
@@ -467,10 +697,14 @@ function qualityView(result: GenerationResult): HTMLElement {
       {
         type: 'button',
         onclick: () =>
-          downloadBlob(
-            `${result.names.block}-quality-report.md`,
-            qualityReportMarkdown(result),
-            'text/markdown',
+          exportHelp(
+            downloadHelp(
+              downloadBlob(
+                `${result.names.block}-quality-report.md`,
+                qualityReportMarkdown(result),
+                'text/markdown',
+              ),
+            ),
           ),
       },
       'Report (.md)',
@@ -480,10 +714,14 @@ function qualityView(result: GenerationResult): HTMLElement {
       {
         type: 'button',
         onclick: () =>
-          downloadBlob(
-            `${result.names.block}-quality-report.json`,
-            qualityReportJson(result),
-            'application/json',
+          exportHelp(
+            downloadHelp(
+              downloadBlob(
+                `${result.names.block}-quality-report.json`,
+                qualityReportJson(result),
+                'application/json',
+              ),
+            ),
           ),
       },
       'Report (.json)',
@@ -551,9 +789,12 @@ function renderFooter(): void {
     const issues = r.findings.filter(
       (f) => f.severity === 'error' || f.severity === 'warning',
     ).length;
-    status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${state.live ? '' : ' · live paused'}`;
+    const applied = r.interactions.applied.length;
+    const ix = applied > 0 ? ` · ${applied} interaction${applied === 1 ? '' : 's'} applied` : '';
+    status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${ix}${state.live ? '' : ' · live paused'}`;
   } else status.textContent = state.live ? 'Idle' : 'Live paused';
-  for (const id of ['copy', 'download', 'zip']) ($(id) as HTMLButtonElement).disabled = !r;
+  for (const id of ['copy', 'copy-all', 'download', 'zip'])
+    ($(id) as HTMLButtonElement).disabled = !r;
   ($('copy') as HTMLButtonElement).disabled = !file || state.view !== 'code';
   ($('download') as HTMLButtonElement).disabled = !file || state.view !== 'code';
 }
@@ -579,6 +820,7 @@ function setup(): void {
       scheduleGenerate();
     },
     (name, text) => downloadBlob(name, text, 'application/json'),
+    copyText,
   );
   $('open-settings').addEventListener('click', () => settings.open());
   $('refresh').addEventListener('click', () => {
@@ -645,6 +887,30 @@ function setup(): void {
       $(barId).querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
     });
   }
+  // Keyboard shortcuts: "/" focuses the code search, Alt+1..6 switch the view.
+  document.addEventListener('keydown', (e) => {
+    const t = e.target as HTMLElement | null;
+    const typing =
+      !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const box = document.getElementById('code-search');
+      if (box) {
+        e.preventDefault();
+        box.focus();
+      }
+      return;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-6]$/.test(e.code)) {
+      const tab =
+        document.querySelectorAll<HTMLButtonElement>('#view-tabs button')[
+          Number(e.code.slice(5)) - 1
+        ];
+      if (tab) {
+        e.preventDefault();
+        tab.click();
+      }
+    }
+  });
   $('copy').addEventListener('click', async (e) => {
     const f = currentFile();
     if (!f) return;
@@ -655,24 +921,38 @@ function setup(): void {
         : f.content,
     );
     flash(e.currentTarget as HTMLElement, ok ? 'Copied' : 'Copy failed');
+    exportHelp(ok ? null : COPY_HELP);
   });
-  $('download').addEventListener('click', () => {
+  $('copy-all').addEventListener('click', async (e) => {
+    if (!state.result) return;
+    const ok = await copyText(allFilesText(state.result));
+    flash(e.currentTarget as HTMLElement, ok ? 'Copied' : 'Copy failed');
+    exportHelp(
+      ok
+        ? `Copied ${state.result.files.length} files; each starts with a "===== path =====" line.`
+        : COPY_HELP,
+    );
+  });
+  $('download').addEventListener('click', (e) => {
     const f = currentFile();
-    if (f) downloadBlob(f.path, f.content, 'text/plain');
+    if (!f) return;
+    const outcome = downloadBlob(f.path, f.content, 'text/plain');
+    flash(e.currentTarget as HTMLElement, outcome === 'blocked' ? 'Blocked' : 'Saving…');
+    exportHelp(downloadHelp(outcome));
   });
   $('zip').addEventListener('click', (e) => {
     if (!state.result) return;
+    let archive: Uint8Array<ArrayBuffer>;
     try {
-      downloadBlob(
-        `${state.result.names.block}.zip`,
-        exportZip(state.result, state.config, state.exportMode) as Uint8Array<ArrayBuffer>,
-        'application/zip',
-      );
+      archive = exportZip(state.result, state.config, state.exportMode) as Uint8Array<ArrayBuffer>;
     } catch (err) {
       flash(e.currentTarget as HTMLElement, 'Export failed');
-      state.notice = err instanceof Error ? err.message : 'Export failed';
-      renderFooter();
+      exportHelp(`Export failed: ${err instanceof Error ? err.message : 'unknown error'}`);
+      return;
     }
+    const outcome = downloadBlob(`${state.result.names.block}.zip`, archive, 'application/zip');
+    flash(e.currentTarget as HTMLElement, outcome === 'blocked' ? 'Blocked' : 'Saving…');
+    exportHelp(downloadHelp(outcome));
   });
   syncControls();
   renderAll();

@@ -1,3 +1,4 @@
+import { cmp } from './contract';
 import type { Architecture } from './config';
 
 export type Severity = 'error' | 'warning' | 'suggestion' | 'info';
@@ -26,8 +27,8 @@ export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort(
     (a, b) =>
       SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
-      a.rule.localeCompare(b.rule) ||
-      (a.nodeId ?? '').localeCompare(b.nodeId ?? ''),
+      cmp(a.rule, b.rule) ||
+      cmp(a.nodeId ?? '', b.nodeId ?? ''),
   );
 }
 

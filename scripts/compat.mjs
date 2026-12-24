@@ -244,8 +244,13 @@ globalThis.afterEach(() => {
   for (const fixture of fixtures.splice(0)) {
     const rootEl = fixture.nativeElement.firstElementChild;
     if (!rootEl) continue;
+    // Containers carry no stylesheet of their own.
+    const def = fixture.componentRef.componentType.ɵcmp;
+    if (!def || !def.styles || def.styles.length === 0) continue;
     if (getComputedStyle(rootEl).boxSizing !== 'border-box') fail('component stylesheet was not applied');
-    if (rootEl.getBoundingClientRect().width <= 0) fail('rendered root element has no width');
+    // A closed native <dialog> is not rendered until it is opened, so it has no box yet.
+    const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
+    if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) fail('rendered root element has no width');
   }
 });
 `,
@@ -302,8 +307,14 @@ jasmine.getEnv().addReporter({
     .sort();
   caseDirs.forEach((dir, i) => {
     const files = readdirSync(join(out, dir));
+    // The presentation component: not a spec, module, model, API/service, mock or container file.
     const comp = files.find(
-      (f) => f.endsWith('.js') && !f.endsWith('.spec.js') && !f.endsWith('.module.js'),
+      (f) =>
+        f.endsWith('.js') &&
+        !/(\.spec|\.module|\.service|-container(\.component)?|-mock|^models|^api-config)\.js$/.test(
+          f,
+        ) &&
+        !/^(models|api-config)\.js$/.test(f),
     );
     const mod = files.find((f) => f.endsWith('.module.js'));
     if (!comp) return;
@@ -329,13 +340,14 @@ window.__render = { done: false, rendered: 0, failed: [] };
       const rootEl = host.firstElementChild;
       if (rootEl) {
         if (getComputedStyle(rootEl).boxSizing !== 'border-box') throw new Error('stylesheet not applied');
-        if (rootEl.getBoundingClientRect().width <= 0) throw new Error('root element has no width');
+        const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
+        if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) throw new Error('root element has no width');
       } else if (!c.id.startsWith('empty-board')) throw new Error('nothing rendered');
       // Hostile design text must arrive as inert text, character for character.
       const expectText = {
         'hostile-input': ["{{ constructor.constructor('alert(1)')() }}", '</p><img src=x onerror=alert(1)> @for (a of b; track a) {', "Save' + alert(1) + '"],
         typography: ['{{ 1 + 1 }}', '@if (x) { y }'],
-      }[c.id.split('--')[0]] ?? [];
+      }[c.id.split('--')[0].replace(/-(functional|events)$/, '')] ?? [];
       for (const t of expectText) if (!host.textContent.includes(t)) throw new Error('text not rendered literally: ' + t);
       if (c.id.startsWith('hostile-input')) {
         const input = host.querySelector('input[type=email]');

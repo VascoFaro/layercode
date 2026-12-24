@@ -1,8 +1,9 @@
 {
   "name": "layercode",
-  "version": "0.1.0-rc.2",
+  "version": "1.0.0",
   "private": true,
   "description": "Penpot plugin that inspects designs and generates clean Angular source code.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -18,6 +19,11 @@
     "serve": "node scripts/serve.mjs",
     "compat": "node scripts/compat.mjs --env angular",
     "compat:current": "node scripts/compat.mjs --env angular-current",
+    "repro": "node scripts/repro-check.mjs",
+    "license:inventory": "node scripts/license-inventory.mjs",
+    "example:sync": "node scripts/example-app.mjs",
+    "example:check": "node scripts/example-app-check.mjs",
+    "penpot:e2e": "node scripts/penpot-e2e.mjs",
     "compat:portable": "node scripts/compat.mjs --env angular-current --major 18",
     "bench": "node scripts/bench.mjs",
     "verify:dist": "node scripts/verify-dist.mjs",

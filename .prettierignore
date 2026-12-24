@@ -7,6 +7,13 @@ compat/angular/node_modules
 compat/angular/.work
 tests/__snapshots__
 dist-e2e
+dist-license
 compat/angular-current/package-lock.json
 compat/angular-current/node_modules
 compat/angular-current/.work
+examples/inventory-app/node_modules
+examples/inventory-app/dist
+examples/inventory-app/.angular
+examples/inventory-app/package-lock.json
+examples/inventory-app/src/app/generated
+docs/license-inventory.md

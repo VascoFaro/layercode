@@ -2,13 +2,25 @@ import { Builder, type BuildOutput, type ResolvedMode } from './build';
 import type { GeneratorConfig } from './config';
 import { emitHtml } from './emit-html';
 import { emitStyles } from './emit-style';
+import { emitModels } from './models';
+import { emitIntegration } from './emit-integration';
 import { emitComponent, emitModule, emitSpec, resolveNames, type Names } from './emit-ts';
 import { dedupeFindings, sortFindings, type Finding } from './findings';
 import type { IRDocument } from './ir';
 import { analyzeQuality } from './quality';
+import { applyInteractions, type InteractionCandidate } from './interactions';
 import { safeBlockName } from './registry';
 
-export type FileRole = 'template' | 'style' | 'component' | 'module' | 'spec';
+export type FileRole =
+  | 'template'
+  | 'style'
+  | 'component'
+  | 'module'
+  | 'spec'
+  | 'model'
+  | 'integration'
+  | 'integration-spec'
+  | 'integration-template';
 
 export interface GeneratedFile {
   path: string;
@@ -22,6 +34,12 @@ export interface GenerationResult {
   mode: ResolvedMode;
   files: GeneratedFile[];
   findings: Finding[];
+  /** Interactions available for the selection and the ids that were generated. */
+  interactions: {
+    mode: GeneratorConfig['interactions']['mode'];
+    candidates: InteractionCandidate[];
+    applied: string[];
+  };
   stats: { nodes: number; classes: number; inputs: number; outputs: number; hiddenSkipped: number };
 }
 
@@ -47,11 +65,14 @@ export function generate(req: GenerateRequest): GenerationResult {
   const names = resolveNames(block, config);
   const builder = new Builder(document, config, block, names.className);
   const out: BuildOutput = builder.build();
+  const { code, candidates } = applyInteractions(document, out, config, names);
+  out.rules.push(...code.rules);
 
+  const integration = emitIntegration(out, names, config);
   const files: GeneratedFile[] = [
     {
       path: names.files.component,
-      content: emitComponent(out, names, config),
+      content: emitComponent(out, names, config, code),
       language: 'typescript',
       role: 'component',
     },
@@ -63,7 +84,7 @@ export function generate(req: GenerateRequest): GenerationResult {
     },
     {
       path: names.files.style,
-      content: emitStyles(out.rules, out.tokens, block, config),
+      content: emitStyles(out.rules, out.tokens, block, config, { hidden: code.usesHidden }),
       language: config.styleFormat,
       role: 'style',
     },
@@ -71,7 +92,7 @@ export function generate(req: GenerateRequest): GenerationResult {
   if (config.architecture === 'ngmodule') {
     files.push({
       path: names.files.module,
-      content: emitModule(out, names, config),
+      content: emitModule(out, names, config, integration.container),
       language: 'typescript',
       role: 'module',
     });
@@ -79,12 +100,22 @@ export function generate(req: GenerateRequest): GenerationResult {
   if (config.generateTests) {
     files.push({
       path: names.files.spec,
-      content: emitSpec(out, names, config),
+      content: emitSpec(out, names, config, code),
       language: 'typescript',
       role: 'spec',
     });
   }
-  const extra: Finding[] = [];
+  const models = config.contract
+    ? emitModels(config.contract, { imports: config.modelImports })
+    : null;
+  if (models) {
+    files.push({ path: 'models.ts', content: models, language: 'typescript', role: 'model' });
+  }
+  for (const f of integration.files) {
+    if (!config.generateTests && f.role === 'integration-spec') continue;
+    files.push(f);
+  }
+  const extra: Finding[] = [...integration.findings];
   const requested = req.componentName?.trim();
   if (requested && requested !== block) {
     extra.push({
@@ -96,12 +127,15 @@ export function generate(req: GenerateRequest): GenerationResult {
     });
   }
   const quality = analyzeQuality(document, out, config);
-  const findings = sortFindings(dedupeFindings([...out.findings, ...quality, ...extra]));
+  const findings = sortFindings(
+    dedupeFindings([...out.findings, ...code.findings, ...quality, ...extra]),
+  );
   return {
     names,
     mode: out.mode,
     files,
     findings,
+    interactions: { mode: config.interactions.mode, candidates, applied: code.applied },
     stats: {
       nodes: countNodes(document.root),
       classes: out.rules.length,

@@ -1,5 +1,6 @@
 // Runs the full local validation chain and prints a pass/fail summary.
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 const steps = [
   ['typecheck', 'npm', ['run', '-s', 'typecheck']],
   ['lint', 'npm', ['run', '-s', 'lint']],
@@ -12,11 +13,16 @@ const steps = [
     'node',
     ['scripts/compat.mjs', '--env', 'angular-current', '--major', '18'],
   ],
+  ['example app generated files in sync', 'node', ['scripts/example-app.mjs', '--check']],
+  ['licence inventory up to date', 'node', ['scripts/license-inventory.mjs', '--check']],
   ['build', 'npm', ['run', '-s', 'build']],
   ['verify:dist', 'npm', ['run', '-s', 'verify:dist']],
   ['audit (toolchain)', 'npm', ['audit']],
   ['audit (current Angular env)', 'npm', ['audit', '--prefix', 'compat/angular-current']],
+  ['audit (example app)', 'npm', ['audit', '--prefix', 'examples/inventory-app']],
 ];
+if (existsSync('examples/inventory-app/node_modules/.bin/ng'))
+  steps.push(['example app builds and behaves', 'node', ['scripts/example-app-check.mjs']]);
 const results = [];
 for (const [label, cmd, args] of steps) {
   const r = spawnSync(cmd, args, {

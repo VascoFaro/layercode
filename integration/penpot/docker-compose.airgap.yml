@@ -1,0 +1,12 @@
+# Air-gap override for manual acceptance testing with Internet access disabled. Applied on top of
+# docker-compose.yml; Penpot stays reachable on http://localhost:9001 from this machine only.
+#
+#   docker compose -p lcpenpot -f integration/penpot/docker-compose.yml \
+#     -f integration/penpot/docker-compose.airgap.yml up -d
+#
+# Without DNS the stock Penpot frontend exits because its nginx proxies two external hosts
+# (see airgap/external-locations.conf). This replaces that file with local 404 answers.
+services:
+  penpot-frontend:
+    volumes:
+      - ./airgap/external-locations.conf:/etc/nginx/overrides/location.d/external-locations.conf:ro

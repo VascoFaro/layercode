@@ -17,7 +17,7 @@ describe('parseConfig', () => {
   it('rejects non-objects, bad JSON and oversized input', () => {
     expect(parseConfig(42).errors).toHaveLength(1);
     expect(parseConfigJson('{nope').errors).toContain('Configuration is not valid JSON.');
-    expect(parseConfigJson(' '.repeat(300_000)).errors).toContain(
+    expect(parseConfigJson(' '.repeat(1_100_000)).errors).toContain(
       'Configuration file is too large.',
     );
   });
@@ -64,6 +64,15 @@ describe('parseConfig', () => {
       angularMajor: 19,
       units: 'rem',
     });
+  });
+});
+
+describe('trackBy', () => {
+  it('accepts a field name and rejects anything else', () => {
+    expect(parseConfig({ schemaVersion: 1, trackBy: 'id' }).config.trackBy).toBe('id');
+    for (const bad of ['Id', 'a-b', 'class', 3]) {
+      expect(parseConfig({ schemaVersion: 1, trackBy: bad }).errors.length).toBeGreaterThan(0);
+    }
   });
 });
 

@@ -1,0 +1,28 @@
+<form class="sign-in" [formGroup]="form" (ngSubmit)="onSubmit()">
+  <h1 class="sign-in__heading-h1">Sign in</h1>
+  <label class="sign-in__label-email" for="sign-in-email">Email</label>
+  <input
+    class="sign-in__input-email"
+    type="email"
+    id="sign-in-email"
+    autocomplete="email"
+    placeholder="name&#64;example.com"
+    name="email"
+    formControlName="email"
+  />
+  <label class="sign-in__label-password" for="sign-in-password">Password</label>
+  <input
+    class="sign-in__input-password"
+    type="password"
+    id="sign-in-password"
+    autocomplete="current-password"
+    placeholder="Your password"
+    name="password"
+    formControlName="password"
+  />
+  <label class="sign-in__checkbox-remember">
+    <input type="checkbox" name="rememberMe" formControlName="rememberMe" />
+    <span class="sign-in__checkbox-remember-label">Remember me</span>
+  </label>
+  <button class="sign-in__button-primary" type="submit">Sign in</button>
+</form>

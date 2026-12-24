@@ -65,13 +65,14 @@ export function parsePluginMessage(data: unknown): PluginToUi | null {
       const count = data['selectionCount'];
       if (typeof seq !== 'number' || !Number.isInteger(seq) || typeof count !== 'number')
         return null;
+      if (!Number.isFinite(count)) return null;
+      const n = Math.max(0, Math.floor(count));
       const error = typeof data['error'] === 'string' ? data['error'].slice(0, 200) : undefined;
-      if (data['document'] === null)
-        return toUi.selection(seq, null, Math.max(0, Math.floor(count)), error);
+      if (data['document'] === null) return toUi.selection(seq, null, n, error);
       const { document } = validateDocument(data['document']);
       return document
-        ? toUi.selection(seq, document, Math.max(0, Math.floor(count)), error)
-        : toUi.selection(seq, null, count, 'The design data could not be validated.');
+        ? toUi.selection(seq, document, n, error)
+        : toUi.selection(seq, null, n, 'The design data could not be validated.');
     }
     default:
       return null;

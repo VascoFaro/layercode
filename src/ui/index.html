@@ -100,6 +100,36 @@
         >
           Quality <span id="quality-count" class="count" hidden></span>
         </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-view="data"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Data
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-view="diagnostics"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Diagnostics
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="tab"
+          data-view="interactions"
+          aria-selected="false"
+          tabindex="-1"
+        >
+          Interactions
+        </button>
       </div>
       <div id="file-tabs" role="tablist" aria-label="Generated files" class="files"></div>
     </nav>
@@ -107,12 +137,16 @@
     <main id="main" class="main" tabindex="-1"></main>
 
     <footer class="footer">
+      <p id="export-help" class="export-help" role="alert" hidden></p>
       <div class="footer__info">
         <span id="footer-file" class="mono"></span>
         <span id="status" role="status" aria-live="polite"></span>
       </div>
       <div class="footer__actions">
         <button id="copy" type="button">Copy</button>
+        <button id="copy-all" type="button" title="Copy every generated file as one text">
+          Copy all
+        </button>
         <button id="download" type="button">Download</button>
         <button id="zip" type="button" class="primary">Export ZIP</button>
       </div>

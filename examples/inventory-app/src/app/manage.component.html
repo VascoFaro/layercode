@@ -1,0 +1,19 @@
+<h1>Manage stock</h1>
+<p class="note">
+  Everything inside the two panels below is generated code. This page passes the store's rows in and
+  handles the typed events.
+</p>
+
+<section class="panel" aria-label="Stock">
+  <app-stock-manager
+    [stockRows]="store.items()"
+    [loading]="store.loading()"
+    (removeRequested)="store.remove($event)"
+    (stockRowsSelectionChange)="selected.set($event)"
+  />
+  <p class="selection" role="status">{{ selected().length }} selected</p>
+</section>
+
+<section class="panel" aria-label="Add an item">
+  <app-stock-form (submitted)="add($event)" />
+</section>

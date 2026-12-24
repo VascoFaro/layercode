@@ -1,0 +1,166 @@
+<div class="stock-manager">
+  <div class="stock-manager__toolbar">
+    <select
+      class="stock-manager__select-status"
+      aria-label="Any status"
+      name="anyStatus"
+      (change)="onStockRowsStatusFilter($event)"
+    >
+      <option value="" [selected]="stockRowsQuery().filters.status === ''">All</option>
+      @for (option of stockRowsStatusOptions(); track option) {
+        <option [value]="option" [selected]="stockRowsQuery().filters.status === option">
+          {{ option }}
+        </option>
+      }
+    </select>
+  </div>
+  <div class="stock-manager__toolbar-2" role="group" aria-label="Stock rows controls">
+    <label class="stock-manager__field">
+      <span>Search</span>
+      <input
+        type="search"
+        autocomplete="off"
+        [value]="stockRowsQuery().search"
+        (input)="onStockRowsSearch($event)"
+      />
+    </label>
+    <button class="stock-manager__reset" type="button" (click)="resetStockRowsFilters()">
+      Reset filters
+    </button>
+    <label class="stock-manager__check">
+      <input
+        type="checkbox"
+        [checked]="allStockRowsSelected()"
+        (change)="toggleAllStockRows($event)"
+      />
+      <span>Select all on this page</span>
+    </label>
+  </div>
+  <div class="stock-manager__table" role="table" [attr.aria-busy]="loadingState()">
+    <div class="stock-manager__row-header" role="row">
+      <span role="columnheader">
+        <span class="stock-manager__visually-hidden">Selected</span>
+      </span>
+      <div
+        class="stock-manager__name-head"
+        role="columnheader"
+        [attr.aria-sort]="stockRowsAriaSort('name')"
+      >
+        <button class="stock-manager__sort" type="button" (click)="sortStockRowsBy('name')">
+          <span class="stock-manager__value">Name</span>
+        </button>
+      </div>
+      <div
+        class="stock-manager__quantity-head"
+        role="columnheader"
+        [attr.aria-sort]="stockRowsAriaSort('quantity')"
+      >
+        <button class="stock-manager__sort" type="button" (click)="sortStockRowsBy('quantity')">
+          <span class="stock-manager__value-2">Quantity</span>
+        </button>
+      </div>
+      <div
+        class="stock-manager__status-head"
+        role="columnheader"
+        [attr.aria-sort]="stockRowsAriaSort('status')"
+      >
+        <button class="stock-manager__sort" type="button" (click)="sortStockRowsBy('status')">
+          <span class="stock-manager__value-3">Status</span>
+        </button>
+      </div>
+      <div class="stock-manager__actions-head" role="columnheader">
+        <span class="stock-manager__value-4">Actions</span>
+      </div>
+    </div>
+    @for (stockRow of stockRowsPage(); track stockRow.id) {
+      <div class="stock-manager__stock-row" role="row">
+        <span role="cell">
+          <input
+            class="stock-manager__select"
+            type="checkbox"
+            [checked]="isStockRowSelected(stockRow)"
+            (change)="toggleStockRowSelection(stockRow)"
+            [attr.aria-label]="stockRowSelectionLabel(stockRow)"
+          />
+        </span>
+        <div class="stock-manager__name" role="cell">
+          <span class="stock-manager__name-2">{{ stockRow.name }}</span>
+        </div>
+        <div class="stock-manager__quantity" role="cell">
+          <span class="stock-manager__quantity-2">{{ stockRow.quantity }}</span>
+        </div>
+        <div class="stock-manager__state" role="cell">
+          <span class="stock-manager__state-2">{{ stockRow.status }}</span>
+        </div>
+        <div class="stock-manager__actions" role="cell">
+          <button
+            class="stock-manager__button-secondary"
+            type="button"
+            (click)="requestRemoveRequested(stockRow)"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+  <nav class="stock-manager__pager" aria-label="Pagination">
+    <button
+      type="button"
+      [disabled]="!hasPreviousStockRowsPage()"
+      (click)="previousStockRowsPage()"
+    >
+      Previous
+    </button>
+    <span aria-live="polite">{{ stockRowsPageLabel() }}</span>
+    <button type="button" [disabled]="!hasNextStockRowsPage()" (click)="nextStockRowsPage()">
+      Next
+    </button>
+    <label class="stock-manager__field">
+      <span>Rows per page</span>
+      <select (change)="onStockRowsPageSize($event)">
+        <option value="5" [selected]="stockRowsQuery().pageSize === 5">5</option>
+        <option value="10" [selected]="stockRowsQuery().pageSize === 10">10</option>
+      </select>
+    </label>
+  </nav>
+  <p class="stock-manager__state-3" role="status" [hidden]="hasStockRows() || loadingState()">
+    {{ stockRowsEmptyLabel() }}
+  </p>
+  <p class="stock-manager__state-3" role="status" [hidden]="!loadingState()">Loading…</p>
+  <dialog
+    class="stock-manager__dialog-remove-item"
+    aria-labelledby="stock-manager-dialog-remove-item-title"
+    #dialogRemoveItemDialog
+    (cancel)="onDialogRemoveItemDialogCancel($event)"
+  >
+    <h2 class="stock-manager__heading-h2" id="stock-manager-dialog-remove-item-title">
+      Remove this item?
+    </h2>
+    <p class="stock-manager__body">The item is removed from the list.</p>
+    <div class="stock-manager__actions-2">
+      <button
+        class="stock-manager__button-secondary-2"
+        type="button"
+        (click)="cancelDialogRemoveItemDialog()"
+        autofocus
+      >
+        Cancel
+      </button>
+      <button
+        class="stock-manager__button-primary"
+        type="button"
+        (click)="confirmDialogRemoveItemDialog()"
+      >
+        Remove
+      </button>
+    </div>
+  </dialog>
+  <div class="stock-manager__toasts" role="status" aria-live="polite">
+    @for (toast of toasts(); track toast.id) {
+      <div class="stock-manager__toast">
+        <span class="stock-manager__message">{{ toast.text }}</span>
+      </div>
+    }
+  </div>
+</div>

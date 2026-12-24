@@ -1,0 +1,27 @@
+{
+  "name": "layercode-example-inventory-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Small Angular application that shows LayerCode output inside a working app. Separate from the plugin; never part of its runtime.",
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build",
+    "test": "ng test --watch=false"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.2",
+    "@angular/compiler": "22.3.2",
+    "@angular/core": "22.3.2",
+    "@angular/forms": "22.3.2",
+    "@angular/platform-browser": "22.3.2",
+    "@angular/router": "22.3.2",
+    "rxjs": "7.8.2",
+    "tslib": "2.9.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "22.3.2",
+    "typescript": "6.0.3"
+  }
+}
