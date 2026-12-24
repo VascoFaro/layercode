@@ -8,6 +8,7 @@ import { generate } from '../src/core/generate';
 import { fixtureNames, fixtures } from '../tests/fixtures';
 import { mappedFixture } from '../tests/mapped';
 import { boundConfig } from '../tests/bound';
+import { interactionFixtureNames, interactionFixtures } from '../tests/interaction-fixtures';
 
 export interface CompatCase {
   id: string;
@@ -99,6 +100,42 @@ export function buildCases(angularMajor: AngularMajor = 18): {
           files: r.files.map((f) => ({ path: `${cid}/${f.path}`, content: f.content })),
         });
       }
+      // Interaction layer: the dedicated designs in both interactive modes, and every other
+      // design in the functional mode, so that no recognised pattern breaks compilation.
+      const interactive = (mode: 'functional' | 'events'): GeneratorConfig => ({
+        ...config,
+        interactions: { ...config.interactions, mode },
+      });
+      for (const name of interactionFixtureNames)
+        for (const mode of ['functional', 'events'] as const) {
+          const r = generate({ document: interactionFixtures[name]!(), config: interactive(mode) });
+          const iid = `${name}-${mode}--${arch}--${v.suffix}`;
+          cases.push({
+            id: iid,
+            files: r.files.map((f) => ({ path: `${iid}/${f.path}`, content: f.content })),
+          });
+        }
+      for (const name of fixtureNames) {
+        if (skip.has(name)) continue;
+        const r = generate({ document: fixtures[name]!(), config: interactive('functional') });
+        const iid = `${name}-functional--${arch}--${v.suffix}`;
+        cases.push({
+          id: iid,
+          files: r.files.map((f) => ({ path: `${iid}/${f.path}`, content: f.content })),
+        });
+      }
+      const boundFunctional = generate({
+        document: fixtures['inventory-list']!(),
+        config: boundConfig(interactive('functional')),
+      });
+      const bfId = `bound-inventory-functional--${arch}--${v.suffix}`;
+      cases.push({
+        id: bfId,
+        files: boundFunctional.files.map((f) => ({
+          path: `${bfId}/${f.path}`,
+          content: f.content,
+        })),
+      });
       const mapped = generate({
         document: mappedFixture(),
         config: { ...config, ...mappedFixture.config(config) },

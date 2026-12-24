@@ -37,6 +37,10 @@ export interface OutputDef {
 /** Submit handling for generated forms. */
 export interface SubmitDef {
   output: string;
+  /** Statements run before emitting when the form is invalid (the submission then stops). */
+  invalid?: string[];
+  /** Statements run after a successful emission. */
+  after?: string[];
   /** Reactive forms emit the typed form value; plain forms emit nothing and cancel navigation. */
   reactive: boolean;
   /** Interface name for the emitted value (reactive only). */
@@ -45,6 +49,8 @@ export interface SubmitDef {
 export interface ControlDef {
   key: string;
   type: 'string' | 'boolean';
+  /** Validator expressions built by the generator, e.g. `Validators.required`. */
+  validators?: string[];
 }
 /** A generated click handler that the generated spec exercises. */
 export interface ClickTarget {
@@ -66,6 +72,13 @@ export interface RepeatDef {
   trackFn?: string;
   /** Contract model the rows are typed with; no sample data or row interface is generated. */
   model?: string;
+  /** Layer name of the first row (the key used by bindings and interaction settings). */
+  rowLayer: string;
+  /**
+   * Set by the interaction layer when the list is held in a signal: the TypeScript expression
+   * (without `this.`) that reads the current rows.
+   */
+  stateful?: { read: string; source?: string };
 }
 export interface TokenDef {
   name: string;
@@ -90,6 +103,13 @@ export interface BuildOutput {
   /** Elements that emit an output on click, for generated tests: [className|tag, output]. */
   clickTargets: ClickTarget[];
   hiddenSkipped: number;
+  /** Name registries, so later stages can add members, classes and ids without collisions. */
+  registry: {
+    members: NameRegistry;
+    classes: NameRegistry;
+    types: NameRegistry;
+    ids: NameRegistry;
+  };
 }
 
 const PRIMITIVE: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
@@ -242,6 +262,7 @@ export class Builder {
       findings: this.findings,
       clickTargets: this.clickTargets,
       hiddenSkipped: this.hiddenSkipped,
+      registry: { members: this.members, classes: this.classes, types: this.types, ids: this.ids },
     };
   }
 
@@ -944,6 +965,7 @@ export class Builder {
       track,
       ...(trackFn ? { trackFn } : {}),
       ...(binding ? { model: binding.model } : {}),
+      rowLayer: first.name,
     });
     this.finding(
       'LC-REPEAT-001',
@@ -1182,9 +1204,13 @@ export class Builder {
         node,
         'Add the real <option> elements or bind them to your data.',
       );
-    if (placeholder && role !== 'select')
+    const file = role === 'input' && sem.inputType === 'file';
+    if (placeholder && role !== 'select' && !file)
       attrs.push({ name: 'placeholder', value: placeholder, kind: 'static' });
-    this.wireControl(attrs, key, 'string', hints);
+    // A file input has no settable value, so it is never bound to a form control.
+    if (file) {
+      if (!hints.inRepeat) attrs.push({ name: 'name', value: key, kind: 'static' });
+    } else this.wireControl(attrs, key, 'string', hints);
     const children: ViewNode[] = [];
     if (role === 'select') {
       const sel =

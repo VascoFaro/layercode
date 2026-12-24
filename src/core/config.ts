@@ -1,5 +1,10 @@
 import { isReservedIdentifier, isSafeIdentifier } from './security';
 import { parseContract, resolvePropertyPath, type Contract } from './contract';
+import {
+  DEFAULT_INTERACTIONS,
+  parseInteractions,
+  type InteractionSettings,
+} from './interactions/settings';
 
 export const CONFIG_SCHEMA_VERSION = 1 as const;
 /** Input names that would emit event handlers or raw markup attributes. */
@@ -147,6 +152,8 @@ export interface GeneratorConfig {
   /** Row layer name → binding. */
   bindings: Record<string, ListBinding>;
   integration: IntegrationConfig;
+  /** Optional generated behaviour (presentation only by default). */
+  interactions: InteractionSettings;
   importPolicy: { allowedPrefixes: string[] };
 }
 
@@ -179,6 +186,7 @@ export const DEFAULT_CONFIG: GeneratorConfig = {
   modelImports: {},
   bindings: {},
   integration: DEFAULT_INTEGRATION,
+  interactions: DEFAULT_INTERACTIONS,
   importPolicy: { allowedPrefixes: ['./', '../', '@'] },
 };
 
@@ -698,6 +706,7 @@ export function parseConfig(input: unknown, base: GeneratorConfig = DEFAULT_CONF
     modelImports,
     bindings,
     integration,
+    interactions: parseInteractions(raw['interactions'], b.interactions, errors),
     importPolicy: policy,
   };
   return { config, errors, warnings };

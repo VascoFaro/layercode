@@ -34,7 +34,8 @@ export type Role =
   | 'graphic'
   | 'shape';
 
-export type InputVariant = 'text' | 'search' | 'password' | 'number' | 'email' | 'tel' | 'url';
+export type InputVariant =
+  'text' | 'search' | 'password' | 'number' | 'email' | 'tel' | 'url' | 'date' | 'file';
 
 export interface Semantic {
   role: Role;
@@ -124,6 +125,9 @@ const INPUT_VARIANTS: Record<string, InputVariant> = {
   phone: 'tel',
   url: 'url',
   text: 'text',
+  date: 'date',
+  file: 'file',
+  upload: 'file',
 };
 
 const GENERIC_NAME =

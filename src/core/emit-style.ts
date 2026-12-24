@@ -107,6 +107,7 @@ export function emitStyles(
   tokens: TokenDef[],
   block: string,
   config: GeneratorConfig,
+  options: { hidden?: boolean } = {},
 ): string {
   const u = indentUnit(config);
   const out: string[] = [];
@@ -117,6 +118,8 @@ export function emitStyles(
       out.push(`${u}${t.name}: ${t.value};`);
   }
   out.push('}', '', '*,', '*::before,', '*::after {', `${u}box-sizing: border-box;`, '}');
+  // Generated layout rules set `display`, which would otherwise override the `hidden` attribute.
+  if (options.hidden) out.push('', '[hidden] {', `${u}display: none !important;`, '}');
 
   const groups = consolidate(rules, block);
   if (config.styleFormat === 'css') {
