@@ -41,7 +41,7 @@ The host-mode scenario list now includes **"Interactions tab: functional mode ma
 Observations:
 
 - **Open/close cycles:** no plugin frame left in any run. Heap: 2.18 host 125.6 → 127.0 MiB (50 cycles), 2.18 isolated 125.5 → 127.1 MiB (50), after restart 125.3 → 125.6 MiB (5), 2.20 190.7 → 191.3 MiB (50).
-- **Isolation:** before the run, external DNS did not resolve and a direct connection failed (`ENETUNREACH`). The egress counter recorded **0 packets** leaving the network. The plugin host logged 446 requests, all for the seven runtime files, none with an error status.
+- **Isolation:** before the run, external DNS did not resolve and a direct connection failed (`ENETUNREACH`). The egress counter recorded **0 packets** leaving the network. The plugin host logged 446 requests, all for the seven runtime files, none with an error status (`docs/evidence/penpot-2.18-isolated-interactions-network.txt`, which also holds the probe and counter output).
 - **Permission prompt:** "Read the content of files that users have access to" only.
 
 **Limitations:** as before: Chromium only, one container host, synthetic designs, no evidence in the deploying organisation's own environment.

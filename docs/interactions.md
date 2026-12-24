@@ -85,7 +85,7 @@ The complete files are in `examples/inventory-app/src/app/generated/stock-manage
 
 - Internal state uses signals; inputs and outputs follow the `signals` setting (`input()` / `output()` or decorators); OnPush is kept; no `any`; no empty methods; NgModule and standalone are both supported.
 - Unknown business logic is never invented: actions emit typed events. Existing services, models and the local OpenAPI contract are used as before, and no API operation is called automatically.
-- Design text never becomes an expression: identifiers are derived through the name registry, ids are lowercase slugs, and every generated binding is checked against a small expression grammar (no assignment, indexing, string building or global objects) and an allow-list of binding targets before it is written.
+- Design text never becomes an expression: identifiers are derived through the name registry, ids are lowercase slugs, and every generated binding is checked against a small expression grammar (no assignment, indexing, string building or global objects) and a binding-target check (an attribute-name grammar plus a deny-list of event handlers, `innerHTML`, `outerHTML`, `srcdoc`, URL attributes and `style`) before it is written.
 - Every interaction comes with generated specs (keyboard, focus, typed payloads, combined filtering and paging). They are compiled with strict templates and run in a browser on both pinned Angular toolchains; see [validation-results.md](validation-results.md).
 
 ## Limits

@@ -11,7 +11,7 @@ Architectures: NgModule (default) and standalone. The `angularMajor` option (18â
 
 ## What `npm run compat*` verifies
 
-For every synthetic fixture, in both architectures and three option variants (plain; Reactive Forms + signals; CSS + `*ngFor` + double quotes + 4-space indent), plus a mapped-component case (110 cases):
+For every synthetic fixture, in both architectures and three option variants (plain; Reactive Forms + signals; CSS + `*ngFor` + double quotes + 4-space indent), plus a mapped-component case; the interaction fixtures in events and functional mode; every fixture in functional mode; and a bound functional case (308 cases at 1.0.0):
 
 1. **Sass** compiles every stylesheet.
 2. **ngc** compiles everything with `strictTemplates`, strict input access modifiers, strict injection parameters and all extended diagnostics as errors.
