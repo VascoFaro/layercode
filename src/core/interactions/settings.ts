@@ -66,6 +66,8 @@ export const DEFAULT_INTERACTIONS: InteractionSettings = {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** Keys that would reach the prototype of the settings objects. */
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ID_RE = /^[a-z][a-z0-9-]*(?::[a-z0-9][a-z0-9-]*){1,4}$/;
 const FIELD_RE = /^[a-z][A-Za-z0-9]{0,39}$/;
 const KNOWN = new Set([
@@ -243,7 +245,7 @@ export function parseInteractions(
     else {
       out.collections = {};
       for (const [k, v] of Object.entries(c)) {
-        if (k.length === 0 || k.length > 120) {
+        if (k.length === 0 || k.length > 120 || UNSAFE_KEYS.has(k)) {
           errors.push('interactions.collections keys must be 1-120 character layer names.');
           continue;
         }
@@ -262,6 +264,7 @@ export function parseInteractions(
         if (
           k.length === 0 ||
           k.length > 120 ||
+          UNSAFE_KEYS.has(k) ||
           !Array.isArray(v) ||
           v.length === 0 ||
           v.length > 100 ||
@@ -281,6 +284,10 @@ export function parseInteractions(
     else {
       out.validation = {};
       for (const [k, rules] of Object.entries(v)) {
+        if (UNSAFE_KEYS.has(k)) {
+          errors.push(`interactions.validation["${k}"] is not a usable form control name.`);
+          continue;
+        }
         const parsed = parseRules(k, rules, errors);
         if (parsed) out.validation[k] = parsed;
       }

@@ -25,6 +25,11 @@ export interface InteractionCandidate {
   unavailable?: string;
 }
 
+/** Reads a setting keyed by a layer name without reaching inherited properties ("toString"). */
+export function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+}
+
 export interface SpecBlock {
   title: string;
   body: string[];
@@ -128,17 +133,18 @@ export class Ctx {
   /** Stable interaction key for an element: its kebab-case layer name, numbered when repeated. */
   key(kind: string, raw: string): string {
     const base = kebabCase(raw).slice(0, 40) || kind;
-    const k = `${kind}:${base}`;
-    const n = (this.ids.get(k) ?? 0) + 1;
-    this.ids.set(k, n);
-    return n === 1 ? base : `${base}-${n}`;
+    // Numbered until unused, so "Foo", "Foo" and "Foo 2" never share a key.
+    let key = base;
+    for (let n = 2; this.ids.has(`${kind}:${key}`); n += 1) key = `${base}-${n}`;
+    this.ids.set(`${kind}:${key}`, 1);
+    return key;
   }
 
   /** Registers a candidate and reports whether it is enabled. */
   offer(c: InteractionCandidate): boolean {
     this.candidates.push(c);
     if (this.mode === 'presentation' || c.unavailable) return false;
-    const on = this.config.interactions.toggles[c.id] ?? c.defaultOn;
+    const on = own(this.config.interactions.toggles, c.id) ?? c.defaultOn;
     if (on) this.code.applied.push(c.id);
     return on;
   }

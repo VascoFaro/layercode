@@ -3,7 +3,7 @@ import { objectProperties } from '../contract';
 import { humanize } from '../registry';
 import type { ViewElement, ViewNode, ViewRepeat } from '../view';
 import { DEFAULT_PAGE_SIZES, type FilterKind } from './settings';
-import { nameVariant } from './overlays';
+import { nameVariant, type DialogApi } from './overlays';
 import {
   attr,
   bind,
@@ -11,6 +11,7 @@ import {
   el,
   getAttr,
   I,
+  own,
   removeAttr,
   setAttr,
   txt,
@@ -141,11 +142,8 @@ function relaxHeight(ctx: Ctx, e: ViewElement): void {
 }
 
 export interface CollectionHooks {
-  /** Statement that opens a confirmation for a row before it is removed (functional mode). */
-  confirmRow?: (
-    rowType: string,
-    onConfirm: (rowExpr: string) => string[],
-  ) => ((rowExpr: string) => string[]) | null;
+  /** The dialog that confirms a row action with this label, if the design has one (functional). */
+  confirmFor?: (action: string) => DialogApi | undefined;
   /** Statement that shows a toast message, when the design has a toast. */
   toast?: (message: string) => string | null;
 }
@@ -164,7 +162,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   // Cells repeated inside one row are columns of a table, not a collection of records.
   const cellRole = /^(?:cell|gridcell|columnheader|rowheader)$/;
   if (cellRole.test(getAttr(row, 'role') ?? '') || getAttr(parent, 'role') === 'row') return;
-  const settings = ctx.config.interactions.collections[r.rowLayer] ?? {};
+  const settings = own(ctx.config.interactions.collections, r.rowLayer) ?? {};
   const fields = fieldsOf(ctx, r);
   const byName = new Map(fields.map((f) => [f.name, f]));
   const key = ctx.key('collection', r.rowLayer);
@@ -579,6 +577,9 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   const valueOf = ctx.controlValueHelper();
 
   let debounced = false;
+  /** Statements that cancel a pending debounced search (used by reset). */
+  const cancelSearch: string[] = [];
+  let searchValue = `${query}.search`;
   if (wantSearch) {
     const onSearch = ctx.member(`on ${p} search`);
     const designSearch = findDesignSearch(ctx);
@@ -593,9 +594,15 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     debounced = debounce && ctx.config.interactions.debounceMs > 0;
     if (debounced) {
       const timer = ctx.member(`${p} search timer`);
+      // The box shows what was typed at once; the query follows after the delay.
+      const text = ctx.member(`${p} search text`);
       ctx.add([`private ${timer}: ReturnType<typeof setTimeout> | undefined;`]);
+      ctx.state(text, 'string', ctx.q(''));
+      searchValue = `${text}()`;
+      cancelSearch.push(`clearTimeout(this.${timer});`, `this.${text}.set(${ctx.q('')});`);
       ctx.method(`${onSearch}(event: Event): void`, [
         `const search = ${valueOf}(event);`,
+        `this.${text}.set(search);`,
         `clearTimeout(this.${timer});`,
         `this.${timer} = setTimeout(() => this.${update}({ search, page: 1 }), ${ctx.config.interactions.debounceMs});`,
       ]);
@@ -608,7 +615,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       removeAttr(designSearch, '[formControl]');
       ctx.dropControl(getAttr(designSearch, 'name'));
       setAttr(designSearch, bind('(input)', `${onSearch}($event)`));
-      setAttr(designSearch, bind('[value]', `${query}.search`));
+      setAttr(designSearch, bind('[value]', searchValue));
     } else {
       toolbarItems.push(
         labelled(
@@ -619,7 +626,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
             [
               attr('type', 'search'),
               attr('autocomplete', 'off'),
-              bind('[value]', `${query}.search`),
+              bind('[value]', searchValue),
               bind('(input)', `${onSearch}($event)`),
             ],
           ),
@@ -757,7 +764,10 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       resetChange.push(
         `filters: { ${filterProps.map((fp) => `${fp.name}: ${fp.init}`).join(', ')} }`,
       );
-    ctx.method(`${reset}(): void`, [`this.${update}({ ${resetChange.join(', ')} });`]);
+    ctx.method(`${reset}(): void`, [
+      ...cancelSearch,
+      `this.${update}({ ${resetChange.join(', ')} });`,
+    ]);
     toolbarItems.push(
       el(
         'button',
@@ -891,12 +901,21 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
         ? `return ${ctx.q('Select ')} + ${textOf(ctx, v, first)};`
         : `return ${ctx.q('Select row')};`,
     ]);
+    // Radio groups are document-wide: each component instance gets its own group name.
+    let radioGroup = '';
+    if (selection === 'single') {
+      radioGroup = ctx.member(`${p} selection group`);
+      ctx.helper('nextInstanceId', ['let nextInstanceId = 0;']);
+      ctx.add([
+        `readonly ${radioGroup} = ${ctx.q(`${ctx.domId(`${p} selection`)}-`)} + String((nextInstanceId += 1));`,
+      ]);
+    }
     const box = el(
       'input',
       [ctx.cls('select')],
       [
         attr('type', selection === 'multiple' ? 'checkbox' : 'radio'),
-        ...(selection === 'single' ? [attr('name', ctx.domId(`${p} selection`))] : []),
+        ...(selection === 'single' ? [bind('[name]', radioGroup)] : []),
         bind('[checked]', `${isSelected}(${v})`),
         bind('(change)', `${toggleRow}(${v})`),
         bind('[attr.aria-label]', `${label}(${v})`),
@@ -1027,19 +1046,50 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
         `${I}this.${selectionChange}.emit(next);`,
         '}',
       );
+    if (wantPaging)
+      removeBody.push(
+        `if (this.${query}.page > this.${pageCount}()) {`,
+        `${I}this.${update}({ page: this.${pageCount}() });`,
+        '}',
+      );
     if (toastLine) removeBody.push(toastLine);
     for (const b of removeButtons) {
       const click = getAttr(b, '(click)') as string;
       const output = click.slice(0, click.indexOf('.'));
       const emitted = click.slice(click.indexOf('(') + 1, -1) || v;
       const handler = ctx.member(`request ${output}`);
+      const dialog = hooks.confirmFor?.(viewText(b));
       const confirm =
-        hooks.confirmRow?.(T, (rowExpr) => [
+        dialog?.confirmRow(T, (rowExpr) => [
           `this.${removeRow}(${rowExpr});`,
           `this.${output}.emit(${emitted.replace(new RegExp(`^${v}\\b`), rowExpr)});`,
         ]) ?? null;
-      if (confirm) {
+      if (confirm && dialog) {
         ctx.method(`${handler}(${v}: ${T}): void`, confirm(v));
+        // Clicking now asks first: the builder's "click emits" test no longer applies.
+        for (let k = ctx.out.clickTargets.length - 1; k >= 0; k -= 1)
+          if (ctx.out.clickTargets[k]?.output === output) ctx.out.clickTargets.splice(k, 1);
+        const rowCls = row.classes[0];
+        const btnCls = b.classes[0];
+        const sampleRows = r.fields[0]?.values.length ?? 0;
+        const fullPage = wantPaging && sampleRows > (pageSizes[0] ?? sampleRows);
+        if (rowCls && btnCls && !r.model && sampleRows > 0)
+          ctx.spec(`should ask before ${humanize(output).toLowerCase()}`, [
+            'const host = fixture.nativeElement as HTMLElement;',
+            `const before = host.querySelectorAll(${ctx.q(`.${rowCls}`)}).length;`,
+            'let emitted = 0;',
+            `component.${output}.subscribe(() => {`,
+            `${I}emitted += 1;`,
+            '});',
+            `host.querySelector<HTMLButtonElement>(${ctx.q(`.${rowCls} .${btnCls}`)})?.click();`,
+            'fixture.detectChanges();',
+            'expect(emitted).toBe(0);',
+            `component.${dialog.confirm}();`,
+            'fixture.detectChanges();',
+            'expect(emitted).toBe(1);',
+            // The row leaves the list (a full page is refilled from the next one).
+            `expect(host.querySelectorAll(${ctx.q(`.${rowCls}`)}).length).toBe(before${fullPage ? '' : ' - 1'});`,
+          ]);
       } else {
         ctx.method(`${handler}(${v}: ${T}): void`, [
           `this.${removeRow}(${v});`,
@@ -1054,21 +1104,24 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   // Pager, empty and loading states
   const after: ViewNode[] = [];
   if (wantPaging) {
+    // The page shown: the requested page, clamped when rows went away.
+    const current = ctx.member(`current ${p} page`);
+    ctx.computed(current, 'number', [`Math.min(this.${query}.page, this.${pageCount}())`]);
     const pagerLabel = ctx.member(`${p} page label`);
     ctx.computed(pagerLabel, 'string', [
-      `${ctx.q('Page ')} + String(Math.min(this.${query}.page, this.${pageCount}())) + ${ctx.q(' of ')} + String(this.${pageCount}())`,
+      `${ctx.q('Page ')} + String(this.${current}()) + ${ctx.q(' of ')} + String(this.${pageCount}())`,
     ]);
     const prev = ctx.member(`previous ${p} page`);
     const next = ctx.member(`next ${p} page`);
     const hasPrev = ctx.member(`has previous ${p} page`);
     const hasNext = ctx.member(`has next ${p} page`);
-    ctx.computed(hasPrev, 'boolean', [`this.${query}.page > 1`]);
-    ctx.computed(hasNext, 'boolean', [`this.${query}.page < this.${pageCount}()`]);
+    ctx.computed(hasPrev, 'boolean', [`this.${current}() > 1`]);
+    ctx.computed(hasNext, 'boolean', [`this.${current}() < this.${pageCount}()`]);
     ctx.method(`${prev}(): void`, [
-      `this.${update}({ page: Math.max(1, Math.min(this.${query}.page, this.${pageCount}()) - 1) });`,
+      `this.${update}({ page: Math.max(1, this.${current}() - 1) });`,
     ]);
     ctx.method(`${next}(): void`, [
-      `this.${update}({ page: Math.min(this.${pageCount}(), this.${query}.page + 1) });`,
+      `this.${update}({ page: Math.min(this.${pageCount}(), this.${current}() + 1) });`,
     ]);
     const onSize = ctx.member(`on ${p} page size`);
     ctx.method(`${onSize}(event: Event): void`, [
@@ -1238,6 +1291,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     paging: wantPaging,
     pageSizes,
     sort: sortFields.length > 0 ? sortBy : '',
+    sortField: sortFields[0] ?? null,
     queryChange,
     selection: wantSelect ? { change: selectionChange, mode: selection } : null,
     states: wantStates,
@@ -1273,6 +1327,8 @@ interface SpecInfo {
   paging: boolean;
   pageSizes: number[];
   sort: string;
+  /** The field the generated sort test orders by (one of the sortable fields). */
+  sortField: Field | null;
   queryChange: string;
   selection: { change: string; mode: 'single' | 'multiple' } | null;
   states: boolean;
@@ -1368,9 +1424,9 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
         : []),
     ]);
   }
-  if (local && s.sort) {
+  if (local && s.sort && s.sortField) {
     const firstText = `host.querySelector(${q(sel)})?.textContent ?? ''`;
-    const key = r.fields[0]?.name ?? '';
+    const key = s.sortField.name;
     ctx.spec(`should sort ${r.listName} in both directions`, [
       host,
       `component.${s.sort}(${q(key)});`,
@@ -1379,7 +1435,7 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
       `component.${s.sort}(${q(key)});`,
       'fixture.detectChanges();',
       `const descending = ${firstText};`,
-      `const values = [${(r.fields[0]?.values ?? []).map((x) => q(x)).join(', ')}];`,
+      `const values = [${s.sortField.values.map((x) => q(x)).join(', ')}];`,
       'const distinct = new Set(values).size > 1;',
       'expect(distinct ? ascending !== descending : true).toBe(true);',
     ]);

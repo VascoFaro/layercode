@@ -1,7 +1,19 @@
 import { humanize } from '../registry';
 import { kebabCase } from '../security';
 import type { ViewElement } from '../view';
-import { attr, bind, Ctx, el, getAttr, I, removeAttr, setAttr, viewText, walk } from './context';
+import {
+  attr,
+  bind,
+  own,
+  Ctx,
+  el,
+  getAttr,
+  I,
+  removeAttr,
+  setAttr,
+  viewText,
+  walk,
+} from './context';
 import { dropOutput, nameVariant, simpleClick, type AlertApi, type ToastApi } from './overlays';
 import type { FieldRules } from './settings';
 
@@ -101,7 +113,7 @@ export function setupSelects(ctx: Ctx): void {
       const T = optionType(ctx);
       let init = '[]';
       if (ctx.functional) {
-        const labels = ctx.config.interactions.options[target];
+        const labels = own(ctx.config.interactions.options, target);
         const list = labels ?? ['Option 1', 'Option 2', 'Option 3'];
         const taken = new Set<string>();
         sample = list.map((label) => {
@@ -557,7 +569,7 @@ function applyValidation(
     const inferred: FieldRules = {};
     if (type === 'email') inferred.email = true;
     if (/\*\s*$/.test(labelText(ctx, e))) inferred.required = true;
-    const rules = { ...inferred, ...(ctx.config.interactions.validation[key] ?? {}) };
+    const rules = { ...inferred, ...(own(ctx.config.interactions.validation, key) ?? {}) };
     if (Object.values(rules).some((v) => v !== undefined && v !== false)) {
       rulesFor.set(key, rules);
       elementFor.set(key, { input: e, parent });

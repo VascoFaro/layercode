@@ -53,6 +53,8 @@ export interface DialogApi {
   key: string;
   label: string;
   open: string;
+  /** Method that confirms the dialog (closes it and runs pending work). */
+  confirm: string;
   element: ViewElement;
   /** Registers work to run on confirmation for a pending row; returns the request statement. */
   confirmRow(
@@ -61,7 +63,7 @@ export interface DialogApi {
   ): (rowExpr: string) => string[];
 }
 
-function significant(text: string): Set<string> {
+export function significant(text: string): Set<string> {
   return new Set(words(text).filter((w) => w.length >= 3 && !STOP.has(w)));
 }
 
@@ -240,6 +242,7 @@ function buildDialog(
     key,
     label,
     open,
+    confirm,
     element: e,
     confirmRow(rowType, onConfirm) {
       let entry = pending.find((p) => p.type === rowType);
@@ -691,7 +694,8 @@ export function setupMenus(ctx: Ctx): void {
     setAttr(trigger, attr('aria-haspopup', 'menu'));
     setAttr(trigger, attr('aria-controls', menuId));
     setAttr(trigger, bind('[attr.aria-expanded]', `${open}()`));
-    setAttr(trigger, bind('(click)', `${toggle}()`));
+    setAttr(trigger, bind('(click)', `${toggle}($event)`));
+    setAttr(trigger, bind('(keydown.escape)', `${open}.set(false)`));
     items.forEach((it, i) => {
       dropOutput(ctx, getAttr(it, '(click)'));
       if (it.tag !== 'button') {
@@ -700,7 +704,7 @@ export function setupMenus(ctx: Ctx): void {
       }
       removeAttr(it, 'type', 'role');
       it.attrs.unshift(attr('type', 'button'), attr('role', 'menuitem'), attr('tabindex', '-1'));
-      setAttr(it, bind('(click)', `${choose}('${ids[i]}')`));
+      setAttr(it, bind('(click)', `${choose}('${ids[i]}', $event)`));
     });
     const menuAttrs = [
       attr('id', menuId),
@@ -720,10 +724,23 @@ export function setupMenus(ctx: Ctx): void {
       e.children.push(wrapper);
       ctx.rule(menuClass, [['display', 'contents']]);
     }
-    ctx.method(`${toggle}(): void`, [`this.${open}.update((value) => !value);`]);
-    ctx.method(`${choose}(action: ${actionType}): void`, [
+    // Opening moves focus into the menu; choosing returns it to the trigger.
+    ctx.method(`${toggle}(event: Event): void`, [
+      `const next = !this.${open}();`,
+      `this.${open}.set(next);`,
+      'const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;',
+      `const menu = trigger?.parentElement?.querySelector<HTMLElement>(${ctx.q('[role="menu"]')}) ?? null;`,
+      'if (next && menu) {',
+      `${I}menu.hidden = false;`,
+      `${I}menu.querySelector<HTMLElement>(${ctx.q('[role="menuitem"]')})?.focus();`,
+      '}',
+    ]);
+    ctx.method(`${choose}(action: ${actionType}, event: Event): void`, [
       `this.${open}.set(false);`,
       `this.${selected}.emit(action);`,
+      'const item = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;',
+      `const menu = item?.closest(${ctx.q('[role="menu"]')});`,
+      `menu?.parentElement?.querySelector<HTMLElement>(${ctx.q('[aria-haspopup="menu"]')})?.focus();`,
     ]);
     ctx.method(`${onKey}(event: KeyboardEvent): void`, [
       'const menu = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;',
@@ -745,15 +762,17 @@ export function setupMenus(ctx: Ctx): void {
       'expect(menu?.hidden).toBe(true);',
       tcls
         ? `host.querySelector<HTMLButtonElement>(${ctx.q(`.${tcls}`)})?.click();`
-        : `component.${toggle}();`,
+        : `component.${toggle}(new Event(${ctx.q('click')}));`,
       'fixture.detectChanges();',
       'expect(menu?.hidden).toBe(false);',
+      `expect(document.activeElement).toBe(menu?.querySelector(${ctx.q('[role="menuitem"]')}) ?? null);`,
       `const chosen: ${actionType}[] = [];`,
       `component.${selected}.subscribe((action) => chosen.push(action));`,
       `menu?.querySelector<HTMLButtonElement>(${ctx.q('[role="menuitem"]')})?.click();`,
       'fixture.detectChanges();',
       `expect(chosen).toEqual([${ctx.q(ids[0] as string)}]);`,
       'expect(menu?.hidden).toBe(true);',
+      `expect(document.activeElement?.getAttribute(${ctx.q('aria-haspopup')})).toBe(${ctx.q('menu')});`,
     ]);
   });
 }

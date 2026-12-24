@@ -514,3 +514,119 @@ describe('template safety', () => {
       }
   });
 });
+
+describe('review regressions', () => {
+  type IRNode = ReturnType<(typeof fixtures)[string]>['root'];
+  const visit = (n: IRNode, f: (n: IRNode) => void): void => {
+    f(n);
+    n.children.forEach((c) => visit(c, f));
+  };
+  const renamed = (name: string, map: (n: IRNode) => void) => {
+    const d = allDesigns[name]!();
+    visit(d.root, map);
+    return d;
+  };
+
+  it('accepts rows and fields whose names look like browser globals', () => {
+    const doc = renamed('interaction-table', (n) => {
+      if (n.name === 'Record') n.name = 'Document';
+      if (n.name === 'Stage') n.name = 'Window';
+      if (n.name === 'Select/Stage') n.name = 'Select/Window';
+    });
+    const presentation = generate({
+      document: doc,
+      config: { ...DEFAULT_CONFIG, trackBy: 'name' } as GeneratorConfig,
+    });
+    expect(file(presentation, 'template')).toContain('@for (document of documents');
+    for (const mode of ['events', 'functional'] as const) {
+      const r = generate({ document: doc, config: config(mode) });
+      expect(html(r)).toContain('filters.window');
+    }
+  });
+
+  it('moves focus into an opened action menu and back to its trigger', () => {
+    const r = run('interaction-showcase', config('functional'));
+    expect(ts(r)).toMatch(
+      /menu\.hidden = false;\s*menu\.querySelector<HTMLElement>\('\[role="menuitem"\]'\)\?\.focus\(\);/,
+    );
+    expect(html(r)).toContain('(keydown.escape)="actionMenuOpen.set(false)"');
+    expect(spec(r)).toContain('expect(document.activeElement).toBe(');
+  });
+
+  it('sorts the generated test by a configured sortable field', () => {
+    const r = run(
+      'interaction-table',
+      config('functional', {}, { collections: { Record: { sort: ['owner'] } } }),
+    );
+    expect(spec(r)).toContain("component.sortRecordsBy('owner')");
+    expect(spec(r)).not.toContain("sortRecordsBy('name')");
+  });
+
+  it('confirms a row action only with a dialog about the same action', () => {
+    const matching = run('stock-manager', config('functional'));
+    expect(ts(matching)).toMatch(/pendingDialogRemoveItemDialog/);
+    expect(spec(matching)).toContain('should ask before');
+    expect(spec(matching)).not.toContain('should emit removeRequested when clicked');
+    const other = generate({
+      document: renamed('stock-manager', (n) => {
+        if (n.text?.characters === 'Remove this item?')
+          n.text.characters = 'Archive the workspace?';
+        if (n.name === 'Dialog/Remove item') n.name = 'Dialog/Archive workspace';
+      }),
+      config: config('functional'),
+    });
+    expect(ts(other)).not.toMatch(/pendingDialog/);
+    expect(ts(other)).toMatch(
+      /requestRemoveRequested\(stockRow: StockRow\): void \{\s*this\.removeStockRow\(stockRow\);/,
+    );
+  });
+
+  it('cancels a pending debounced search on reset', () => {
+    const r = run(
+      'interaction-table',
+      config('functional', {}, { toggles: { 'collection:record:debounce': true } }),
+    );
+    expect(ts(r)).toMatch(
+      /resetRecordsFilters\(\): void \{\s*clearTimeout\(this\.recordsSearchTimer\);\s*this\.recordsSearchText\.set\(''\);/,
+    );
+    expect(html(r)).toContain('[value]="recordsSearchText()"');
+  });
+
+  it('gives each component instance its own radio group', () => {
+    const r = run(
+      'interaction-table',
+      config(
+        'functional',
+        {},
+        {
+          toggles: { 'collection:record:selection': true },
+          collections: { Record: { selection: 'single' } },
+        },
+      ),
+    );
+    expect(html(r)).toContain('[name]="recordsSelectionGroup"');
+    expect(ts(r)).toContain('let nextInstanceId = 0;');
+    expect(ts(r)).toContain('String((nextInstanceId += 1))');
+  });
+
+  it('clamps the shown page when rows go away', () => {
+    const r = run('stock-manager', config('functional'));
+    expect(ts(r)).toMatch(/currentStockRowsPage = computed<number>/);
+    expect(ts(r)).toMatch(
+      /hasPreviousStockRowsPage = computed<boolean>\(\(\) => this\.currentStockRowsPage\(\) > 1\)/,
+    );
+    expect(ts(r)).toMatch(/if \(this\.stockRowsQuery\(\)\.page > this\.stockRowsPageCount\(\)\)/);
+  });
+
+  it('ignores inherited properties when layer names match them', () => {
+    const doc = renamed('interaction-showcase', (n) => {
+      if (n.name === 'Select/Status') n.name = 'toString';
+    });
+    expect(() => generate({ document: doc, config: config('functional') })).not.toThrow();
+    for (const key of ['__proto__', 'constructor']) {
+      const errors: string[] = [];
+      parseInteractions(JSON.parse(`{"options":{"${key}":["a"]}}`), DEFAULT_INTERACTIONS, errors);
+      expect(errors.length).toBeGreaterThan(0);
+    }
+  });
+});

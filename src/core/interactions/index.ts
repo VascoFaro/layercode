@@ -7,7 +7,9 @@ import { Ctx, type InteractionCandidate, type InteractionCode } from './context'
 import { setupForms, setupInputs, setupPasswordToggles, setupSelects } from './controls';
 import { setupDisclosures, setupNavigation, setupTabs, setupToggles } from './navigation';
 import {
+  significant,
   setupDialogs,
+  type DialogApi,
   setupFeedback,
   setupMenus,
   setupToast,
@@ -40,10 +42,15 @@ export function applyInteractions(
   setupMenus(ctx);
   setupTabs(ctx);
   setupDisclosures(ctx);
-  const confirm = ctx.functional ? dialogs[0] : undefined;
+  // A row action is confirmed only by a dialog that talks about the same action ("Remove" →
+  // "Remove this item?"); otherwise the row is removed at once.
+  const confirmFor = (action: string): DialogApi | undefined => {
+    const want = significant(action);
+    return dialogs.find((d) => [...significant(d.label)].some((w) => want.has(w)));
+  };
   for (const r of [...out.repeats])
     applyCollection(ctx, r, {
-      ...(confirm ? { confirmRow: (t, run) => confirm.confirmRow(t, run) } : {}),
+      ...(ctx.functional ? { confirmFor } : {}),
       ...(toast ? { toast: (m: string) => toast.show(m) } : {}),
     });
   setupSelects(ctx);

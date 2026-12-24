@@ -214,19 +214,23 @@ export class StockManagerComponent implements OnDestroy {
       this.selectedStockRows.set(next);
       this.stockRowsSelectionChange.emit(next);
     }
+    if (this.stockRowsQuery().page > this.stockRowsPageCount()) {
+      this.updateStockRowsQuery({ page: this.stockRowsPageCount() });
+    }
     this.showToast('Item removed.');
   }
 
-  readonly stockRowsPageLabel = computed<string>(() => 'Page ' + String(Math.min(this.stockRowsQuery().page, this.stockRowsPageCount())) + ' of ' + String(this.stockRowsPageCount()));
-  readonly hasPreviousStockRowsPage = computed<boolean>(() => this.stockRowsQuery().page > 1);
-  readonly hasNextStockRowsPage = computed<boolean>(() => this.stockRowsQuery().page < this.stockRowsPageCount());
+  readonly currentStockRowsPage = computed<number>(() => Math.min(this.stockRowsQuery().page, this.stockRowsPageCount()));
+  readonly stockRowsPageLabel = computed<string>(() => 'Page ' + String(this.currentStockRowsPage()) + ' of ' + String(this.stockRowsPageCount()));
+  readonly hasPreviousStockRowsPage = computed<boolean>(() => this.currentStockRowsPage() > 1);
+  readonly hasNextStockRowsPage = computed<boolean>(() => this.currentStockRowsPage() < this.stockRowsPageCount());
 
   previousStockRowsPage(): void {
-    this.updateStockRowsQuery({ page: Math.max(1, Math.min(this.stockRowsQuery().page, this.stockRowsPageCount()) - 1) });
+    this.updateStockRowsQuery({ page: Math.max(1, this.currentStockRowsPage() - 1) });
   }
 
   nextStockRowsPage(): void {
-    this.updateStockRowsQuery({ page: Math.min(this.stockRowsPageCount(), this.stockRowsQuery().page + 1) });
+    this.updateStockRowsQuery({ page: Math.min(this.stockRowsPageCount(), this.currentStockRowsPage() + 1) });
   }
 
   onStockRowsPageSize(event: Event): void {
