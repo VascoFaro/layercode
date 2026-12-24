@@ -89,6 +89,7 @@ export function emitComponent(
   const signals = config.signals;
 
   const core = new Set<string>(['Component', ...code.core]);
+  if (code.destroy.length) core.add('OnDestroy');
   if (out.repeats.some((r) => r.stateful && !r.asInput)) core.add('signal');
   if (out.repeats.some((r) => r.stateful?.source)) core.add('signal');
   if (config.changeDetection === 'onpush') core.add('ChangeDetectionStrategy');
@@ -170,7 +171,10 @@ export function emitComponent(
     L.add(1, 'standalone: false,');
   }
   L.add(0, '})');
-  L.add(0, `export class ${names.className} {`);
+  L.add(
+    0,
+    `export class ${names.className}${code.destroy.length ? ' implements OnDestroy' : ''} {`,
+  );
 
   const members: string[][] = [];
   for (const i of out.inputs) {

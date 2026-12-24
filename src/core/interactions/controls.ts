@@ -504,8 +504,14 @@ export function setupForms(ctx: Ctx, alerts: AlertApi[], toast: ToastApi | null)
       ];
       const t = toast?.show('Saved.');
       if (t) submit.after.push(t);
+      // The emitted value is the caller's now; the form starts over for the next entry.
+      if (submit.reactive) submit.after.push('this.form.reset();');
       if (wantValidation)
-        submit.invalid = [...(submit.invalid ?? []), ...bad.map((a) => `this.${a.show}();`)];
+        submit.invalid = [
+          ...(submit.invalid ?? []),
+          ...ok.map((a) => `this.${a.hide}();`),
+          ...bad.map((a) => `this.${a.show}();`),
+        ];
     }
   });
 }

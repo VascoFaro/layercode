@@ -1,0 +1,62 @@
+<form
+  class="stock-form"
+  [formGroup]="form"
+  (ngSubmit)="onSubmit()"
+  [attr.aria-busy]="submittingState()"
+>
+  <h2 class="stock-form__heading-h2">Add an item</h2>
+  <div class="stock-form__fields">
+    <div class="stock-form__container">
+      <label class="stock-form__label-name" for="stock-form-name">Name *</label>
+      <input
+        class="stock-form__input-text"
+        type="text"
+        id="stock-form-name"
+        placeholder="Item name"
+        name="name"
+        formControlName="name"
+        aria-describedby="stock-form-name-error"
+        [attr.aria-invalid]="showFieldError('name')"
+        aria-required="true"
+      />
+      <p
+        class="stock-form__error"
+        id="stock-form-name-error"
+        aria-live="polite"
+        [hidden]="!showFieldError('name')"
+      >
+        {{ fieldError('name') }}
+      </p>
+    </div>
+    <div class="stock-form__container-2">
+      <label class="stock-form__label-quantity" for="stock-form-quantity">Quantity</label>
+      <input
+        class="stock-form__input-number"
+        type="number"
+        id="stock-form-quantity"
+        placeholder="0"
+        name="quantity"
+        formControlName="quantity"
+        aria-describedby="stock-form-quantity-error"
+        [attr.aria-invalid]="showFieldError('quantity')"
+      />
+      <p
+        class="stock-form__error"
+        id="stock-form-quantity-error"
+        aria-live="polite"
+        [hidden]="!showFieldError('quantity')"
+      >
+        {{ fieldError('quantity') }}
+      </p>
+    </div>
+  </div>
+  <div class="stock-form__alert-success" role="status" [hidden]="!alertSuccessVisible()">
+    <span class="stock-form__message">The item was added.</span>
+  </div>
+  <div class="stock-form__actions">
+    <button class="stock-form__button-secondary" type="reset">Reset</button>
+    <button class="stock-form__button-primary" type="submit" [disabled]="submittingState()">
+      Add item
+    </button>
+  </div>
+</form>

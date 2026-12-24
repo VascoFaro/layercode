@@ -1,7 +1,9 @@
-import { DEFAULT_CONFIG } from '../src/core/config';
+import { DEFAULT_CONFIG, parseConfig, type GeneratorConfig } from '../src/core/config';
+import { importOpenApi } from '../src/core/openapi';
 import { generate } from '../src/core/generate';
 import { buildManifest, manifestJson } from '../src/core/manifest';
-import { boundConfig } from '../tests/bound';
+import { BOUND_SPEC, boundConfig } from '../tests/bound';
+import { interactionFixtures } from '../tests/interaction-fixtures';
 import { fixtures } from '../tests/fixtures';
 
 /** Deterministic example output: a contract-bound inventory list with a generated service and mocks. */
@@ -41,6 +43,53 @@ configuration, and (for a demo without a backend) provide the mock service in pl
 }
 
 /**
+ * Configuration of the interactive stock manager: the rows are bound to the `Stock` model of the
+ * local contract and the functional interaction mode generates search, the status filter,
+ * sorting, paging, row selection, removal behind a confirmation dialog, a toast and states.
+ */
+export function stockManagerConfig(): GeneratorConfig {
+  const { contract } = importOpenApi(BOUND_SPEC);
+  const r = parseConfig({
+    ...DEFAULT_CONFIG,
+    architecture: 'standalone',
+    mode: 'component',
+    contract,
+    bindings: {
+      'Stock row': {
+        model: 'Stock',
+        trackBy: 'id',
+        emit: 'property',
+        emitProperty: 'id',
+        fields: { state: 'status' },
+      },
+    },
+    interactions: {
+      mode: 'functional',
+      toggles: { 'collection:stock-row:selection': true },
+      collections: { 'Stock row': { search: ['name'], pageSizes: [5, 10] } },
+      toastMs: 4000,
+    },
+  });
+  if (r.errors.length > 0) throw new Error(r.errors.join('; '));
+  return r.config;
+}
+
+/** Configuration of the interactive "add an item" form (Reactive Forms with validation). */
+export function stockFormConfig(): GeneratorConfig {
+  const r = parseConfig({
+    ...DEFAULT_CONFIG,
+    architecture: 'standalone',
+    reactiveForms: true,
+    interactions: {
+      mode: 'functional',
+      validation: { name: { maxLength: 40 }, quantity: { min: 0, max: 9999 } },
+    },
+  });
+  if (r.errors.length > 0) throw new Error(r.errors.join('; '));
+  return r.config;
+}
+
+/**
  * Files of the runnable example application's generated folder: the bound inventory list (with
  * container, service and mocks) and an independently generated sign-in form, both standalone.
  * Specs, module files, manifests and empty files are left out of the application.
@@ -51,11 +100,25 @@ export function exampleAppFiles(): { path: string; content: string }[] {
     config: { ...DEFAULT_CONFIG, architecture: 'standalone', reactiveForms: true },
     componentName: 'sign-in',
   });
+  const manager = generate({
+    document: interactionFixtures['stock-manager']!(),
+    config: stockManagerConfig(),
+    componentName: 'stock-manager',
+  });
+  const form = generate({
+    document: interactionFixtures['stock-form']!(),
+    config: stockFormConfig(),
+    componentName: 'stock-form',
+  });
   const keep = (p: string, content: string): boolean =>
     !/\.spec\.ts$|manifest\.json$|README\.md$|\.module\.ts$/.test(p) && content.length > 0;
   return [
     ...exampleFiles('standalone'),
     ...signIn.files.map((f) => ({ path: f.path, content: f.content })),
+    ...manager.files
+      .filter((f) => f.path !== 'models.ts')
+      .map((f) => ({ path: f.path, content: f.content })),
+    ...form.files.map((f) => ({ path: f.path, content: f.content })),
   ]
     .filter((f) => keep(f.path, f.content))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));

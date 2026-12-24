@@ -194,7 +194,11 @@ function buildDialog(
     if (!r.decls.some(([p]) => p === 'border')) r.decls.push(['border', '0']);
     if (!r.decls.some(([p]) => p === 'padding')) r.decls.push(['padding', '0']);
   }
-  if (cls) ctx.rule(cls, [['background-color', 'rgba(0, 0, 0, 0.4)']], '::backdrop');
+  if (cls) {
+    ctx.rule(cls, [['background-color', 'rgba(0, 0, 0, 0.4)']], '::backdrop');
+    // The design's own `display` would otherwise keep a closed dialog on the page.
+    ctx.rule(cls, [['display', 'none']], ':not([open])');
+  }
 
   const sel = cls ? `dialog.${cls}` : 'dialog';
   const q = (x: string) => ctx.q(x);
@@ -204,8 +208,10 @@ function buildDialog(
     'const host = fixture.nativeElement as HTMLElement;',
     `const dialog = host.querySelector<HTMLDialogElement>(${q(sel)});`,
     'expect(dialog?.open).toBe(false);',
+    `expect(dialog ? getComputedStyle(dialog).display : ${q('')}).toBe(${q('none')});`,
     `component.${open}();`,
     'expect(dialog?.open).toBe(true);',
+    `expect(dialog ? getComputedStyle(dialog).display : ${q('none')}).not.toBe(${q('none')});`,
     'let confirmed = 0;',
     `component.${confirmed}.subscribe(() => {`,
     `${I}confirmed += 1;`,
@@ -226,6 +232,7 @@ function buildDialog(
     '});',
     `dialog?.dispatchEvent(new Event(${q('cancel')}, { cancelable: true }));`,
     'expect(dialog?.open).toBe(false);',
+    `expect(dialog ? getComputedStyle(dialog).display : ${q('')}).toBe(${q('none')});`,
     'expect(cancelled).toBe(1);',
   ]);
 

@@ -14,8 +14,16 @@ export class InventoryStore {
     })),
   );
 
+  private readonly busy = signal(true);
+
   readonly items = this.all.asReadonly();
+  /** True while the first load is simulated, so that the generated loading state is visible. */
+  readonly loading = this.busy.asReadonly();
   readonly count = computed(() => this.all().length);
+
+  constructor() {
+    setTimeout(() => this.busy.set(false), 400);
+  }
 
   add(input: NewStock): Stock {
     const created: Stock = {

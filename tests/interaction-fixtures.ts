@@ -352,10 +352,127 @@ function form(): IRDocument {
   );
 }
 
+/** The stock manager of the example application: a bound table with its dialog and toast. */
+function stockManager(): IRDocument {
+  resetIds();
+  const cell = (name: string, value: string, w: number) =>
+    node(name, 'board', { w, h: 36, layout: flex({ alignItems: 'center', padding: pad(0, 8) }) }, [
+      text(name, value),
+    ]);
+  const head = (label: string, w: number) =>
+    node(
+      `${label} head`,
+      'board',
+      { w, h: 36, layout: flex({ alignItems: 'center', padding: pad(0, 8) }) },
+      [text('Value', label)],
+    );
+  const stockRow = (name: string, quantity: string, state: string) =>
+    node('Stock row', 'board', { w: 600, h: 36, layout: flex({ alignItems: 'center' }) }, [
+      cell('Name', name, 240),
+      cell('Quantity', quantity, 120),
+      cell('State', state, 120),
+      node('Actions', 'board', { w: 120, h: 36, layout: flex({ alignItems: 'center' }) }, [
+        button('Remove', 'Secondary', 96),
+      ]),
+    ]);
+  return doc(
+    node(
+      'Stock manager',
+      'board',
+      {
+        w: 640,
+        h: 420,
+        fill: '#ffffff',
+        layout: flex({ direction: 'column', rowGap: 8, padding: pad(20) }),
+      },
+      [
+        row('Toolbar', 600, 40, [select('Select/Status', 'Any status')]),
+        node('Table', 'board', { w: 600, h: 148, layout: flex({ direction: 'column' }) }, [
+          node('Row/Header', 'board', { w: 600, h: 36, layout: flex() }, [
+            head('Name', 240),
+            head('Quantity', 120),
+            head('Status', 120),
+            head('Actions', 120),
+          ]),
+          stockRow('Cable', '12', 'active'),
+          stockRow('Adapter', '4', 'active'),
+          stockRow('Monitor', '0', 'archived'),
+        ]),
+        node(
+          'Dialog/Remove item',
+          'board',
+          {
+            w: 360,
+            h: 160,
+            fill: '#ffffff',
+            layout: flex({ direction: 'column', rowGap: 12, padding: pad(24) }),
+          },
+          [
+            text('Heading/H2', 'Remove this item?', { w: 300 }),
+            text('Body', 'The item is removed from the list.', { w: 300 }),
+            row('Actions', 312, 40, [button('Cancel', 'Secondary'), button('Remove', 'Primary')]),
+          ],
+        ),
+        node(
+          'Toast',
+          'board',
+          {
+            w: 320,
+            h: 44,
+            fill: '#202124',
+            layout: flex({ alignItems: 'center', padding: pad(8, 16) }),
+          },
+          [text('Message', 'Item removed.', { color: '#ffffff', w: 280 })],
+        ),
+      ],
+    ),
+  );
+}
+
+/** The "add an item" form of the example application. */
+function stockForm(): IRDocument {
+  resetIds();
+  const labelled = (label: string, control: IRNode) =>
+    column('Group', 280, 64, [text(`Label/${label}`, label, { w: 200 }), control], 4);
+  return doc(
+    node(
+      'Form/Add stock',
+      'board',
+      {
+        w: 640,
+        h: 220,
+        fill: '#ffffff',
+        layout: flex({ direction: 'column', rowGap: 12, padding: pad(20) }),
+      },
+      [
+        text('Heading/H2', 'Add an item', { w: 300 }),
+        row('Fields', 600, 64, [
+          labelled('Name *', field('Text', 'Item name', 280)),
+          labelled('Quantity', field('Number', '0', 120)),
+        ]),
+        node(
+          'Alert/Success',
+          'board',
+          {
+            w: 600,
+            h: 36,
+            fill: '#e6f4ea',
+            layout: flex({ alignItems: 'center', padding: pad(8, 12) }),
+          },
+          [text('Message', 'The item was added.', { w: 400 })],
+        ),
+        row('Actions', 600, 40, [button('Reset', 'Secondary'), button('Add item', 'Primary')]),
+      ],
+    ),
+  );
+}
+
 export const interactionFixtures: Record<string, () => IRDocument> = {
   'interaction-showcase': showcase,
   'interaction-table': table,
   'interaction-form': form,
+  'stock-manager': stockManager,
+  'stock-form': stockForm,
 };
 
 export const interactionFixtureNames = Object.keys(interactionFixtures);

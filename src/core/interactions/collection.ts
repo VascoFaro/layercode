@@ -26,6 +26,8 @@ interface Field {
   kind: FieldKind;
   /** Sample values (unbound lists only), one per design row. */
   values: string[];
+  /** The model property may be absent or null. */
+  optional?: boolean;
 }
 
 interface Filter {
@@ -48,14 +50,22 @@ function fieldsOf(ctx: Ctx, r: RepeatDef): Field[] {
   const props = contract ? objectProperties(contract, { kind: 'ref', name: r.model }) : null;
   const out: Field[] = [];
   for (const p of props ?? []) {
-    if (!p.required || p.type.nullable || !IDENT.test(p.name)) continue;
+    if (!IDENT.test(p.name)) continue;
+    const optional = !p.required || p.type.nullable === true;
     const t = p.type;
     let kind: FieldKind | null = null;
     if (t.kind === 'string')
       kind = t.format === 'date' || t.format === 'date-time' ? 'date' : 'string';
     else if (t.kind === 'number') kind = 'number';
     else if (t.kind === 'boolean') kind = 'boolean';
-    if (kind) out.push({ name: p.name, label: humanize(p.name), kind, values: [] });
+    if (kind)
+      out.push({
+        name: p.name,
+        label: humanize(p.name),
+        kind,
+        values: [],
+        ...(optional ? { optional } : {}),
+      });
   }
   return out;
 }
@@ -138,6 +148,11 @@ export interface CollectionHooks {
   ) => ((rowExpr: string) => string[]) | null;
   /** Statement that shows a toast message, when the design has a toast. */
   toast?: (message: string) => string | null;
+}
+
+/** Reads a text field of a row; absent values read as an empty string. */
+function textOf(ctx: Ctx, v: string, f: Field): string {
+  return f.optional ? `(${v}.${f.name} ?? ${ctx.q('')})` : `${v}.${f.name}`;
 }
 
 export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks): void {
@@ -436,7 +451,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   const conditions: string[] = [];
   if (local && wantSearch && searchFields.length)
     conditions.push(
-      `(term === ${ctx.q('')} || [${searchFields.map((f) => `${v}.${f.name}`).join(', ')}].some((value) => value.toLowerCase().includes(term)))`,
+      `(term === ${ctx.q('')} || [${searchFields.map((f) => textOf(ctx, v, f)).join(', ')}].some((value) => value.toLowerCase().includes(term)))`,
     );
   if (local)
     for (const f of activeFilters) {
@@ -446,15 +461,14 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       else if (f.kind === 'boolean')
         conditions.push(`(filters.${n} === null || ${v}.${n} === filters.${n})`);
       else if (f.kind === 'range') {
-        conditions.push(`(filters.${n}Min === null || ${v}.${n} >= filters.${n}Min)`);
-        conditions.push(`(filters.${n}Max === null || ${v}.${n} <= filters.${n}Max)`);
+        // Rows without a value never fall inside a range.
+        const present = f.field.optional ? `${v}.${n} !== undefined && ${v}.${n} !== null && ` : '';
+        conditions.push(`(filters.${n}Min === null || (${present}${v}.${n} >= filters.${n}Min))`);
+        conditions.push(`(filters.${n}Max === null || (${present}${v}.${n} <= filters.${n}Max))`);
       } else {
-        conditions.push(
-          `(filters.${n}From === ${ctx.q('')} || ${v}.${n}.slice(0, 10) >= filters.${n}From)`,
-        );
-        conditions.push(
-          `(filters.${n}To === ${ctx.q('')} || ${v}.${n}.slice(0, 10) <= filters.${n}To)`,
-        );
+        const day = `${textOf(ctx, v, f.field)}.slice(0, 10)`;
+        conditions.push(`(filters.${n}From === ${ctx.q('')} || ${day} >= filters.${n}From)`);
+        conditions.push(`(filters.${n}To === ${ctx.q('')} || ${day} <= filters.${n}To)`);
       }
     }
   if (wantRemove) conditions.unshift(`!this.${removed}().includes(${v})`);
@@ -479,7 +493,20 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     const sorted = ctx.member(`${p} sorted`);
     if (local) {
       ctx.helper('compareValues', [
-        'function compareValues(a: string | number, b: string | number): number {',
+        '/** Orders numbers numerically and text naturally; absent values come last. */',
+        'function compareValues(',
+        `${I}a: string | number | null | undefined,`,
+        `${I}b: string | number | null | undefined,`,
+        '): number {',
+        `${I}if (a === b) {`,
+        `${I}${I}return 0;`,
+        `${I}}`,
+        `${I}if (a === undefined || a === null) {`,
+        `${I}${I}return 1;`,
+        `${I}}`,
+        `${I}if (b === undefined || b === null) {`,
+        `${I}${I}return -1;`,
+        `${I}}`,
         `${I}if (typeof a === ${ctx.q('number')} && typeof b === ${ctx.q('number')}) {`,
         `${I}${I}return a - b;`,
         `${I}}`,
@@ -611,7 +638,9 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     if (f.kind === 'select') {
       const options = ctx.member(`${p} ${n} options`);
       ctx.computed(options, 'readonly string[]', [
-        `[...new Set(this.${read}.map((${v}) => ${v}.${n}))].sort()`,
+        f.field.optional
+          ? `[...new Set(this.${read}.map((${v}) => ${textOf(ctx, v, f.field)}))].filter((value) => value !== ${ctx.q('')}).sort()`
+          : `[...new Set(this.${read}.map((${v}) => ${v}.${n}))].sort()`,
       ]);
       const handler = ctx.member(`on ${p} ${n} filter`);
       ctx.method(`${handler}(event: Event): void`, [
@@ -856,9 +885,11 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
           ],
     );
     const label = ctx.member(`${v} selection label`);
-    const first = fields.find((f) => f.kind === 'string');
+    const first = searchFields[0] ?? fields.find((f) => f.kind === 'string');
     ctx.method(`${label}(${v}: ${T}): string`, [
-      first ? `return ${ctx.q('Select ')} + ${v}.${first.name};` : `return ${ctx.q('Select row')};`,
+      first
+        ? `return ${ctx.q('Select ')} + ${textOf(ctx, v, first)};`
+        : `return ${ctx.q('Select row')};`,
     ]);
     const box = el(
       'input',

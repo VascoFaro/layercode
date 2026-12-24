@@ -74,78 +74,132 @@ try {
     'router redirects to the overview (hash location)',
   );
 
+  // Manage page: generated table and form (functional interaction mode), handwritten glue only.
   await page.click('a[href="#/manage"], a:has-text("Manage")');
-  await page.waitForSelector('table');
+  await page.waitForSelector('app-stock-manager');
+  const rows = '.stock-manager__stock-row';
+  const pager = async () => (await page.textContent('.stock-manager__pager')) ?? '';
+  const names = async () => page.locator(`${rows} .stock-manager__name`).allTextContents();
   await expectSoon(
-    async () => (await page.locator('tbody tr').count()) === 5,
-    'manage page shows one page of five rows',
+    async () => (await page.locator(rows).count()) === 5 && /Page 1 of 5/.test(await pager()),
+    'generated table shows the first page of five rows after the loading state',
   );
   await expectSoon(
-    async () => /25 of 25/.test((await page.textContent('caption')) ?? ''),
-    'caption shows the total',
-  );
-
-  await page.fill('input[type=search]', 'item 1');
-  await expectSoon(
-    async () => (await page.locator('tbody tr').count()) === 5,
-    'search "item 1" matches items 10..19 (first page of five)',
-  );
-  await expectSoon(
-    async () => /10 of 25/.test((await page.textContent('caption')) ?? ''),
-    'search narrows to 10 matches',
-  );
-  await page.fill('input[type=search]', 'zzz');
-  await expectSoon(
-    async () => /No items match/.test((await page.textContent('tbody')) ?? ''),
-    'empty result is explained',
-  );
-  await page.fill('input[type=search]', '');
-
-  await page.selectOption('select', 'archived');
-  await expectSoon(
-    async () => /6 of 25/.test((await page.textContent('caption')) ?? ''),
-    'status filter shows the six archived items',
-  );
-  await page.selectOption('select', 'all');
-
-  await page.click('text=Next');
-  await expectSoon(
-    async () => /Page 2 of 5/.test((await page.textContent('.pager')) ?? ''),
-    'pagination moves to page 2',
-  );
-  await expectSoon(
-    async () => await page.locator('text=Previous').isEnabled(),
-    'previous is enabled on page 2',
+    async () =>
+      !(await page.locator('app-stock-manager p[role=status]:has-text("Loading")').isVisible()),
+    'generated loading state is hidden once the store has loaded',
   );
 
-  await page.click('form button[type=submit]');
+  const search = page.locator('app-stock-manager input[type=search]');
+  await search.fill('item 1');
   await expectSoon(
-    async () => await page.locator('[role=alert]').isVisible(),
-    'form rejects an empty name',
+    async () => (await page.locator(rows).count()) === 5 && /Page 1 of 2/.test(await pager()),
+    'search "item 1" matches items 10..19 and paging follows (two pages)',
   );
-  await page.fill('input[name=name]', 'Added item');
-  await page.fill('input[name=quantity]', '9');
-  await page.click('form button[type=submit]');
+  await search.fill('ZZZ');
   await expectSoon(
-    async () => /26 items|of 26/.test((await page.textContent('caption')) ?? ''),
-    'form adds an item',
+    async () =>
+      (await page.locator(rows).count()) === 0 &&
+      (await page.locator('app-stock-manager p:has-text("No results match")').isVisible()),
+    'empty result state is shown',
+  );
+  await search.fill('');
+
+  await page.selectOption('app-stock-manager .stock-manager__toolbar select', 'archived');
+  await expectSoon(
+    async () => (await page.locator(rows).count()) === 5 && /Page 1 of 2/.test(await pager()),
+    'status filter keeps the six archived items (two pages)',
+  );
+  await search.fill('item 0');
+  await expectSoon(
+    async () => JSON.stringify((await names()).map((t) => t.trim())) === '["Item 04","Item 08"]',
+    'search and status filter combine (archived items 04 and 08)',
+  );
+  await page.click('app-stock-manager button:has-text("Reset filters")');
+  await expectSoon(
+    async () => (await page.locator(rows).count()) === 5 && /Page 1 of 5/.test(await pager()),
+    'reset clears the search and the filter',
   );
 
-  await page.click('tbody tr:first-child button');
+  await page.click('.stock-manager__name-head button');
+  await page.click('.stock-manager__name-head button');
   await expectSoon(
-    async () => await page.locator('[role=dialog]').isVisible(),
-    'remove opens the confirmation dialog',
+    async () =>
+      (await page.getAttribute('.stock-manager__name-head', 'aria-sort')) === 'descending' &&
+      (await names())[0]?.trim() === 'Item 25',
+    'header sorting toggles to descending with aria-sort',
   );
-  await page.click('[role=dialog] >> text=Cancel');
+  await page.click('.stock-manager__name-head button');
   await expectSoon(
-    async () => !(await page.locator('[role=dialog]').count()),
-    'cancel closes the dialog without removing',
+    async () => (await names())[0]?.trim() === 'Item 01',
+    'sorting back to ascending',
   );
-  await page.click('tbody tr:first-child button');
-  await page.click('[role=dialog] button:text-is("Remove")');
+
+  await page.click('.stock-manager__pager button:has-text("Next")');
+  await expectSoon(async () => /Page 2 of 5/.test(await pager()), 'pagination moves to page 2');
+  await search.fill('item');
+  await expectSoon(async () => /Page 1 of 5/.test(await pager()), 'searching returns to page 1');
+  await search.fill('');
+
+  await page.locator(`${rows} input[type=checkbox]`).first().check();
   await expectSoon(
-    async () => /of 25/.test((await page.textContent('caption')) ?? ''),
-    'confirming removes the item',
+    async () => /1 selected/.test((await page.textContent('.selection')) ?? ''),
+    'row selection emits the typed selection',
+  );
+  await page.check('app-stock-manager label:has-text("Select all on this page") input');
+  await expectSoon(
+    async () => /5 selected/.test((await page.textContent('.selection')) ?? ''),
+    'select all selects the visible page',
+  );
+
+  const dialog = page.locator('app-stock-manager dialog');
+  await page.locator(`${rows} button:has-text("Remove")`).first().click();
+  await expectSoon(async () => dialog.evaluate((d) => d.open), 'remove opens the native dialog');
+  await expectSoon(
+    async () =>
+      (await page.evaluate(() => document.activeElement?.textContent?.trim())) === 'Cancel',
+    'focus moves to the cancel button',
+  );
+  await page.keyboard.press('Escape');
+  await expectSoon(
+    async () => !(await dialog.evaluate((d) => d.open)) && (await names())[0]?.trim() === 'Item 01',
+    'Escape closes the dialog without removing the row',
+  );
+  await page.locator(`${rows} button:has-text("Remove")`).first().click();
+  await page.click('app-stock-manager dialog button:text-is("Remove")');
+  await expectSoon(
+    async () =>
+      (await names())[0]?.trim() === 'Item 02' &&
+      (await page.locator('app-stock-manager [role=status]:has-text("Item removed.")').count()) ===
+        1,
+    'confirming removes the row through the store and shows a toast',
+  );
+
+  const form = 'app-stock-form form';
+  await page.click(`${form} button[type=submit]`);
+  await expectSoon(
+    async () => await page.locator(`${form} p:has-text("This field is required.")`).isVisible(),
+    'form validation shows a message for the required name',
+  );
+  await page.fill(`${form} input[name=name]`, 'Added item');
+  await page.fill(`${form} input[name=quantity]`, '-1');
+  await page.click(`${form} button[type=submit]`);
+  await expectSoon(
+    async () => await page.locator(`${form} p:has-text("Enter 0 or more.")`).isVisible(),
+    'form validation rejects a negative quantity',
+  );
+  await page.fill(`${form} input[name=quantity]`, '9');
+  await page.click(`${form} button[type=submit]`);
+  await expectSoon(
+    async () =>
+      (await page.locator(`${form} [role=status]:has-text("The item was added.")`).isVisible()) &&
+      (await page.inputValue(`${form} input[name=name]`)) === '',
+    'a valid form is emitted, confirmed and reset',
+  );
+  await search.fill('added');
+  await expectSoon(
+    async () => JSON.stringify((await names()).map((t) => t.trim())) === '["Added item"]',
+    'the added item reaches the generated table',
   );
 
   await page.click('a:has-text("Form")');
