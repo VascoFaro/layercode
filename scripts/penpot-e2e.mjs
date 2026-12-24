@@ -384,6 +384,22 @@ async function mainPass(browser) {
     await selectAndWait(page, lc, 'Inventory');
     await viewerHas(lc, /@for/);
   });
+  await check('Interactions tab: functional mode makes the list searchable and paged', async () => {
+    // Still on "Inventory". Switch modes in the plugin's own UI, read the code, then restore.
+    await lc.click('[data-view=interactions]');
+    await lc.check('#ix-mode-functional');
+    await waitText(lc, '#main', /Mode: Functional/);
+    await lc.click('[data-view=code]');
+    await showFile(lc, 'template');
+    await viewerHas(lc, /aria-label="Pagination"/);
+    await lc.click('[data-view=interactions]');
+    await lc.check('#ix-mode-presentation');
+    await lc.click('[data-view=code]');
+    await showFile(lc, 'template');
+    await lc.waitForFunction(
+      () => !/Pagination/.test(document.querySelector('.viewer')?.textContent ?? ''),
+    );
+  });
   await check('grid layout becomes CSS grid', async () => {
     await selectAndWait(page, lc, 'Card grid');
     await showFile(lc, 'style');

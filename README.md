@@ -24,6 +24,7 @@ Limitations and their classification are in [docs/known-limitations.md](docs/kno
 - Optional Reactive Forms, signal-based inputs/outputs, `@for` blocks or `*ngFor`, OnPush, BEM class names, design-token CSS custom properties.
 - Maps design components to your own Angular components through a validated JSON configuration.
 - Exports a deterministic ZIP (optionally with settings, quality reports and a manifest of file hashes), or copies individual files.
+- Optional interactions in three modes — presentation only (the default), typed events and bindings, or a functional local example: searchable, filterable, sortable and paged lists and tables with row selection and row actions; native dropdowns, dialogs, toasts, alerts, loading and progress indicators, tooltips; tabs, accordions, collapsible sections, sidebar toggles, navigation and action menus; form validation, password visibility, reset and file selection. Native Angular only, no component library; each interaction can be switched off. See [docs/interactions.md](docs/interactions.md).
 - Optionally imports a local data contract (OpenAPI/Swagger in JSON or YAML, or a sample JSON value), generates readonly TypeScript models, binds repeated rows to those models, and can generate a data-loading container with loading, empty, error and retry states, an `HttpClient` service or a call to your existing service, and deterministic mock data. Nothing is fetched and no credentials are handled; see [docs/data-binding.md](docs/data-binding.md).
 
 Every generated variant in the test suite is compiled with strict template checking, its generated unit tests are run in a headless browser, and each component is rendered under a strict Content Security Policy without network access. This runs against both an older supported Angular release and the current one; see [docs/angular-compatibility.md](docs/angular-compatibility.md).
@@ -105,13 +106,32 @@ The screenshot above was taken inside a running Penpot with a synthetic test des
 | ------------------------------------------------------ | ---------------------------------------------------- |
 | ![Preview mode, light theme](docs/images/ui-light.png) | ![Preview mode, dark theme](docs/images/ui-dark.png) |
 
+## Interactions
+
+Turn on **Typed events and bindings** or **Functional local example** in the Interactions tab, and a list of rows becomes a component with search, filters, sorting and paging that work together:
+
+```html
+@for (record of recordsPage(); track $index) {
+<div class="records__record" role="row">…</div>
+}
+<nav class="records__pager" aria-label="Pagination">
+  <button type="button" [disabled]="!hasPreviousRecordsPage()" (click)="previousRecordsPage()">
+    Previous
+  </button>
+  <span aria-live="polite">{{ recordsPageLabel() }}</span>
+  …
+</nav>
+```
+
+A `Dialog/…` layer becomes a native `<dialog>` with focus handling, Escape and typed `confirmed` / `cancelled` outputs; a form with Reactive Forms gets validators and messages. In the events mode the component emits a typed query instead of filtering itself, so your service decides. Details and the full list: [docs/interactions.md](docs/interactions.md).
+
 ## Example application
 
-`examples/inventory-app` is a small, separate Angular application that uses LayerCode output (a generated list, container, mock service and models) next to hand-written pages with search, filter, pagination, a form and a dialog. It is not part of the plugin. Build and check it with `npm ci` inside that folder and `npm run example:check` at the repository root.
+`examples/inventory-app` is a small, separate Angular application. Its generated folder holds LayerCode output only: a bound list with a container, service, mock service and models; a stock manager and an "add an item" form generated in the functional interaction mode (search, status filter, sorting, paging, row selection, confirmation dialog, toast, loading and empty states, validation); and a sign-in form. The pages around them are handwritten glue. It is not part of the plugin. Build and check it with `npm ci` inside that folder and `npm run example:check` at the repository root.
 
 ## Documentation
 
-[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Installation guide](docs/installation.md) · [Local acceptance guide](docs/local-acceptance-guide.md) · [Deployment](docs/deployment.md) · [Offline verification](docs/offline-verification.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Security review summary](docs/security-review-summary.md) · [Frozen release](docs/frozen-release.md) · [Reproducible builds](docs/reproducibility.md) · [Licensing](docs/licensing.md) · [Licence inventory](docs/license-inventory.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
+[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Component mapping](docs/component-mapping.md) · [Data binding](docs/data-binding.md) · [OpenAPI import](docs/openapi-import.md) · [API integration](docs/api-integration.md) · [Existing services](docs/existing-services.md) · [Safe regeneration](docs/safe-regeneration.md) · [Installation guide](docs/installation.md) · [Local acceptance guide](docs/local-acceptance-guide.md) · [Deployment](docs/deployment.md) · [Offline verification](docs/offline-verification.md) · [Penpot compatibility](docs/penpot-compatibility.md) · [Design conventions](docs/design-conventions.md) · [Code generation](docs/code-generation.md) · [Interactions](docs/interactions.md) · [Angular compatibility](docs/angular-compatibility.md) · [Security model](docs/security-model.md) · [Threat model](docs/threat-model.md) · [Testing](docs/testing.md) · [Performance](docs/performance.md) · [Known limitations](docs/known-limitations.md) · [Troubleshooting](docs/troubleshooting.md) · [Security review summary](docs/security-review-summary.md) · [Frozen release](docs/frozen-release.md) · [Reproducible builds](docs/reproducibility.md) · [Licensing](docs/licensing.md) · [Licence inventory](docs/license-inventory.md) · [Release process](docs/release-process.md) · [Development status](docs/development-status.md)
 
 ## Contributing and security
 

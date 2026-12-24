@@ -49,6 +49,12 @@ export class LoginFormComponent {
 - Repeated siblings become a typed, readonly list rendered with `@for` (or `*ngFor`).
 - NgModule output: the module declares and exports the component and imports what the template needs; the spec imports the module.
 
+## Interactions
+
+`interactions.mode` adds behaviour on top of this output (typed events, or a functional local example); presentation output is unchanged. See [interactions.md](interactions.md). Generated bindings are written only if they match a small expression grammar and an allow-list of binding targets; event-handler attributes and bindings to `innerHTML`, `href`, `src`, `srcdoc` or `style` are refused.
+
+Inputs named `Input/Date` produce `type="date"`, and `Input/File` or `Input/Upload` produce `type="file"` without a placeholder or form control (file inputs cannot hold a form value). This is the one change to presentation output in this release.
+
 ## Known gaps
 
 Images and icons are placeholders (no asset export), only the first fill is used, layout inference is heuristic, and dimensions are fixed unless `responsive` is `fluid`. Generated code is a reviewed starting point, not a finished feature. See [known-limitations.md](known-limitations.md).

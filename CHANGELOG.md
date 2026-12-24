@@ -1,9 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Inspector: **Interactions** tab (<kbd>Alt</kbd>+<kbd>6</kbd>). A labelled radio group selects the interaction mode; the interactions recognised in the selection are listed by group as checkboxes (disabled, with a note, in presentation mode; unavailable ones disabled with the reason). Toggles are stored in `interactions.toggles` only when they differ from the default and round-trip through settings import and export. A per-interaction "Preview" shows the line changes per generated file, and the footer shows how many interactions are applied.
-
 ## 1.0.0 — not published
 
 Technical release, licensed under the MIT License. Organisational approval and site acceptance are separate decisions (`docs/validation-results.md`).
@@ -14,6 +10,17 @@ Technical release, licensed under the MIT License. Organisational approval and s
 - `GENERATED_CODE.md`: generated Angular output may be used in private, proprietary and commercial applications without attributing LayerCode.
 - `LICENSE` ships in the runtime plugin archive; `LICENSE`, `GENERATED_CODE.md` and `THIRD_PARTY_NOTICES.md` ship in the source, security-review, deployment-docs and review packages. The bundled `plugin.js` and `ui.js` carry a one-line MIT banner. The SBOMs record MIT for LayerCode, and the release and inventory scripts fail if the declarations disagree.
 - `docs/licensing-recommendation.md` became the decision record `docs/licensing.md`.
+
+**Interactions**
+
+- Optional interaction layer with three modes: presentation only (default; output unchanged), typed events and bindings, and a functional local example. See `docs/interactions.md`.
+- Lists and tables: search (optional debounce), select / boolean / range / date-range filters, reset, sorting (header buttons with `aria-sort` or a sort select), paging with page sizes, single or multiple selection, expandable rows, row removal (behind a matching confirmation dialog), loading and empty states, all driven by one typed query. Bound lists support optional and nullable model fields.
+- Native dropdowns (typed options, multiple, disabled, change events, model binding), dialogs (`showModal`, focus, Escape, typed confirm/cancel), toasts, alerts, loading and progress indicators, tooltips, tabs, accordions, collapsible sections, sidebar toggles, navigation, action menus, Reactive Forms validation and messages, submit state, reset, password visibility, date and file inputs.
+- Every interaction generates specs; the compatibility harness compiles and runs all of them in both interactive modes on both pinned Angular toolchains.
+- Emitter hardening: generated bindings must parse in a restricted expression grammar; event-handler attributes and bindings to `innerHTML`, `href`, `src`, `srcdoc`, `style` and similar targets are refused.
+- Presentation output change: `Input/Date` becomes `type="date"`; `Input/File` / `Input/Upload` becomes `type="file"` without placeholder or form control.
+- Inspector: **Interactions** tab (<kbd>Alt</kbd>+<kbd>6</kbd>). A labelled radio group selects the interaction mode; the interactions recognised in the selection are listed by group as checkboxes (disabled, with a note, in presentation mode; unavailable ones disabled with the reason). Toggles are stored in `interactions.toggles` only when they differ from the default and round-trip through settings import and export. A per-interaction "Preview" shows the line changes per generated file, and the footer shows how many interactions are applied.
+- Example application: the Manage page hosts a generated stock manager and form (functional mode) connected to the store by handwritten glue; the browser check drives them with the real keyboard.
 
 **Fixes**
 

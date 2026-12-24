@@ -28,6 +28,15 @@ The Diagnostics tab runs an offline self-test on built-in synthetic data (genera
 
 See [threat-model.md](threat-model.md). Real-Penpot sandbox behaviour was observed in Penpot 2.18.7 and 2.20.0 (see `docs/penpot-compatibility.md`); other versions may differ.
 
+## Interactions
+
+New untrusted inputs: `interactions` in settings (mode, toggles, collection, option and validation settings).
+
+- Validated like every other setting: identifiers and ids by pattern, labels as plain text, numbers within limits, unknown keys and `__proto__` / `constructor` / `prototype` rejected. Settings keyed by layer names are read as own properties only.
+- Design text never becomes an expression. Member and type names come from the name registry, ids inside template string literals are lowercase slugs, and option labels are TypeScript string literals rendered by interpolation.
+- Every binding written by the emitter must parse in a restricted expression grammar (identifiers, member access, calls, comparisons, `!`, `&&`, `||`, `??`, ternaries, numbers and short literals of safe characters; no assignment, indexing, object literals, string building or pipes; no `constructor`, `__proto__`, `prototype`, and no global object at the start of a chain). Attribute names starting with `on` and bindings to `innerHTML`, `outerHTML`, `srcdoc`, `href`, `src`, `action`, `formaction` and `style` are refused.
+- Generated behaviour stays local: no request, storage, timers beyond debounce and toast closing (cleared on destroy), and no automatic call of API operations. Permissions are unchanged.
+
 ## Data contract inputs (0.1.0-rc.3)
 
 New untrusted inputs: pasted OpenAPI/Swagger/JSON/YAML text and an imported `contract`, `bindings` and `integration` in settings.

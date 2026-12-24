@@ -21,7 +21,13 @@ The verification status of each claim is in `docs/validation-results.md`.
 | Real-Penpot acceptance covers Chromium only, Penpot 2.18.7 (also network-isolated) and 2.20.0.                                                                                                                                                                                                                                      | Run the acceptance checklist in `docs/offline-verification.md` for other browsers and versions.                                                                                                                                                                                                |
 | A stock Penpot frontend image exits on a network without DNS. Its nginx proxies two external hosts; this is unrelated to LayerCode.                                                                                                                                                                                                 | Use the site override in `integration/penpot/airgap/external-locations.conf` (see `docs/offline-verification.md`).                                                                                                                                                                             |
 
+| Interactions are recognised from layer names and semantic roles (for example `Dialog/…`, `Tabs` + `Panel`, `Select/Status`). Anything not recognised stays presentation code. | Rename layers as described in `docs/interactions.md`, or add the behaviour by hand. The Interactions tab lists what was recognised before export. |
+
 ## Acceptable
+
+- Interactions, functional mode: sample dropdown options and sample rows are placeholders (reported as `LC-INT-005`); removed rows are hidden locally and the typed output tells your code which row to delete.
+- Interactions: element ids used for `aria-controls` / `aria-labelledby` are fixed per component, so two instances on one page repeat them (as presentation output already did). Radio groups are unique per instance.
+- Interactions: validation is generated only with Reactive Forms; with Reactive Forms off it is listed as unavailable.
 
 - Settings are not persisted, because that would need an extra storage permission. Teams share them with Settings → Export/Import or Copy settings.
 - Only the first fill of a layer is used. Blend modes and some effects are ignored. Mixed text styles use the dominant style.
