@@ -548,3 +548,68 @@ dialog::backdrop {
   font-size: 12px;
   background: var(--warning-bg, rgba(255, 170, 0, 0.15));
 }
+
+.interactions fieldset {
+  margin: 8px 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.interactions legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+.interactions__mode {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 6px;
+  align-items: center;
+  padding: 2px 0;
+}
+.interactions__mode .hint,
+.interactions__item .hint {
+  grid-column: 2;
+}
+.interactions__summary {
+  align-items: center;
+  justify-content: space-between;
+}
+.interactions__summary p {
+  margin: 0;
+}
+.interactions__group h4 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.interactions__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.interactions__item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 6px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+.interactions__item label {
+  overflow-wrap: anywhere;
+}
+.interactions__actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.interactions__preview {
+  overflow-wrap: anywhere;
+}
+.interactions__item.is-unavailable label,
+.interactions__list:disabled label {
+  color: var(--muted);
+}

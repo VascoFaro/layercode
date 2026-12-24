@@ -1,11 +1,18 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Frame,
+  type Page,
+} from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toUi } from '../../src/penpot/messages';
 import { doc, flex, node, resetIds, text } from '../builders';
+import { interactionFixtures } from '../interaction-fixtures';
 
 const root = resolve(import.meta.dirname, '../..');
 const PORT = 4571;
@@ -80,6 +87,42 @@ async function embedded(sandbox?: string): Promise<{
 }
 
 const inFrame = async (page: Page) => (await (await page.waitForSelector('#f')).contentFrame())!;
+
+/**
+ * Sends one of the synthetic interaction fixtures as a Penpot selection. Penpot itself is never
+ * available in this suite: the test page plays the host and posts the selection message.
+ */
+async function withFixture(name: string): Promise<{ page: Page; f: Frame }> {
+  const { page, send } = await embedded();
+  const f = await inFrame(page);
+  await send(toUi.selection(1, interactionFixtures[name]!(), 1));
+  await f.waitForSelector('.viewer');
+  return { page, f };
+}
+
+/** Text of every generated file, read from the code viewer one file tab at a time. */
+async function filesText(f: Frame): Promise<Record<string, string>> {
+  await f.click('[data-view=code]');
+  const paths = await f.$$eval('#file-tabs [role=tab]', (tabs) =>
+    tabs.map((t) => t.getAttribute('title') ?? ''),
+  );
+  const out: Record<string, string> = {};
+  for (const p of paths) {
+    await f.click(`#file-tabs [title="${p}"]`);
+    await f.waitForSelector(`.viewer[aria-label="Generated ${p}"]`);
+    out[p] = (await f.textContent('.viewer')) ?? '';
+  }
+  return out;
+}
+
+async function componentCode(f: Frame): Promise<string> {
+  await f.click('[data-view=code]');
+  await f.click('#file-tabs [data-role=component]');
+  await f.waitForSelector('.viewer[aria-label$=".component.ts"]');
+  return (await f.textContent('.viewer')) ?? '';
+}
+
+const candidateBox = (id: string) => `[data-candidate="${id}"]`;
 
 runner('inspector UI (Chromium)', () => {
   beforeAll(async () => {
@@ -591,6 +634,208 @@ runner('inspector UI (Chromium)', () => {
     expect(await page.textContent('.data')).toContain('1 warnings');
     expect(errors).toEqual([]);
     expect(external).toEqual([]);
+    await page.close();
+  });
+  it('lists interaction candidates, switches the mode and keeps presentation output unchanged', async () => {
+    const { page, f } = await withFixture('interaction-table');
+    const original = await filesText(f);
+    expect(Object.keys(original).length).toBe(5);
+
+    await f.click('[data-view=interactions]');
+    expect(await f.isChecked('#ix-mode-presentation')).toBe(true);
+    expect(await f.textContent('#ix-summary')).toMatch(/Interactions are off/);
+    expect(await f.isVisible('#ix-off-note')).toBe(true);
+    // In presentation mode the list is shown but cannot be changed.
+    expect(await f.locator('.interactions__list:disabled').count()).toBe(1);
+    expect(await f.isDisabled(candidateBox('collection:record:sort'))).toBe(true);
+    expect(await f.locator('.interactions__group h4').allTextContents()).toContain(
+      'Lists and tables',
+    );
+    expect(
+      await f.locator('.interactions__item:has([data-candidate^="collection:"])').count(),
+    ).toBe(7);
+    expect(await f.textContent('#status')).not.toMatch(/interactions? applied/);
+
+    await f.check('#ix-mode-functional');
+    await f.waitForFunction(() =>
+      /^5 of 8 interactions applied\.$/.test(
+        document.getElementById('ix-summary')?.textContent ?? '',
+      ),
+    );
+    expect(await f.textContent('#status')).toMatch(/5 interactions applied/);
+    expect(await f.locator('.interactions__list:disabled').count()).toBe(0);
+    expect(await f.isChecked(candidateBox('collection:record:sort'))).toBe(true);
+    expect(await f.isChecked(candidateBox('collection:record:selection'))).toBe(false);
+    const functional = await componentCode(f);
+    expect(functional).toContain('= signal<');
+    expect(functional).toContain('recordsQueryChange');
+    expect(functional).toContain('sortBy');
+
+    await f.click('[data-view=interactions]');
+    await f.click(`.interactions__item:has(${candidateBox('collection:record:sort')}) .link`);
+    expect(
+      await f.textContent(
+        `.interactions__item:has(${candidateBox('collection:record:sort')}) .interactions__preview`,
+      ),
+    ).toMatch(/^Switching off: .*records\.component\.ts −\d+ lines/);
+    // Previewing does not change the configuration or the output.
+    expect(await f.isChecked(candidateBox('collection:record:sort'))).toBe(true);
+
+    await f.uncheck(candidateBox('collection:record:sort'));
+    await f.waitForFunction(() =>
+      /^4 of 8/.test(document.getElementById('ix-summary')?.textContent ?? ''),
+    );
+    expect(await f.evaluate(() => document.activeElement?.getAttribute('data-candidate'))).toBe(
+      'collection:record:sort',
+    );
+    expect(await f.textContent('.interactions [role=status]')).toMatch(/Sorting \(Record\)/);
+    const withoutSort = await componentCode(f);
+    expect(withoutSort).not.toContain('sortBy');
+    expect(withoutSort).toContain('recordsQueryChange');
+
+    await f.click('[data-view=interactions]');
+    await f.check('#ix-mode-presentation');
+    await f.waitForFunction(() =>
+      /Interactions are off/.test(document.getElementById('ix-summary')?.textContent ?? ''),
+    );
+    // The stored toggle stays visible (unchecked) while the list is disabled.
+    expect(await f.isChecked(candidateBox('collection:record:sort'))).toBe(false);
+    expect(await filesText(f)).toEqual(original);
+    await page.close();
+  });
+
+  it('generates a native dialog in functional mode and removes it when unchecked', async () => {
+    const { page, f } = await withFixture('interaction-showcase');
+    expect(await componentCode(f)).not.toContain('showModal');
+    await f.click('[data-view=interactions]');
+    await f.check('#ix-mode-functional');
+    await f.waitForFunction(() =>
+      /interactions applied/.test(document.getElementById('ix-summary')?.textContent ?? ''),
+    );
+    expect(await f.locator('.interactions__group h4').allTextContents()).toEqual([
+      'Inputs',
+      'Dropdowns',
+      'Buttons',
+      'Dialogs',
+      'Navigation and disclosure',
+      'Feedback',
+    ]);
+    expect(await componentCode(f)).toContain('showModal');
+    await f.click('[data-view=interactions]');
+    await f.uncheck(candidateBox('dialog:dialog-delete-workspace'));
+    await f.waitForFunction(
+      (sel) => !(document.querySelector(sel) as HTMLInputElement | null)?.checked,
+      candidateBox('dialog:dialog-delete-workspace'),
+    );
+    expect(await componentCode(f)).not.toContain('showModal');
+    await page.close();
+  });
+
+  it('shows unavailable interactions disabled with the reason', async () => {
+    const { page, f } = await withFixture('interaction-form');
+    await f.click('[data-view=interactions]');
+    await f.check('#ix-mode-events');
+    await f.waitForFunction(() =>
+      /interactions? applied/.test(document.getElementById('ix-summary')?.textContent ?? ''),
+    );
+    const box = candidateBox('form:form-account:validation');
+    expect(await f.isDisabled(box)).toBe(true);
+    expect(await f.isChecked(box)).toBe(false);
+    const describedBy = await f.getAttribute(box, 'aria-describedby');
+    expect(
+      await f.evaluate((id) => document.getElementById(id!)?.textContent, describedBy),
+    ).toMatch(/Unavailable: Turn on Reactive Forms/);
+    await page.close();
+  });
+
+  it('operates the Interactions tab with the keyboard and names every control', async () => {
+    const { page, f } = await withFixture('interaction-table');
+    await f.click('[data-view=code]');
+    await f.locator('.viewer').focus();
+    await f.press('.viewer', 'Alt+6');
+    await f.waitForSelector('#ix-mode-presentation');
+    expect(await f.getAttribute('[data-view=interactions]', 'aria-selected')).toBe('true');
+    await f.focus('#ix-mode-presentation');
+    await page.keyboard.press('ArrowDown');
+    await f.waitForFunction(
+      () => (document.getElementById('ix-mode-events') as HTMLInputElement | null)?.checked,
+    );
+    await f.waitForFunction(() =>
+      /interactions applied/.test(document.getElementById('ix-summary')?.textContent ?? ''),
+    );
+    expect(await f.evaluate(() => document.activeElement?.id)).toBe('ix-mode-events');
+    await f.focus(candidateBox('collection:record:selection'));
+    await page.keyboard.press('Space');
+    await f.waitForFunction(() =>
+      /^6 of \d+ interactions applied/.test(
+        document.getElementById('ix-summary')?.textContent ?? '',
+      ),
+    );
+    expect(await f.evaluate(() => document.activeElement?.getAttribute('data-candidate'))).toBe(
+      'collection:record:selection',
+    );
+    expect(await f.locator('.interactions legend').allTextContents()).toEqual([
+      'Interaction mode',
+      'Generated interactions',
+    ]);
+    const unnamed = await f.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.interactions button, .interactions input')]
+        .filter(
+          (el) =>
+            !(
+              (el as HTMLInputElement).labels?.length ||
+              el.getAttribute('aria-label') ||
+              el.textContent?.trim()
+            ),
+        )
+        .map((el) => el.id),
+    );
+    expect(unnamed).toEqual([]);
+    await page.close();
+  });
+
+  it('round-trips interaction settings through settings import and export', async () => {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/ui.html`);
+    await page.waitForSelector('.viewer');
+    await page.click('#open-settings');
+    await page.setInputFiles('#set-import', {
+      name: 'c.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          schemaVersion: 1,
+          interactions: { mode: 'functional', toggles: { 'input:email:binding': true } },
+        }),
+      ),
+    });
+    await page.waitForFunction(() =>
+      document.querySelector('.settings__status')?.textContent?.includes('imported'),
+    );
+    await page.setInputFiles('#set-import', {
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{"schemaVersion":1,"interactions":{"mode":"scripted"}}'),
+    });
+    await page.waitForFunction(() =>
+      /^Not imported: .*interactions\.mode/.test(
+        document.querySelector('.settings__status')?.textContent ?? '',
+      ),
+    );
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('text=Export settings'),
+    ]);
+    const exported = JSON.parse(readFileSync((await download.path())!, 'utf8')) as {
+      interactions: { mode: string; toggles: Record<string, boolean> };
+    };
+    expect(exported.interactions.mode).toBe('functional');
+    expect(exported.interactions.toggles).toEqual({ 'input:email:binding': true });
+    await page.click('.settings__actions .primary');
+    await page.click('[data-view=interactions]');
+    expect(await page.isChecked('#ix-mode-functional')).toBe(true);
+    expect(await page.isChecked(candidateBox('input:email:binding'))).toBe(true);
+    expect(await page.textContent('#status')).toMatch(/interactions? applied/);
     await page.close();
   });
 });

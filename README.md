@@ -95,7 +95,7 @@ These steps were performed in running, self-hosted Penpot instances; the version
 
 Select a board, component or layers in Penpot and open the plugin. The **Code** tab shows the generated files, **Inspect** shows how layers were interpreted, **Quality** lists findings, and the settings dialog holds the generator configuration.
 
-The **Data** tab binds repeated rows to data models, and the **Diagnostics** tab runs an offline self-test and prepares a report that contains no design content. Press <kbd>/</kbd> to search the shown file and <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>5</kbd> to switch tabs.
+The **Data** tab binds repeated rows to data models, the **Diagnostics** tab runs an offline self-test and prepares a report that contains no design content, and the **Interactions** tab chooses the interaction mode (presentation only, typed events and bindings, or a functional local example) and switches each recognised interaction on or off, with a per-interaction preview of the affected files. Press <kbd>/</kbd> to search the shown file and <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>6</kbd> to switch tabs.
 
 ![LayerCode inside Penpot, generating code for the selected board](docs/images/penpot-selection.png)
 

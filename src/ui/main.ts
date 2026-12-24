@@ -16,9 +16,10 @@ import { highlight, type Language } from './highlight';
 import { sampleDocument } from './sample';
 import { dataPanel } from './data-panel';
 import { diagnosticsPanel } from './diagnostics-panel';
+import { interactionsPanel } from './interactions-panel';
 import { createSettings } from './settings';
 
-type View = 'code' | 'inspect' | 'quality' | 'data' | 'diagnostics';
+type View = 'code' | 'inspect' | 'quality' | 'data' | 'diagnostics' | 'interactions';
 
 interface State {
   document: IRDocument | null;
@@ -112,6 +113,16 @@ function scheduleGenerate(): void {
   regenTimer = window.setTimeout(runGenerate, 40);
 }
 
+/** Generates the current selection with a configuration; the caller handles errors. */
+function generateWith(config: GeneratorConfig): GenerationResult | null {
+  if (!state.document) return null;
+  return generate({
+    document: state.document,
+    config: { ...config },
+    ...(state.componentName ? { componentName: state.componentName } : {}),
+  });
+}
+
 function runGenerate(): void {
   if (!state.document) {
     state.result = null;
@@ -119,12 +130,7 @@ function runGenerate(): void {
     return;
   }
   try {
-    const config: GeneratorConfig = { ...state.config };
-    state.result = generate({
-      document: state.document,
-      config,
-      ...(state.componentName ? { componentName: state.componentName } : {}),
-    });
+    state.result = generateWith(state.config);
     state.error = null;
   } catch (e) {
     state.result = null;
@@ -367,6 +373,8 @@ function renderTabs(): void {
 
 function renderMain(): void {
   const main = $('main');
+  // Panels are rebuilt after every regeneration: remember the focused control to restore it.
+  const focused = main.contains(document.activeElement) ? document.activeElement?.id : '';
   clear(main);
   main.setAttribute('aria-busy', 'false');
   if (state.error) {
@@ -393,6 +401,36 @@ function renderMain(): void {
         rerender: renderMain,
       }),
     );
+    return;
+  }
+  if (state.view === 'interactions') {
+    main.append(
+      interactionsPanel({
+        getConfig: () => state.config,
+        setConfig: (c) => {
+          // Regenerate right away so the rebuilt panel never shows the previous result.
+          window.clearTimeout(regenTimer);
+          state.config = c;
+          syncControls();
+          runGenerate();
+        },
+        result: () => state.result,
+        trial: (c) => {
+          try {
+            return generateWith(c);
+          } catch {
+            return null;
+          }
+        },
+        showCode: () => {
+          state.view = 'code';
+          state.fileRole = 'component';
+          state.filePath = null;
+          renderAll();
+        },
+      }),
+    );
+    if (focused) document.getElementById(focused)?.focus();
     return;
   }
   if (state.view === 'diagnostics') {
@@ -751,7 +789,9 @@ function renderFooter(): void {
     const issues = r.findings.filter(
       (f) => f.severity === 'error' || f.severity === 'warning',
     ).length;
-    status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${state.live ? '' : ' · live paused'}`;
+    const applied = r.interactions.applied.length;
+    const ix = applied > 0 ? ` · ${applied} interaction${applied === 1 ? '' : 's'} applied` : '';
+    status.textContent = `${r.files.length} files · ${issues} issue${issues === 1 ? '' : 's'}${ix}${state.live ? '' : ' · live paused'}`;
   } else status.textContent = state.live ? 'Idle' : 'Live paused';
   for (const id of ['copy', 'copy-all', 'download', 'zip'])
     ($(id) as HTMLButtonElement).disabled = !r;
@@ -847,7 +887,7 @@ function setup(): void {
       $(barId).querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus();
     });
   }
-  // Keyboard shortcuts: "/" focuses the code search, Alt+1..5 switch the view.
+  // Keyboard shortcuts: "/" focuses the code search, Alt+1..6 switch the view.
   document.addEventListener('keydown', (e) => {
     const t = e.target as HTMLElement | null;
     const typing =
@@ -860,7 +900,7 @@ function setup(): void {
       }
       return;
     }
-    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-5]$/.test(e.code)) {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^Digit[1-6]$/.test(e.code)) {
       const tab =
         document.querySelectorAll<HTMLButtonElement>('#view-tabs button')[
           Number(e.code.slice(5)) - 1

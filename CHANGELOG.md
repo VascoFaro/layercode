@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Inspector: **Interactions** tab (<kbd>Alt</kbd>+<kbd>6</kbd>). A labelled radio group selects the interaction mode; the interactions recognised in the selection are listed by group as checkboxes (disabled, with a note, in presentation mode; unavailable ones disabled with the reason). Toggles are stored in `interactions.toggles` only when they differ from the default and round-trip through settings import and export. A per-interaction "Preview" shows the line changes per generated file, and the footer shows how many interactions are applied.
+
 ## 1.0.0 — not published
 
 Technical release, licensed under the MIT License. Organisational approval and site acceptance are separate decisions (`docs/validation-results.md`).
