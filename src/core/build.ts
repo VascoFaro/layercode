@@ -187,6 +187,17 @@ const ROW_HEADER_COLUMN = /\b(id|identifier|name|title|key|code|number|no)\b/i;
 /** Roles that only describe how text looks in a cell; inside tables the cell role wins. */
 const TABLE_TEXT_ROLES = new Set<Role>(['status', 'badge', 'label']);
 /** A dropdown placeholder that means "no filter": "All statuses", "Any type". */
+/** Containers whose items may move to a new line on a narrow screen (rows and controls never). */
+const WRAPPING_ROLES: ReadonlySet<Role> = new Set<Role>([
+  'container',
+  'section',
+  'header',
+  'footer',
+  'nav',
+  'form',
+  'card',
+  'list',
+]);
 const ALL_CHOICE = /^(all|any|every)\b/i;
 
 /** A colour that changes between otherwise identical rows, and what explains the change. */
@@ -250,6 +261,8 @@ export class Builder {
   private readonly tokenDefs = new Map<string, TokenDef>();
   private readonly colorUse = new Map<string, number>();
   private readonly clickTargets: ClickTarget[] = [];
+  /** True while building inside a table, where fluid output keeps the design widths. */
+  private fixedLayout = false;
   private readonly labelFor = new Map<string, { id: string; text: string }>();
   private repeat: RepeatState | null = null;
   private usesForms = false;
@@ -512,6 +525,30 @@ export class Builder {
     if (sem.mapping) return this.buildMapped(node, sem.mapping, parent, plan, isRoot, hints, path);
 
     const role: Role = this.effectiveRole(node, sem, hints);
+    const outerFixed = this.fixedLayout;
+    // Table rows and cells keep the design widths: the table scrolls instead of squeezing them.
+    this.fixedLayout = outerFixed || Boolean(hints.inTable);
+    try {
+      return this.dispatch(node, sem, role, parent, plan, isRoot, hints, path);
+    } finally {
+      this.fixedLayout = outerFixed;
+    }
+  }
+
+  private get fluid(): boolean {
+    return this.config.responsive === 'fluid' && !this.fixedLayout;
+  }
+
+  private dispatch(
+    node: IRNode,
+    sem: Semantic,
+    role: Role,
+    parent: ContainerPlan | null,
+    plan: ContainerPlan,
+    isRoot: boolean,
+    hints: Hints,
+    path: number[],
+  ): ViewNode | null {
     switch (role) {
       case 'input':
       case 'select':
@@ -559,6 +596,7 @@ export class Builder {
     d.push(
       ...placementDecls(node, parent, plan, this.config, this.ctx, {
         isRoot,
+        fixed: this.fixedLayout,
         ...(widthAuto ? { widthOverride: 'auto' as const } : {}),
       }),
     );
@@ -626,12 +664,37 @@ export class Builder {
     if (tag === 'ul') decls.push(['padding', '0'], ['list-style', 'none']);
     if (tag === 'button') decls.push(['cursor', 'pointer']);
     if (tag === 'button' && !node.strokes[0]) decls.push(['border', '0']);
-    if (isText && node.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+    // Fluid text may wrap, also in table cells: long values then break instead of overflowing.
+    if (isText && node.text?.grow === 'auto-width' && this.config.responsive !== 'fluid')
+      decls.push(['white-space', 'nowrap']);
     decls.push(...this.baseDecls(node, parent, plan, isRoot));
     if (!isText) {
       this.warnFills(node);
-      if (node.children.some((c) => !c.hidden) || isRoot || consumed) decls.push(...plan.decls);
+      if (node.children.some((c) => !c.hidden) || isRoot || consumed) {
+        decls.push(...plan.decls);
+        if (
+          this.fluid &&
+          plan.flow === 'row' &&
+          WRAPPING_ROLES.has(role) &&
+          node.children.filter((c) => !c.hidden).length > 1
+        )
+          decls.push(['flex-wrap', 'wrap']);
+      }
       decls.push(...appearanceDecls(node, this.ctx));
+      if (this.config.responsive === 'fluid' && role === 'table')
+        decls.push(['overflow-x', 'auto']);
+      if (this.fluid && role === 'dialog') {
+        // Never wider or taller than the screen; the content scrolls inside instead.
+        const W = node.box.width;
+        decls.push(
+          [
+            'max-width',
+            W > 0 ? `min(${this.ctx.len(W)}, calc(100vw - 2rem))` : 'calc(100vw - 2rem)',
+          ],
+          ['max-height', 'calc(100vh - 2rem)'],
+          ['overflow', 'auto'],
+        );
+      }
     } else {
       decls.push(
         ...this.textStyle(node),
@@ -640,8 +703,12 @@ export class Builder {
     }
     if (consumed) {
       decls.push(...this.textStyle(consumed));
-      if (consumed.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+      if (consumed.text?.grow === 'auto-width' && this.config.responsive !== 'fluid')
+        decls.push(['white-space', 'nowrap']);
     }
+    // Long values (identifiers, addresses) break instead of overflowing a narrow column.
+    if ((isText || consumed) && this.config.responsive === 'fluid')
+      decls.push(['overflow-wrap', 'anywhere']);
     const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
     const attrs: ViewAttr[] = [];
     const children: ViewNode[] = [];

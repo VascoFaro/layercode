@@ -327,15 +327,25 @@ const ALIGN_SELF: Record<string, string> = {
 };
 
 /** Placement and sizing declarations for a node inside its parent's layout. */
+/** Fixed widths below this (icons, short buttons) do not shrink in a fluid row. */
+const FLUID_SHRINK_MIN = 120;
+
+function round(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
 export function placementDecls(
   node: IRNode,
   parent: ContainerPlan | null,
   plan: ContainerPlan,
   config: GeneratorConfig,
   ctx: StyleCtx,
-  opts: { widthOverride?: 'auto'; isRoot: boolean },
+  opts: { widthOverride?: 'auto'; isRoot: boolean; fixed?: boolean },
 ): Decl[] {
   const d: Decl[] = [];
+  // Fluid layouts keep the design size as an upper bound and shrink below it; tables (fixed)
+  // keep their columns and scroll instead.
+  const fluid = config.responsive === 'fluid' && !opts.fixed;
   const cl = node.childLayout;
   const W = node.box.width;
   const H = node.box.height;
@@ -372,12 +382,34 @@ export function placementDecls(
   const mainRow = pf === 'row';
   const mainCol = pf === 'column';
   const isFlex = mainRow || mainCol;
+  const isImage = node.kind === 'image' || Boolean(node.fills[0]?.image);
+  const ownFlow =
+    plan.flow !== 'absolute' && node.kind !== 'text' && node.children.some((c) => !c.hidden);
 
   const dim = (axis: 'w' | 'h', mode: 'fix' | 'fill' | 'auto'): void => {
     const prop = axis === 'w' ? 'width' : 'height';
     const value = axis === 'w' ? W : H;
     if (mode === 'fix') {
-      if (value > 0) d.push([prop, ctx.len(value)]);
+      if (value <= 0) return;
+      if (fluid && inLayout && !opts.isRoot) {
+        if (axis === 'w' && mainCol) {
+          d.push(['width', '100%'], ['max-width', ctx.len(value)]);
+          if (isImage && v === 'fix' && H > 0)
+            d.push(['height', 'auto'], ['aspect-ratio', `${round(W)} / ${round(H)}`]);
+          return;
+        }
+        if (axis === 'w' && mainRow && value >= FLUID_SHRINK_MIN) {
+          d.push(['flex', `0 1 ${ctx.len(value)}`], ['min-width', '0']);
+          return;
+        }
+        if (axis === 'h' && isImage && mainCol && h === 'fix' && W > 0) return;
+      }
+      // Content that wraps on a narrow screen (also a long value in a table cell) needs room.
+      if (config.responsive === 'fluid' && axis === 'h' && ownFlow) {
+        d.push(['min-height', ctx.len(value)]);
+        return;
+      }
+      d.push([prop, ctx.len(value)]);
     } else if (mode === 'fill') {
       const isMain = (axis === 'w' && mainRow) || (axis === 'h' && mainCol);
       if (isFlex && isMain)

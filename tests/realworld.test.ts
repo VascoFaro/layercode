@@ -556,3 +556,92 @@ describe('multiple instances on one page', () => {
       for (const b of values) if (a !== b) expect(`${b}--`.startsWith(`${a}--`)).toBe(false);
   });
 });
+
+/** Declarations of the first rule whose selector list names `cls` (exactly). */
+function ruleFor(css: string, cls: string): string {
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = (m[1] as string).split(',').map((x) => x.trim());
+    if (selectors.includes(`.${cls}`)) return m[2] as string;
+  }
+  throw new Error(`no rule for .${cls}`);
+}
+
+describe('responsive output', () => {
+  const fluid = (mode: Mode = 'functional') =>
+    config(mode, { responsive: 'fluid', styleFormat: 'css' });
+  const css = (r: GenerationResult) => file(r, 'style');
+
+  it('keeps fixed sizes when fixed is selected (fixture snapshots pin the exact output)', () => {
+    for (const name of Object.keys(realWorldFixtures)) {
+      const fixed = css(run(realWorldFixtures[name]!(), config('functional')));
+      expect(fixed, name).not.toMatch(
+        /overflow-wrap|calc\(100v|flex: 0 1 |aspect-ratio|width: 100%/,
+      );
+    }
+    const r = run(
+      realWorldFixtures['equipment-dashboard']!(),
+      config('functional', { styleFormat: 'css' }),
+    );
+    expect(ruleFor(css(r), 'equipment-dashboard')).toContain('width: 800px;');
+    expect(ruleFor(css(r), 'equipment-dashboard__row-header')).toMatch(/\n\s+height: 44px;/);
+    expect(ruleFor(css(r), 'equipment-dashboard__device-id')).toMatch(/\n\s+height: 44px;/);
+    expect(ruleFor(css(r), 'equipment-dashboard__device-id-2')).toContain('white-space: nowrap;');
+  });
+
+  it('lets blocks shrink below their design width, which stays the upper bound', () => {
+    const r = run(realWorldFixtures['validated-form']!(), fluid());
+    const root = ruleFor(css(r), 'form-register-device');
+    expect(root).toContain('width: 100%;');
+    expect(root).toContain('max-width: 420px;');
+    expect(root).toContain('min-height: 520px;');
+    expect(root).not.toMatch(/\sheight: 520px/);
+    const field = ruleFor(css(r), 'form-register-device__container');
+    expect(field).toContain('width: 100%;');
+    expect(field).toContain('max-width: 372px;');
+  });
+
+  it('wraps toolbars and lets wide items in a row shrink, but never squeezes small ones', () => {
+    const r = run(realWorldFixtures['validated-form']!(), fluid());
+    expect(ruleFor(css(r), 'form-register-device__actions')).toContain('flex-wrap: wrap;');
+    expect(ruleFor(css(r), 'form-register-device__button-register')).toContain('flex: 0 1 120px;');
+    expect(ruleFor(css(r), 'form-register-device__button-reset')).toContain('width: 96px;');
+  });
+
+  it('scrolls tables horizontally and keeps their column widths, while long values wrap', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), fluid());
+    const table = ruleFor(css(r), 'equipment-dashboard__table-equipment');
+    expect(table).toContain('overflow-x: auto;');
+    expect(table).toContain('max-width: 760px;');
+    const row = ruleFor(css(r), 'equipment-dashboard__row-header');
+    expect(row).toContain('width: 760px;');
+    expect(row).not.toContain('flex-wrap');
+    const cell = ruleFor(css(r), 'equipment-dashboard__device-id');
+    expect(cell).toContain('width: 120px;');
+    expect(cell).toContain('min-height: 44px;');
+    const text = ruleFor(css(r), 'equipment-dashboard__device-id-2');
+    expect(text).toContain('overflow-wrap: anywhere;');
+    expect(text).not.toContain('nowrap');
+  });
+
+  it('keeps dialogs inside a small screen and scrolls their content', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), fluid());
+    const dialog = ruleFor(css(r), 'equipment-dashboard__dialog-remove-device');
+    expect(dialog).toMatch(/max-width: min\(\d+px, calc\(100vw - 2rem\)\);/);
+    expect(dialog).toContain('max-height: calc(100vh - 2rem);');
+    expect(dialog).toContain('overflow: auto;');
+  });
+
+  it('keeps the aspect ratio of images that shrink', () => {
+    resetIds();
+    const design = doc(
+      node('Article', 'board', { w: 640, h: 400, layout: flex({ direction: 'column' }) }, [
+        node('Photo', 'image', { w: 600, h: 300 }),
+        text('Caption', 'A caption', { w: 600 }),
+      ]),
+    );
+    const out = css(run(design, fluid('presentation')));
+    expect(out).toMatch(
+      /width: 100%;\s+max-width: 600px;\s+height: auto;\s+aspect-ratio: 600 \/ 300;/,
+    );
+  });
+});

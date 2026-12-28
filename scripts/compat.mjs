@@ -341,6 +341,9 @@ window.__render = { done: false, rendered: 0, failed: [] };
       const type = Object.values(c.mod).find((v) => typeof v === 'function' && v.ɵcmp);
       if (!type) throw new Error('no component class exported');
       const host = document.createElement('div');
+      // Fluid output must fit a narrow phone screen; tables may scroll inside themselves.
+      const fluid = c.id.includes('-fluid--');
+      if (fluid) host.style.width = '360px';
       document.body.append(host);
       const ref = createComponent(type, { environmentInjector: app.injector, hostElement: host });
       app.attachView(ref.hostView);
@@ -350,6 +353,21 @@ window.__render = { done: false, rendered: 0, failed: [] };
         if (getComputedStyle(rootEl).boxSizing !== 'border-box') throw new Error('stylesheet not applied');
         const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
         if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) throw new Error('root element has no width');
+        if (fluid && !closedDialog) {
+          const widest = () => {
+            let w = null;
+            for (const e of rootEl.querySelectorAll('*')) {
+              const r = e.getBoundingClientRect();
+              if (!w || r.width > w.width) w = { width: Math.round(r.width), name: e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') };
+            }
+            return w ? ' (widest: ' + w.name + ' ' + w.width + 'px)' : '';
+          };
+          if (rootEl.getBoundingClientRect().width > 361)
+            throw new Error('fluid root is ' + Math.round(rootEl.getBoundingClientRect().width) + 'px wide on a 360px screen' + widest());
+          if (rootEl.scrollWidth > rootEl.clientWidth + 1) throw new Error('fluid content overflows a 360px screen by ' + (rootEl.scrollWidth - rootEl.clientWidth) + 'px' + widest());
+          for (const t of host.querySelectorAll('[role=table]'))
+            if (getComputedStyle(t).overflowX !== 'auto') throw new Error('fluid table does not scroll horizontally');
+        }
       } else if (!c.id.startsWith('empty-board')) throw new Error('nothing rendered');
       // Hostile design text must arrive as inert text, character for character.
       const expectText = {
