@@ -107,8 +107,27 @@ export class StockManagerComponent implements OnDestroy {
   }
   readonly loadingState = signal<boolean>(false);
 
-  readonly removedStockRows = signal<readonly Stock[]>([]);
-  readonly selectedStockRows = signal<readonly Stock[]>([]);
+  stockRowKey(stockRow: Stock): string {
+    return String(stockRow.id);
+  }
+
+  readonly removedStockRows = signal<readonly string[]>([]);
+
+  markStockRowsRemoved(rows: readonly Stock[]): void {
+    this.removedStockRows.update((current) => [...current, ...rows.map((row) => this.stockRowKey(row))]);
+  }
+
+  readonly selectedStockRowsKeys = signal<readonly string[]>([]);
+
+  readonly selectedStockRows = computed<readonly Stock[]>(() => {
+    const keys = this.selectedStockRowsKeys();
+    return this.stockRowsSource().filter((stockRow) => keys.includes(this.stockRowKey(stockRow)));
+  });
+
+  setSelectedStockRows(rows: readonly Stock[]): void {
+    this.selectedStockRowsKeys.set(rows.map((row) => this.stockRowKey(row)));
+  }
+
   @Output() readonly stockRowsSelectionChange = new EventEmitter<readonly Stock[]>();
 
   readonly stockRowsMatches = computed<readonly Stock[]>(() => {
@@ -116,7 +135,7 @@ export class StockManagerComponent implements OnDestroy {
     const filters = this.stockRowsActiveQuery().filters;
     return this.stockRowsSource().filter(
       (stockRow) =>
-        !this.removedStockRows().includes(stockRow) &&
+        !this.removedStockRows().includes(this.stockRowKey(stockRow)) &&
         (term === '' || [stockRow.name].some((value) => value.toLowerCase().includes(term))) &&
         (filters.status === '' || stockRow.status === filters.status),
     );
@@ -145,9 +164,9 @@ export class StockManagerComponent implements OnDestroy {
     this.stockRowsQuery.set(next);
     this.stockRowsQueryChange.emit(next);
     const visible = this.stockRowsMatches();
-    const kept = this.selectedStockRows().filter((stockRow) => visible.includes(stockRow));
+    const kept = this.selectedStockRows().filter((stockRow) => visible.some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow)));
     if (kept.length !== this.selectedStockRows().length) {
-      this.selectedStockRows.set(kept);
+      this.setSelectedStockRows(kept);
       this.stockRowsSelectionChange.emit(kept);
     }
   }
@@ -183,13 +202,13 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   isStockRowSelected(stockRow: Stock): boolean {
-    return this.selectedStockRows().includes(stockRow);
+    return this.selectedStockRows().some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow));
   }
 
   toggleStockRowSelection(stockRow: Stock): void {
     const current = this.selectedStockRows();
-    const next = current.includes(stockRow) ? current.filter((item) => item !== stockRow) : [...current, stockRow];
-    this.selectedStockRows.set(next);
+    const next = current.some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow)) ? current.filter((item) => this.stockRowKey(item) !== this.stockRowKey(stockRow)) : [...current, stockRow];
+    this.setSelectedStockRows(next);
     this.stockRowsSelectionChange.emit(next);
   }
 
@@ -197,14 +216,14 @@ export class StockManagerComponent implements OnDestroy {
     return 'Select ' + stockRow.name;
   }
 
-  readonly allStockRowsSelected = computed<boolean>(() => this.stockRowsPage().length > 0 && this.stockRowsPage().every((stockRow) => this.selectedStockRows().includes(stockRow)));
+  readonly allStockRowsSelected = computed<boolean>(() => this.stockRowsPage().length > 0 && this.stockRowsPage().every((stockRow) => this.selectedStockRows().some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow))));
 
   toggleAllStockRows(event: Event): void {
     const checked = event.target instanceof HTMLInputElement && event.target.checked;
     const page = this.stockRowsPage();
-    const rest = this.selectedStockRows().filter((stockRow) => !page.includes(stockRow));
+    const rest = this.selectedStockRows().filter((stockRow) => !page.some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow)));
     const next = checked ? [...rest, ...page] : rest;
-    this.selectedStockRows.set(next);
+    this.setSelectedStockRows(next);
     this.stockRowsSelectionChange.emit(next);
   }
 
@@ -216,10 +235,10 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   removeStockRow(stockRow: Stock): void {
-    this.removedStockRows.update((rows) => [...rows, stockRow]);
-    if (this.selectedStockRows().includes(stockRow)) {
-      const next = this.selectedStockRows().filter((item) => item !== stockRow);
-      this.selectedStockRows.set(next);
+    this.markStockRowsRemoved([stockRow]);
+    if (this.selectedStockRows().some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow))) {
+      const next = this.selectedStockRows().filter((item) => this.stockRowKey(item) !== this.stockRowKey(stockRow));
+      this.setSelectedStockRows(next);
       this.stockRowsSelectionChange.emit(next);
     }
     if (this.stockRowsActiveQuery().page > this.stockRowsPageCount()) {
@@ -265,8 +284,10 @@ export class StockManagerComponent implements OnDestroy {
     const pendingDialogRemoveItemDialogStockRow = this.pendingDialogRemoveItemDialogStock();
     this.pendingDialogRemoveItemDialogStock.set(null);
     if (pendingDialogRemoveItemDialogStockRow) {
-      this.removeStockRow(pendingDialogRemoveItemDialogStockRow);
-      this.removeRequested.emit(pendingDialogRemoveItemDialogStockRow.id);
+      if (this.stockRowsSource().some((item) => this.stockRowKey(item) === this.stockRowKey(pendingDialogRemoveItemDialogStockRow))) {
+        this.removeStockRow(pendingDialogRemoveItemDialogStockRow);
+        this.removeRequested.emit(pendingDialogRemoveItemDialogStockRow.id);
+      }
     }
     this.dialogRemoveItemDialogConfirmed.emit();
   }

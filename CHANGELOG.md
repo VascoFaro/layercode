@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+**Stabilization: collection identity, counts and pagination**
+
+- Selection and removal are keyed by the list's track key (the configured `trackBy` or the inferred unique `id` / `…Id` column), not by object reference. Refreshing the data with new objects that carry the same ids keeps the selection visible; selected rows the data no longer contains are dropped; removed rows stay hidden across refreshes; a pending confirmation never acts on a row that is no longer in the data. A list with no unique identifier keeps reference comparison and reports `LC-INT-009`.
+- Pagination in the design (range text such as "Showing 1–4 of 4 devices", "Page 1 of 1", Previous, Next) is bound to the list instead of a second generated pager. Only the missing parts are generated.
+- Overview cards whose caption is "Total …" or names exactly one value of one field, and whose number matches the sample rows, become derived counts. Other numeric cards keep their text and report `LC-INT-010`.
+- New generated specs: refresh with new objects, removed rows after refresh, stale bulk removal, design pagination, derived counts.
+- The compat harness renders fluid output at 320, 768 and 1440 px and fails on page overflow or clipped text. No fluid defects were reproduced; fixed mode is unchanged.
+- Accessibility findings (`LC-A11Y-001` missing visible label, `LC-A11Y-005` contrast) are unchanged: they originate in the design, colours are never altered.
+
 Real-world generator improvements, found by testing a self-hosted Penpot design with a strict Angular project on Windows. The public configuration schema and the supported Angular versions are unchanged.
 
 **Dialogs and actions**
