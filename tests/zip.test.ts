@@ -1,8 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readZip, writeZip, zipEntry } from '../scripts/zip-archive.mjs';
 import { DEFAULT_CONFIG } from '../src/core/config';
 import { exportEntries, exportZip } from '../src/core/export';
 import { generate } from '../src/core/generate';
@@ -12,33 +9,21 @@ import { fixtures } from './fixtures';
 
 const result = generate({ document: fixtures['login-form']!(), config: DEFAULT_CONFIG });
 
-function withZip<T>(bytes: Uint8Array, fn: (path: string, dir: string) => T): T {
-  const dir = mkdtempSync(join(tmpdir(), 'lc-zip-'));
-  try {
-    const p = join(dir, 'a.zip');
-    writeFileSync(p, bytes);
-    return fn(p, dir);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
 describe('zip', () => {
   it('computes CRC-32 like the standard', () => {
     expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
   });
   it('creates archives that pass an independent integrity check and extract identically', () => {
     const zip = exportZip(result, DEFAULT_CONFIG, 'component-with-reports');
-    withZip(zip, (p, dir) => {
-      expect(execFileSync('unzip', ['-tq', p]).toString()).toMatch(/No errors detected/);
-      execFileSync('unzip', ['-qq', p, '-d', join(dir, 'out')]);
-      for (const f of result.files) {
-        expect(readFileSync(join(dir, 'out', result.names.block, f.path), 'utf8')).toBe(f.content);
-      }
-      expect(
-        readFileSync(join(dir, 'out', result.names.block, 'layercode.config.json'), 'utf8'),
-      ).toContain('"schemaVersion": 1');
-    });
+    // An independent reader (Node zlib, no shared code) checks headers, sizes and CRC-32.
+    const entries = readZip(zip);
+    for (const f of result.files) {
+      expect(zipEntry(entries, `${result.names.block}/${f.path}`).toString('utf8')).toBe(f.content);
+    }
+    expect(
+      zipEntry(entries, `${result.names.block}/layercode.config.json`).toString('utf8'),
+    ).toContain('"schemaVersion": 1');
+    expect(entries.map((e) => e.name)).toEqual([...entries.map((e) => e.name)].sort());
   });
   it('is deterministic and order independent', () => {
     const a = createZip([
@@ -58,10 +43,8 @@ describe('zip', () => {
   });
   it('stores binary content and non-ASCII names safely', () => {
     const bytes = new Uint8Array([0, 1, 2, 255]);
-    withZip(createZip([{ path: 'dir/data.bin', content: bytes }]), (p, dir) => {
-      execFileSync('unzip', ['-qq', p, '-d', join(dir, 'o')]);
-      expect([...readFileSync(join(dir, 'o', 'dir', 'data.bin'))]).toEqual([...bytes]);
-    });
+    const entries = readZip(createZip([{ path: 'dir/data.bin', content: bytes }]));
+    expect([...zipEntry(entries, 'dir/data.bin')]).toEqual([...bytes]);
   });
   it.each(['../evil.txt', '/abs.txt', 'a/../b.txt', 'a\\b.txt', '', 'a//b.txt', '.hidden'])(
     'rejects unsafe path %j',
@@ -110,5 +93,42 @@ describe('zip', () => {
     expect(
       exportEntries(result, DEFAULT_CONFIG, 'component-with-reports').map((e) => e.path),
     ).toEqual(expect.arrayContaining([`${result.names.block}/quality-report.json`]));
+  });
+});
+
+describe('independent zip reader used by the tests and the release', () => {
+  const sample = () =>
+    writeZip([
+      { name: 'a/one.txt', data: Buffer.from('one') },
+      { name: 'a/two.bin', data: new Uint8Array([0, 255]) },
+    ]);
+  it('reads what the release writer writes, byte for byte and deterministically', () => {
+    expect(readZip(sample()).map((e) => [e.name, [...e.data]])).toEqual([
+      ['a/one.txt', [111, 110, 101]],
+      ['a/two.bin', [0, 255]],
+    ]);
+    expect(sample().equals(sample())).toBe(true);
+  });
+  it('rejects a damaged entry, a truncated archive and a wrong directory', () => {
+    const crcBroken = sample();
+    crcBroken.writeUInt8(crcBroken.readUInt8(30 + 9) ^ 1, 30 + 9);
+    expect(() => readZip(crcBroken)).toThrow(/CRC-32/);
+    expect(() => readZip(sample().subarray(0, 40))).toThrow(/invalid zip/);
+    const moved = sample();
+    moved.writeUInt32LE(moved.readUInt32LE(moved.length - 6) + 1, moved.length - 6);
+    expect(() => readZip(moved)).toThrow(/invalid zip/);
+  });
+  it('agrees with the project archive writer on every entry', () => {
+    const zip = createZip([{ path: 'x/a.txt', content: 'a' }]);
+    expect(readZip(zip).map((e) => e.name)).toEqual(['x/a.txt']);
+  });
+  it('refuses unsafe or duplicate paths when writing', () => {
+    expect(() => writeZip([{ name: '../x', data: new Uint8Array() }])).toThrow(/Unsafe/);
+    expect(() =>
+      writeZip([
+        { name: 'a', data: new Uint8Array() },
+        { name: 'a', data: new Uint8Array() },
+      ]),
+    ).toThrow(/Duplicate/);
   });
 });

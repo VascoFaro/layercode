@@ -1,0 +1,10 @@
+# Every text file is checked out with LF line endings on every platform (Windows included):
+# snapshots, licence texts, checksums and reproducible builds compare bytes.
+* text=auto eol=lf
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.ico binary
+*.zip binary
+*.woff2 binary
