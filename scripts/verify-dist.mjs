@@ -1,4 +1,5 @@
 // Verifies the built plugin: file set, manifest, permissions and absence of remote references.
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,3 +52,10 @@ if (problems.length) {
   process.exit(1);
 }
 console.log('verify:dist OK', JSON.stringify(sizes));
+// Hashes let builds on different platforms (Linux and Windows CI) be compared byte for byte.
+for (const f of expected)
+  console.log(
+    `${createHash('sha256')
+      .update(readFileSync(join(dist, f)))
+      .digest('hex')}  ${f}`,
+  );
