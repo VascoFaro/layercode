@@ -9,6 +9,7 @@ import { fixtureNames, fixtures } from '../tests/fixtures';
 import { mappedFixture } from '../tests/mapped';
 import { boundConfig } from '../tests/bound';
 import { interactionFixtureNames, interactionFixtures } from '../tests/interaction-fixtures';
+import { realWorldFixtureNames, realWorldFixtures } from '../tests/realworld-fixtures';
 
 export interface CompatCase {
   id: string;
@@ -113,6 +114,19 @@ export function buildCases(angularMajor: AngularMajor = 18): {
           cases.push({
             id: iid,
             files: r.files.map((f) => ({ path: `${iid}/${f.path}`, content: f.content })),
+          });
+        }
+      // Designs shaped like real dashboards, in every interaction mode.
+      for (const name of realWorldFixtureNames)
+        for (const mode of ['presentation', 'events', 'functional'] as const) {
+          const r = generate({
+            document: realWorldFixtures[name]!(),
+            config: { ...config, interactions: { ...config.interactions, mode } },
+          });
+          const rid = `${name}-${mode}--${arch}--${v.suffix}`;
+          cases.push({
+            id: rid,
+            files: r.files.map((f) => ({ path: `${rid}/${f.path}`, content: f.content })),
           });
         }
       for (const name of fixtureNames) {

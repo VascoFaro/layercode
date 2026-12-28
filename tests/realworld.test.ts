@@ -98,7 +98,7 @@ describe('repeated rows with visual variations', () => {
     expect(css).toMatch(
       /&__device-row\.devices__device-row--odd \{\s+background-color: (?:#f1f3f4|var\(--color-f1f3f4\));/,
     );
-    expect(file(r, 'spec')).toContain("toEqual(['', 'odd', '', 'odd'].slice(0, cells.length))");
+    expect(file(r, 'spec')).toContain("const expected: string[] = ['', 'odd', '', 'odd'];");
   });
 
   it('writes the odd-row variable for *ngFor too', () => {
@@ -132,7 +132,9 @@ describe('repeated rows with visual variations', () => {
     expect(css).toMatch(
       /\[data-status="maintenance"\] \{\s+color: (?:#b06000|var\(--color-b06000\));/,
     );
-    expect(file(r, 'spec')).toContain("toEqual(['online', 'offline', 'online', 'maintenance']");
+    expect(file(r, 'spec')).toContain(
+      "const expected: string[] = ['online', 'offline', 'online', 'maintenance'];",
+    );
   });
 
   it('explains a background by a repeated value in the row', () => {

@@ -90,6 +90,14 @@ export class StockManagerComponent implements OnDestroy {
   @Output() readonly dialogRemoveItemDialogConfirmed = new EventEmitter<void>();
   @Output() readonly dialogRemoveItemDialogCancelled = new EventEmitter<void>();
   readonly stockRowsQuery = signal<StockQuery>({ search: '', sortBy: null, sortDirection: 'asc', page: 1, pageSize: 5, filters: { status: '' } });
+  readonly stockRowsStatusOptions = computed<readonly string[]>(() => [...new Set(this.stockRowsSource().map((stockRow) => (stockRow.status ?? '')))].filter((value) => value !== '').sort());
+
+  readonly stockRowsActiveQuery = computed<StockQuery>(() => {
+    const current = this.stockRowsQuery();
+    const status = this.stockRowsStatusOptions().includes(current.filters.status) ? current.filters.status : '';
+    return { ...current, filters: { ...current.filters, status } };
+  });
+
   @Output() readonly stockRowsQueryChange = new EventEmitter<StockQuery>();
 
   @Input() set loading(value: boolean) {
@@ -102,8 +110,8 @@ export class StockManagerComponent implements OnDestroy {
   @Output() readonly stockRowsSelectionChange = new EventEmitter<readonly Stock[]>();
 
   readonly stockRowsMatches = computed<readonly Stock[]>(() => {
-    const term = this.stockRowsQuery().search.trim().toLowerCase();
-    const filters = this.stockRowsQuery().filters;
+    const term = this.stockRowsActiveQuery().search.trim().toLowerCase();
+    const filters = this.stockRowsActiveQuery().filters;
     return this.stockRowsSource().filter(
       (stockRow) =>
         !this.removedStockRows().includes(stockRow) &&
@@ -113,7 +121,7 @@ export class StockManagerComponent implements OnDestroy {
   });
 
   readonly stockRowsSorted = computed<readonly Stock[]>(() => {
-    const { sortBy, sortDirection } = this.stockRowsQuery();
+    const { sortBy, sortDirection } = this.stockRowsActiveQuery();
     const rows = this.stockRowsMatches();
     if (sortBy === null) {
       return rows;
@@ -122,16 +130,16 @@ export class StockManagerComponent implements OnDestroy {
     return [...rows].sort((a, b) => factor * compareValues(a[sortBy], b[sortBy]));
   });
 
-  readonly stockRowsPageCount = computed<number>(() => Math.max(1, Math.ceil((this.stockRowsSorted().length) / this.stockRowsQuery().pageSize)));
+  readonly stockRowsPageCount = computed<number>(() => Math.max(1, Math.ceil((this.stockRowsSorted().length) / this.stockRowsActiveQuery().pageSize)));
 
   readonly stockRowsPage = computed<readonly Stock[]>(() => {
-    const { page, pageSize } = this.stockRowsQuery();
+    const { page, pageSize } = this.stockRowsActiveQuery();
     const start = (Math.min(page, this.stockRowsPageCount()) - 1) * pageSize;
     return this.stockRowsSorted().slice(start, start + pageSize);
   });
 
   updateStockRowsQuery(change: Partial<StockQuery>): void {
-    const next: StockQuery = { ...this.stockRowsQuery(), ...change };
+    const next: StockQuery = { ...this.stockRowsActiveQuery(), ...change };
     this.stockRowsQuery.set(next);
     this.stockRowsQueryChange.emit(next);
     const visible = this.stockRowsMatches();
@@ -147,10 +155,8 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   setStockRowsFilter(change: Partial<StockFilters>): void {
-    this.updateStockRowsQuery({ filters: { ...this.stockRowsQuery().filters, ...change }, page: 1 });
+    this.updateStockRowsQuery({ filters: { ...this.stockRowsActiveQuery().filters, ...change }, page: 1 });
   }
-
-  readonly stockRowsStatusOptions = computed<readonly string[]>(() => [...new Set(this.stockRowsSource().map((stockRow) => (stockRow.status ?? '')))].filter((value) => value !== '').sort());
 
   onStockRowsStatusFilter(event: Event): void {
     this.setStockRowsFilter({ status: controlValue(event) });
@@ -161,13 +167,13 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   sortStockRowsBy(key: StockSortKey): void {
-    const { sortBy, sortDirection } = this.stockRowsQuery();
+    const { sortBy, sortDirection } = this.stockRowsActiveQuery();
     const direction = sortBy === key && sortDirection === 'asc' ? 'desc' : 'asc';
     this.updateStockRowsQuery({ sortBy: key, sortDirection: direction, page: 1 });
   }
 
   stockRowsAriaSort(key: StockSortKey): 'ascending' | 'descending' | 'none' {
-    const { sortBy, sortDirection } = this.stockRowsQuery();
+    const { sortBy, sortDirection } = this.stockRowsActiveQuery();
     if (sortBy !== key) {
       return 'none';
     }
@@ -214,13 +220,13 @@ export class StockManagerComponent implements OnDestroy {
       this.selectedStockRows.set(next);
       this.stockRowsSelectionChange.emit(next);
     }
-    if (this.stockRowsQuery().page > this.stockRowsPageCount()) {
+    if (this.stockRowsActiveQuery().page > this.stockRowsPageCount()) {
       this.updateStockRowsQuery({ page: this.stockRowsPageCount() });
     }
     this.showToast('Item removed.');
   }
 
-  readonly currentStockRowsPage = computed<number>(() => Math.min(this.stockRowsQuery().page, this.stockRowsPageCount()));
+  readonly currentStockRowsPage = computed<number>(() => Math.min(this.stockRowsActiveQuery().page, this.stockRowsPageCount()));
   readonly stockRowsPageLabel = computed<string>(() => 'Page ' + String(this.currentStockRowsPage()) + ' of ' + String(this.stockRowsPageCount()));
   readonly hasPreviousStockRowsPage = computed<boolean>(() => this.currentStockRowsPage() > 1);
   readonly hasNextStockRowsPage = computed<boolean>(() => this.currentStockRowsPage() < this.stockRowsPageCount());
@@ -235,7 +241,7 @@ export class StockManagerComponent implements OnDestroy {
 
   onStockRowsPageSize(event: Event): void {
     const size = Number(controlValue(event));
-    this.updateStockRowsQuery({ pageSize: size > 0 ? size : this.stockRowsQuery().pageSize, page: 1 });
+    this.updateStockRowsQuery({ pageSize: size > 0 ? size : this.stockRowsActiveQuery().pageSize, page: 1 });
   }
 
   readonly hasStockRows = computed<boolean>(() => this.stockRowsPage().length > 0);

@@ -186,6 +186,8 @@ interface Hints {
 const ROW_HEADER_COLUMN = /\b(id|identifier|name|title|key|code|number|no)\b/i;
 /** Roles that only describe how text looks in a cell; inside tables the cell role wins. */
 const TABLE_TEXT_ROLES = new Set<Role>(['status', 'badge', 'label']);
+/** A dropdown placeholder that means "no filter": "All statuses", "Any type". */
+const ALL_CHOICE = /^(all|any|every)\b/i;
 
 /** A colour that changes between otherwise identical rows, and what explains the change. */
 interface PaintVariant {
@@ -242,6 +244,8 @@ export class Builder {
   private readonly repeats: RepeatDef[] = [];
   private readonly variantMaps: VariantMap[] = [];
   private readonly variantChecks: VariantCheck[] = [];
+  /** Dropdowns outside rows, whose options may come from a list column of the same name. */
+  private readonly selects: { node: IRNode; key: string }[] = [];
   private readonly imports = new Map<string, MappingImport>();
   private readonly tokenDefs = new Map<string, TokenDef>();
   private readonly colorUse = new Map<string, number>();
@@ -292,6 +296,7 @@ export class Builder {
       inRepeat: false,
     });
     const rootEl = root && root.type === 'element' ? root : this.emptyRoot();
+    this.fillSelectsFromLists(rootEl);
     if (this.doc.truncatedNodes > 0) {
       this.finding(
         'LC-LIMIT-001',
@@ -1335,6 +1340,44 @@ export class Builder {
     return this.mode === 'component' ? this.read(listName) : listName;
   }
 
+  /**
+   * A dropdown named after a list column ("Select/Status" next to rows with a status) offers
+   * the column's values from the design instead of a lone placeholder.
+   */
+  private fillSelectsFromLists(root: ViewNode): void {
+    const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const { node, key } of this.selects) {
+      const hints = [key, node.name.split('/')[1] ?? ''].map(flat).filter(Boolean);
+      const field = this.repeats
+        .flatMap((r) => r.fields)
+        .find((f) => hints.includes(flat(f.name)) && f.values.some((v) => v.trim() !== ''));
+      const el = field ? findElement(root, node.id) : null;
+      if (!field || !el || el.tag !== 'select') continue;
+      const values = [...new Set(field.values.map((v) => v.trim()).filter(Boolean))].sort((a, b) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      );
+      for (const v of values)
+        el.children.push({
+          type: 'element',
+          tag: 'option',
+          irId: node.id,
+          classes: [],
+          attrs: [{ name: 'value', value: v, kind: 'static' }],
+          children: [{ type: 'text', text: v }],
+          void: false,
+        });
+      const i = this.findings.findIndex((f) => f.rule === 'LC-SEM-004' && f.nodeId === node.id);
+      if (i >= 0) this.findings.splice(i, 1);
+      this.finding(
+        'LC-SEM-006',
+        'info',
+        `The dropdown offers the ${values.length} values of the list column "${field.name}" found in the design.`,
+        node,
+        'Bind the options to your data when the values come from a service.',
+      );
+    }
+  }
+
   // ---- label pairing ----------------------------------------------------------------------
 
   private pairLabels(ordered: IRNode[], hints: Hints): void {
@@ -1460,6 +1503,8 @@ export class Builder {
         this.config.reactiveForms && !hints.inRepeat
           ? []
           : [{ name: 'selected', value: null, kind: 'static' as const }];
+      // "All statuses" is a real choice (no filter), not a prompt to pick something.
+      const allChoice = !!placeholder && ALL_CHOICE.test(placeholder);
       children.push({
         type: 'element',
         tag: 'option',
@@ -1467,12 +1512,13 @@ export class Builder {
         classes: [],
         attrs: [
           { name: 'value', value: '', kind: 'static' },
-          { name: 'disabled', value: null, kind: 'static' },
+          ...(allChoice ? [] : [{ name: 'disabled', value: null, kind: 'static' as const }]),
           ...sel,
         ],
         children: placeholder ? [{ type: 'text', text: placeholder }] : [],
         void: false,
       });
+      if (!hints.inRepeat) this.selects.push({ node, key });
     }
     return {
       type: 'element',

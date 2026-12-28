@@ -501,13 +501,14 @@ export function emitSpec(
       `const cells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(${tsString(`.${v.selector}`, q)}));`,
     );
     L.add(2, 'expect(cells.length).toBeGreaterThan(1);');
-    const expected = `[${v.expected.map((x) => tsString(x, q)).join(', ')}]`;
+    L.add(2, `const expected: string[] = [${v.expected.map((x) => tsString(x, q)).join(', ')}];`);
     L.add(
       2,
       v.kind === 'odd'
-        ? `expect(cells.map((c) => (c.classList.contains(${tsString(v.name, q)}) ? ${tsString('odd', q)} : ${q}${q}))).toEqual(${expected}.slice(0, cells.length));`
-        : `expect(cells.map((c) => c.getAttribute(${tsString(v.name, q)}) ?? ${q}${q})).toEqual(${expected}.slice(0, cells.length));`,
+        ? `const actual = cells.map((c): string => (c.classList.contains(${tsString(v.name, q)}) ? ${tsString('odd', q)} : ${q}${q}));`
+        : `const actual = cells.map((c): string => c.getAttribute(${tsString(v.name, q)}) ?? ${q}${q});`,
     );
+    L.add(2, 'expect(actual).toEqual(expected.slice(0, cells.length));');
     L.add(1, '});');
   }
   if (out.submit) {

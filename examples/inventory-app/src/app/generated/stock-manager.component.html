@@ -6,9 +6,9 @@
       name="anyStatus"
       (change)="onStockRowsStatusFilter($event)"
     >
-      <option value="" [selected]="stockRowsQuery().filters.status === ''">All</option>
+      <option value="" [selected]="stockRowsActiveQuery().filters.status === ''">Any status</option>
       @for (option of stockRowsStatusOptions(); track option) {
-        <option [value]="option" [selected]="stockRowsQuery().filters.status === option">
+        <option [value]="option" [selected]="stockRowsActiveQuery().filters.status === option">
           {{ option }}
         </option>
       }
@@ -20,7 +20,7 @@
       <input
         type="search"
         autocomplete="off"
-        [value]="stockRowsQuery().search"
+        [value]="stockRowsActiveQuery().search"
         (input)="onStockRowsSearch($event)"
       />
     </label>
@@ -119,8 +119,8 @@
     <label class="stock-manager__field">
       <span>Rows per page</span>
       <select (change)="onStockRowsPageSize($event)">
-        <option value="5" [selected]="stockRowsQuery().pageSize === 5">5</option>
-        <option value="10" [selected]="stockRowsQuery().pageSize === 10">10</option>
+        <option value="5" [selected]="stockRowsActiveQuery().pageSize === 5">5</option>
+        <option value="10" [selected]="stockRowsActiveQuery().pageSize === 10">10</option>
       </select>
     </label>
   </nav>
