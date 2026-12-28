@@ -241,17 +241,25 @@ TestBed.createComponent = (type) => {
   return fixture;
 };
 globalThis.afterEach(() => {
+  let styled = 0;
+  let measured = 0;
   for (const fixture of fixtures.splice(0)) {
     const rootEl = fixture.nativeElement.firstElementChild;
     if (!rootEl) continue;
     // Containers carry no stylesheet of their own.
     const def = fixture.componentRef.componentType.ɵcmp;
     if (!def || !def.styles || def.styles.length === 0) continue;
+    styled += 1;
+    // TestBed keeps only the latest fixture in the document; earlier ones of a spec that
+    // creates several (for example to compare instances) cannot be measured.
+    if (!fixture.nativeElement.isConnected) continue;
+    measured += 1;
     if (getComputedStyle(rootEl).boxSizing !== 'border-box') fail('component stylesheet was not applied');
     // A closed native <dialog> is not rendered until it is opened, so it has no box yet.
     const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
     if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) fail('rendered root element has no width');
   }
+  if (styled > 0 && measured === 0) fail('no rendered fixture left in the document to measure');
 });
 `,
   );

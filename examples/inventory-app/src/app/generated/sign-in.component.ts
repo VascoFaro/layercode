@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
+let nextInstanceId = 0;
+
 export interface SignInValue {
   readonly email: string;
   readonly password: string;
@@ -23,6 +25,13 @@ export class SignInComponent {
     password: new FormControl<string>('', { nonNullable: true }),
     rememberMe: new FormControl<boolean>(false, { nonNullable: true }),
   });
+
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    email: 'sign-in-email--' + this.instanceId,
+    password: 'sign-in-password--' + this.instanceId,
+  } as const;
 
   onSubmit(): void {
     this.submitted.emit(this.form.getRawValue());

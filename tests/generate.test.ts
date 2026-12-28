@@ -156,17 +156,27 @@ describe('forms', () => {
     const html = file(gen('login-form'), 'template');
     expect(html).toContain('<form class="login-form" (submit)="onSubmit($event)">');
     expect(html).toContain(
-      '<label class="login-form__label-email" for="login-form-email">Email</label>',
+      '<label class="login-form__label-email" [attr.for]="domIds.email">Email</label>',
     );
+    // Ids are unique per instance: a component rendered twice on a page repeats none of them.
+    const ts = file(gen('login-form'), 'component');
+    expect(ts).toContain('let nextInstanceId = 0;');
+    expect(ts).toContain('private readonly instanceId = String((nextInstanceId += 1));');
+    expect(ts).toContain("email: 'login-form-email--' + this.instanceId,");
+    expect(ts).toContain("password: 'login-form-password--' + this.instanceId,");
     expect(html).toContain('type="email"');
     expect(html).toContain('autocomplete="current-password"');
-    expect(html).toContain('id="login-form-password"');
+    expect(html).toContain('[id]="domIds.password"');
+    expect(html).not.toMatch(/\sid="/);
   });
   it('associates a preceding label with a checkbox and names the control after it', () => {
     const html = file(gen('settings-page'), 'template');
-    expect(html).toContain('for="settings-page-notifications"');
+    expect(html).toContain('[attr.for]="domIds.notifications"');
     expect(html).toContain(
-      '<input type="checkbox" id="settings-page-notifications" name="notifications" />',
+      '<input type="checkbox" [id]="domIds.notifications" name="notifications" />',
+    );
+    expect(file(gen('settings-page'), 'component')).toContain(
+      "notifications: 'settings-page-notifications--' + this.instanceId,",
     );
     expect(html).toContain('name="darkMode"');
   });

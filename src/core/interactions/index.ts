@@ -2,6 +2,7 @@ import type { BuildOutput } from '../build';
 import type { GeneratorConfig } from '../config';
 import type { Names } from '../emit-ts';
 import type { IRDocument } from '../ir';
+import { applyInstanceIds } from './instance-ids';
 import { applyCollection } from './collection';
 import {
   Ctx,
@@ -36,9 +37,10 @@ export interface InteractionResult {
 }
 
 /**
- * Adds optional behaviour to the built view. In presentation mode nothing changes, but the
+ * Adds optional behaviour to the built view. In presentation mode no behaviour is added, but the
  * candidates are still listed so the inspector can offer them. The order matters: elements an
  * earlier step takes over (dialog buttons, menu items, form buttons) are not offered again.
+ * In every mode, element ids are made unique per component instance last.
  */
 export function applyInteractions(
   document: IRDocument,
@@ -92,6 +94,7 @@ export function applyInteractions(
   wireDialogTriggers(ctx, dialogs, bulkFor);
   setupToggles(ctx);
   for (const f of ctx.finalizers) f();
+  applyInstanceIds(ctx);
   return { code: ctx.code, candidates: ctx.candidates };
 }
 

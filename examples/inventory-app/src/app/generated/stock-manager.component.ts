@@ -50,6 +50,8 @@ function controlValue(event: Event): string {
     : '';
 }
 
+let nextInstanceId = 0;
+
 @Component({
   selector: 'app-stock-manager',
   templateUrl: './stock-manager.component.html',
@@ -279,6 +281,12 @@ export class StockManagerComponent implements OnDestroy {
     event.preventDefault();
     this.cancelDialogRemoveItemDialog();
   }
+
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    dialogRemoveItemTitle: 'stock-manager-dialog-remove-item-title--' + this.instanceId,
+  } as const;
 
   ngOnDestroy(): void {
     this.toastTimers.forEach((timer) => clearTimeout(timer));

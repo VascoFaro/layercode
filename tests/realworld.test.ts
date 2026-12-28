@@ -518,3 +518,41 @@ describe('valid HTML structure', () => {
       }
   });
 });
+
+describe('multiple instances on one page', () => {
+  const designs = { ...interactionFixtures, ...realWorldFixtures };
+  it('binds every generated id to a per-instance value and points references at it', () => {
+    let checked = 0;
+    for (const name of Object.keys(designs))
+      for (const mode of ['presentation', 'events', 'functional'] as const) {
+        const r = run(designs[name]!(), config(mode));
+        const html = file(r, 'template');
+        const ts = file(r, 'component');
+        // No fixed id or id reference outside repeated rows.
+        expect(html, `${name} ${mode}`).not.toMatch(
+          /\s(id|for|aria-(labelledby|describedby|controls))="/,
+        );
+        const keys = [...html.matchAll(/="domIds\.(\w+)"/g)].map((m) => m[1] as string);
+        for (const k of keys)
+          expect(ts, `${name} ${mode} ${k}`).toMatch(new RegExp(`\\n\\s+${k}: `));
+        if (keys.length) {
+          checked += 1;
+          expect(ts).toContain('private readonly instanceId = String((nextInstanceId += 1));');
+          expect(ts.match(/let nextInstanceId = 0;/g)).toHaveLength(1);
+          expect(file(r, 'spec')).toContain('should give every instance its own element ids');
+          // Specs find elements by the id prefix, never by the exact id of the first instance.
+          expect(file(r, 'spec'), `${name} ${mode}`).not.toMatch(/['"`]#[a-z][a-z0-9-]*['"`]/);
+        }
+      }
+    expect(checked).toBeGreaterThan(10);
+  });
+
+  it('keeps each id distinct from a longer id that starts with it', () => {
+    const r = run(designs['validated-form']!(), config('functional'));
+    const ts = file(r, 'component');
+    const values = [...ts.matchAll(/: '([a-z0-9-]+)--' \+ this\.instanceId/g)].map((m) => m[1]!);
+    expect(values.length).toBeGreaterThan(1);
+    for (const a of values)
+      for (const b of values) if (a !== b) expect(`${b}--`.startsWith(`${a}--`)).toBe(false);
+  });
+});

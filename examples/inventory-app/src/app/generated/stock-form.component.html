@@ -7,21 +7,21 @@
   <h2 class="stock-form__heading-h2">Add an item</h2>
   <div class="stock-form__fields">
     <div class="stock-form__container">
-      <label class="stock-form__label-name" for="stock-form-name">Name *</label>
+      <label class="stock-form__label-name" [attr.for]="domIds.name">Name *</label>
       <input
         class="stock-form__input-text"
         type="text"
-        id="stock-form-name"
+        [id]="domIds.name"
         placeholder="Item name"
         name="name"
         formControlName="name"
-        aria-describedby="stock-form-name-error"
+        [attr.aria-describedby]="domIds.nameError"
         [attr.aria-invalid]="showFieldError('name')"
         aria-required="true"
       />
       <p
         class="stock-form__error"
-        id="stock-form-name-error"
+        [id]="domIds.nameError"
         aria-live="polite"
         [hidden]="!showFieldError('name')"
       >
@@ -29,20 +29,20 @@
       </p>
     </div>
     <div class="stock-form__container-2">
-      <label class="stock-form__label-quantity" for="stock-form-quantity">Quantity</label>
+      <label class="stock-form__label-quantity" [attr.for]="domIds.quantity">Quantity</label>
       <input
         class="stock-form__input-number"
         type="number"
-        id="stock-form-quantity"
+        [id]="domIds.quantity"
         placeholder="0"
         name="quantity"
         formControlName="quantity"
-        aria-describedby="stock-form-quantity-error"
+        [attr.aria-describedby]="domIds.quantityError"
         [attr.aria-invalid]="showFieldError('quantity')"
       />
       <p
         class="stock-form__error"
-        id="stock-form-quantity-error"
+        [id]="domIds.quantityError"
         aria-live="polite"
         [hidden]="!showFieldError('quantity')"
       >

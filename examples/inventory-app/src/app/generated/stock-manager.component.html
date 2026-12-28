@@ -130,13 +130,11 @@
   <p class="stock-manager__state-3" role="status" [hidden]="!loadingState()">Loading…</p>
   <dialog
     class="stock-manager__dialog-remove-item"
-    aria-labelledby="stock-manager-dialog-remove-item-title"
+    [attr.aria-labelledby]="domIds.dialogRemoveItemTitle"
     #dialogRemoveItemDialog
     (cancel)="onDialogRemoveItemDialogCancel($event)"
   >
-    <h2 class="stock-manager__heading-h2" id="stock-manager-dialog-remove-item-title">
-      Remove this item?
-    </h2>
+    <h2 class="stock-manager__heading-h2" [id]="domIds.dialogRemoveItemTitle">Remove this item?</h2>
     <p class="stock-manager__body">The item is removed from the list.</p>
     <div class="stock-manager__actions-2">
       <button

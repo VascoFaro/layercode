@@ -204,7 +204,7 @@ try {
 
   await page.click('a:has-text("Form")');
   await page.waitForSelector('app-sign-in form');
-  await page.fill('#sign-in-email', 'user@example.com');
+  await page.fill('[id^="sign-in-email--"]', 'user@example.com');
   await page.check('input[name=rememberMe]');
   await page.click('app-sign-in button[type=submit]');
   await expectSoon(
