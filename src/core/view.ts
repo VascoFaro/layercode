@@ -39,6 +39,8 @@ export interface ViewRepeat {
   track: string;
   /** Name of the tracking method used by `*ngFor`; absent when tracking by index. */
   trackFn?: string;
+  /** Template variable that is true on odd rows, for alternating row styles. */
+  oddVar?: string;
   children: ViewNode[];
 }
 

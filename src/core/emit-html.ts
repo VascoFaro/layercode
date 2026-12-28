@@ -48,7 +48,7 @@ export function isSafeExpression(expr: string, locals: ReadonlySet<string> = new
   return true;
 }
 const EXPR =
-  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\((?:[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)?\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?(?:; trackBy: [A-Za-z_$][\w$]*)?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
+  /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*|\(\))*(?:\.emit\((?:[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*)?\))?$|^(?:true|false|-?\d+(?:\.\d+)?)$|^let [A-Za-z_$][\w$]* of [A-Za-z_$][\w$]*(?:\(\))?(?:; let [a-z][A-Za-z0-9]* = odd)?(?:; trackBy: [A-Za-z_$][\w$]*)?$|^[A-Za-z_$][\w$]*\(\$event\)$/;
 
 const INTERP = /^[A-Za-z_$][\w$]*(?:\(\))?(?:\??\.[A-Za-z_$][\w$]*)*$/;
 function checkInterp(expr: string, locals: ReadonlySet<string> = new Set()): string {
@@ -128,28 +128,30 @@ class HtmlWriter {
   private repeat(n: Extract<ViewNode, { type: 'repeat' }>, depth: number): void {
     if (
       !/^[a-z][A-Za-z0-9]*$/.test(n.itemVar) ||
+      (n.oddVar !== undefined && !/^[a-z][A-Za-z0-9]*$/.test(n.oddVar)) ||
       !isSafeExpression(n.listExpr, this.locals) ||
       // The loop variable is a template local, whatever its name.
       !isSafeExpression(n.track, new Set([...this.locals, n.itemVar]))
     )
       throw new Error(`Unsafe repeat: ${n.itemVar} of ${n.listExpr}`);
-    const added = !this.locals.has(n.itemVar);
-    this.locals.add(n.itemVar);
+    const locals = [n.itemVar, ...(n.oddVar ? [n.oddVar] : [])].filter((v) => !this.locals.has(v));
+    locals.forEach((v) => this.locals.add(v));
     this.repeatBody(n, depth);
-    if (added) this.locals.delete(n.itemVar);
+    locals.forEach((v) => this.locals.delete(v));
   }
 
   private repeatBody(n: Extract<ViewNode, { type: 'repeat' }>, depth: number): void {
     const pad = this.unit.repeat(depth);
     if (this.flow === 'blocks') {
-      this.lines.push(`${pad}@for (${n.itemVar} of ${n.listExpr}; track ${n.track}) {`);
+      const odd = n.oddVar ? `; let ${n.oddVar} = $odd` : '';
+      this.lines.push(`${pad}@for (${n.itemVar} of ${n.listExpr}; track ${n.track}${odd}) {`);
       n.children.forEach((c) => this.node(c, depth + 1));
       this.lines.push(`${pad}}`);
       return;
     }
     const attr: ViewAttr = {
       name: '*ngFor',
-      value: `let ${n.itemVar} of ${n.listExpr}${n.trackFn ? `; trackBy: ${n.trackFn}` : ''}`,
+      value: `let ${n.itemVar} of ${n.listExpr}${n.oddVar ? `; let ${n.oddVar} = odd` : ''}${n.trackFn ? `; trackBy: ${n.trackFn}` : ''}`,
       kind: 'binding',
     };
     n.children.forEach((c, i) => this.node(c, depth, i === 0 ? [attr] : []));

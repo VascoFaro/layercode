@@ -233,6 +233,18 @@ export function emitComponent(
     const tail = r.asInput && signals ? ']);' : '];';
     members.push([head, ...rows, tail]);
   }
+  for (const v of out.variantMaps) {
+    members.push([
+      `private readonly ${v.map} = new Map<string, string>([`,
+      ...v.entries.map(([value, tone]) => `${u}[${tsString(value, q)}, ${tsString(tone, q)}],`),
+      ']);',
+    ]);
+    members.push([
+      `${v.method}(value: string | number | boolean | null | undefined): string | null {`,
+      `${u}return this.${v.map}.get(String(value ?? ${q}${q})) ?? null;`,
+      '}',
+    ]);
+  }
   for (const o of out.outputs) {
     members.push([
       signals
@@ -377,6 +389,10 @@ function validSample(validators: string[]): string {
   return 'a'.repeat(Math.max(1, minLength));
 }
 
+function humanList(listName: string): string {
+  return listName.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
+}
+
 export function emitSpec(
   out: BuildOutput,
   names: Names,
@@ -471,6 +487,27 @@ export function emitSpec(
           : `component.${rowList.listName}`;
       L.add(2, `expect(received).toEqual([${list}[0] as ${rowList.itemType}]);`);
     } else L.add(2, 'expect(count).toBe(1);');
+    L.add(1, '});');
+  }
+  for (const v of out.variantChecks) {
+    // Rows keep the colours of the design: odd rows and value variants (for example a status).
+    L.add(0);
+    L.add(
+      1,
+      `it(${tsString(v.kind === 'odd' ? `should mark odd ${humanList(v.listName)} for the alternate style` : `should style ${humanList(v.listName)} by ${v.name.slice(5).replace(/-/g, ' ')}`, q)}, () => {`,
+    );
+    L.add(
+      2,
+      `const cells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(${tsString(`.${v.selector}`, q)}));`,
+    );
+    L.add(2, 'expect(cells.length).toBeGreaterThan(1);');
+    const expected = `[${v.expected.map((x) => tsString(x, q)).join(', ')}]`;
+    L.add(
+      2,
+      v.kind === 'odd'
+        ? `expect(cells.map((c) => (c.classList.contains(${tsString(v.name, q)}) ? ${tsString('odd', q)} : ${q}${q}))).toEqual(${expected}.slice(0, cells.length));`
+        : `expect(cells.map((c) => c.getAttribute(${tsString(v.name, q)}) ?? ${q}${q})).toEqual(${expected}.slice(0, cells.length));`,
+    );
     L.add(1, '});');
   }
   if (out.submit) {

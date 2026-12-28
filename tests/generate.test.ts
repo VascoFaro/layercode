@@ -176,7 +176,8 @@ describe('forms', () => {
     const html = file(r, 'template');
     expect(ts).toContain('@Output() readonly removeRequested = new EventEmitter<InventoryRow>();');
     expect(html).toContain('(click)="removeRequested.emit(inventoryRow)"');
-    expect(html).toContain('track $index');
+    // A unique identifier column is a stable key, even without a configured "trackBy".
+    expect(html).toContain('track inventoryRow.id');
     // The constant action label is template text, not row data.
     expect(ts).not.toMatch(/label:/);
     expect(html).toContain('Remove');
