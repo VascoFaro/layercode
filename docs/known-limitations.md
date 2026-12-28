@@ -26,7 +26,10 @@ The verification status of each claim is in `docs/validation-results.md`.
 ## Acceptable
 
 - Interactions, functional mode: sample dropdown options and sample rows are placeholders (reported as `LC-INT-005`); removed rows are hidden locally and the typed output tells your code which row to delete.
-- Interactions: element ids used for `aria-controls` / `aria-labelledby` are fixed per component, so two instances on one page repeat them (as presentation output already did). Radio groups are unique per instance.
+- Interactions: dialogs are matched to buttons by English verbs and object words. Other languages rely on explicit associations (the same layer variant, for example `Button/Remove device` and `Dialog/Remove device`) or on toggles; ties are reported (`LC-INT-008`), never guessed.
+- Repeated rows: only colour differences (fill, text colour, stroke colour) are explained, by parity or by one text field. Rows that also differ in font, size or structure stay separate elements with `LC-REPEAT-003`.
+- Fluid layout: items shrink and wrap with plain CSS (no breakpoints). Absolutely positioned layers keep their coordinates and can still overflow a narrow screen; a grid layout keeps its tracks. Verified on a 360px viewport for the real-world fixtures only.
+- Windows: the unit, snapshot, build and dist checks run on Windows in CI. The Angular compatibility harness, the browser tests, the example app check, the release and the Penpot acceptance run are verified on Linux only.
 - Interactions: validation is generated only with Reactive Forms; with Reactive Forms off it is listed as unavailable.
 
 - Settings are not persisted, because that would need an extra storage permission. Teams share them with Settings → Export/Import or Copy settings.

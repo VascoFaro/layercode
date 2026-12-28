@@ -17,4 +17,11 @@
 - **Generated code does not compile in your project:** check the mappings (selectors, imports) and the Angular major selected in settings. See `docs/angular-compatibility.md`.
 - **Live updates are slow or missing:** they depend on Penpot events. Use the refresh action, and check that live updates are not paused.
 - **The Penpot frontend container exits on an offline network** with "host not found in upstream": see "Penpot without Internet access" in `docs/offline-verification.md`.
+- **A button opens the wrong dialog, or none:** dialogs are matched by intent (verb and object) and by explicit association (the same layer variant: `Button/Remove device` and `Dialog/Remove device`). Rename the layers, or switch the pairing in the Interactions tab. `LC-INT-008` names ties; `LC-INT-007` names dialogs nothing opens. See `docs/interactions.md`.
+- **Rows were not turned into a list (`LC-REPEAT-003`):** the rows differ in something other than colour (font, size, children). Make them instances of one component, or align the differing property.
+- **Working on Windows:**
+  - Use Node.js 22.13+, 24 or 26+; `npm ci` refuses older versions (`engine-strict`).
+  - A checkout made before `.gitattributes` existed can still hold CRLF files, and then snapshot and licence tests fail. Clone again, or commit or stash your work and run `git rm -r -q --cached .` followed by `git reset --hard` to check every file out with LF.
+  - No `zip`, `unzip` or shell tools are needed: archives are written and checked with Node.
+  - The unit, snapshot, build and dist checks run on Windows in CI. The Angular compatibility harness, browser tests and Penpot acceptance are verified on Linux only.
 - **Anything else:** open the Diagnostics tab, run the self-test and copy the report. It contains no design content.

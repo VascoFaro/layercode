@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+Real-world generator improvements, found by testing a self-hosted Penpot design with a strict Angular project on Windows. The public configuration schema and the supported Angular versions are unchanged.
+
+**Dialogs and actions**
+
+- Dialogs are matched to buttons by intent: the verb (add, create, edit, remove, delete, archive, confirm, cancel, reset, …) and the object (`device`, `user`, …) of the button, and of the dialog's name, title and confirm button. `Button/Add device` no longer opens `Dialog/Remove device`. Explicit associations still win: a button and a dialog with the same layer variant (`Button/Remove device` and `Dialog/Remove device`), or a toggle in `interactions.toggles`.
+- Two dialogs that fit a button equally well are not chosen between: `LC-INT-008` reports the tie. A dialog no button opens is reported as `LC-INT-007`.
+- Destructive actions (remove, delete, archive) only run after confirmation: the click records the pending action and opens the dialog; confirm runs it and emits; cancel drops it. Generated specs check both paths and that unrelated buttons never open the dialog.
+- A toolbar "Remove" next to a selectable list removes the selected rows after confirmation and emits them as a typed `readonly T[]` event.
+
+**Repeated rows**
+
+- Rows that differ only in colour (alternating backgrounds, status colours, component variants such as `Row/Even` and `Row/Odd`, text widths that follow their content) become one typed model with `@for` (or `*ngFor`). Alternation becomes an `--odd` class bound to `$odd`; colours that follow a field value become `data-<field>` attributes with a typed lookup and one rule per value. Rows whose differences cannot be explained stay separate elements and are reported (`LC-REPEAT-003`).
+- A unique `id` or `…Id` column is used as the `track` expression when `trackBy` is empty.
+
+**Collections and filters**
+
+- Reset clears the search and every filter; the design's own reset button is wired instead of adding a second one.
+- An "All …" option is a selectable choice, not a disabled placeholder; its text comes from the design.
+- A filter value that is no longer among the options is ignored by the query.
+- Status and category options come from the values in the list (presentation: static options, `LC-SEM-006`; functional: computed options).
+
+**Accessibility**
+
+- Table context wins over names: cells of a table get `columnheader`, `rowheader` (an identifier or name column) and `cell`; a "Status" column is not a live region.
+- Element ids are unique per component instance (`<id>--<n>`), and `for`/`aria-*` references follow them; a spec renders two instances and checks they share no id.
+- A "Body" board with blocks inside is a `<div>`, not a `<p>` (Angular rejected the closing tag).
+
+**Responsive output**
+
+- With `responsive: "fluid"`: fixed widths become `width: 100%` with the design width as `max-width`; wide items in a row may shrink; toolbars and sections wrap; container heights become `min-height`; text wraps long values; images keep their aspect ratio; tables scroll horizontally and keep their column widths; dialogs stay within the screen and scroll. `responsive: "fixed"` is unchanged.
+
+**Windows and tooling**
+
+- `.gitattributes` checks text files out with LF everywhere.
+- Archives are verified with an independent reader built on Node's zlib (`scripts/zip-archive.mjs`) instead of `unzip`, and the release builds them with a deterministic writer instead of `zip`. Scripts start npm and package commands through Node, so they need no `.cmd` shims.
+- `engines` states the Node versions the toolchain supports (22.13+, 24, 26+), enforced by `engine-strict`; CI adds a Windows job.
+
+**Tests**
+
+- Seven real-world designs (`tests/realworld-fixtures.ts`): equipment dashboard, CRUD with separate add/edit/remove dialogs, searchable orders table, validated form, nested layout, status panel, long values and unusual names. Each is compiled, unit-tested and rendered under a strict CSP in every interaction mode, and with the fluid layout on a 360px screen.
+- The test-only Penpot helper builds the equipment dashboard natively, and the Penpot end-to-end run checks the generated rows, roles and dialog wiring.
+
 ## 1.0.0 — not published
 
 Technical release, licensed under the MIT License. Organisational approval and site acceptance are separate decisions (`docs/validation-results.md`).
