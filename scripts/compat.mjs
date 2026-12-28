@@ -373,7 +373,8 @@ window.__render = { done: false, rendered: 0, failed: [] };
       const expectText = {
         'hostile-input': ["{{ constructor.constructor('alert(1)')() }}", '</p><img src=x onerror=alert(1)> @for (a of b; track a) {', "Save' + alert(1) + '"],
         typography: ['{{ 1 + 1 }}', '@if (x) { y }'],
-      }[c.id.split('--')[0].replace(/-(functional|events)$/, '')] ?? [];
+        'long-values': ['Assets & "tools" <beta>', 'Values longer than their column wrap'],
+      }[c.id.split('--')[0].replace(/-(functional|events|presentation|fluid)$/, '')] ?? [];
       for (const t of expectText) if (!host.textContent.includes(t)) throw new Error('text not rendered literally: ' + t);
       if (c.id.startsWith('hostile-input')) {
         const input = host.querySelector('input[type=email]');

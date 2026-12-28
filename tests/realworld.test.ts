@@ -645,3 +645,31 @@ describe('responsive output', () => {
     );
   });
 });
+
+describe('long values and unusual names', () => {
+  it('generates safe names and literal text from unusual layer names and values', () => {
+    for (const mode of ['presentation', 'events', 'functional'] as const) {
+      const r = run(realWorldFixtures['long-values']!(), config(mode));
+      const ts = file(r, 'component');
+      const html = file(r, 'template');
+      expect(ts).toContain('export class ResumeAssetsV22026Component');
+      expect(ts).toMatch(/readonly classValue: string;/);
+      expect(ts).toMatch(/readonly constructorValue: string;/);
+      expect(ts).not.toMatch(/readonly (class|constructor): /);
+      expect(ts).toContain("'SN-0000000000000000000000000000000000001'");
+      expect(ts).toContain("'O\\'Brien & Sons'");
+      expect(html).toContain('Assets &amp; &quot;tools&quot; &lt;beta&gt;');
+      expect(html).not.toContain('<beta>');
+    }
+  });
+
+  it('opens the delete confirmation from "Delete asset" only, never from "Add asset"', () => {
+    const r = run(realWorldFixtures['long-values']!(), config('functional'));
+    const html = file(r, 'template');
+    expect(html).toMatch(/\(click\)="addAssetClicked\.emit\(\)"/);
+    expect(html).toMatch(/\(click\)="onDeleteAssetClicked\(\)"/);
+    expect(file(r, 'component')).toMatch(
+      /onDeleteAssetClicked\(\): void \{\n\s+this\.pending\w+\.set\('deleteAssetClicked'\);/,
+    );
+  });
+});

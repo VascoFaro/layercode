@@ -480,6 +480,94 @@ function statusPanel(): IRDocument {
   );
 }
 
+/**
+ * Long values and unusual names: a non-ASCII screen name, columns named after reserved
+ * words, an unbroken 40-character serial number, long text, a layer name starting with a
+ * digit and quotes in labels. Nothing here may break compilation, escaping or the layout.
+ */
+function longValues(): IRDocument {
+  resetIds();
+  const columns: [string, number][] = [
+    ['Serial number', 180],
+    ['class', 220],
+    ['constructor', 160],
+    ['Status', 160],
+  ];
+  const assets: [string, string, string, string][] = [
+    [
+      'SN-0000000000000000000000000000000000001',
+      'Ångström sensor – très long nom',
+      'Team "North"',
+      'Active',
+    ],
+    ['SN-2', 'A', "O'Brien & Sons", 'Awaiting calibration by the external vendor'],
+    ['SN-3', 'Temperature probe for the cold storage room on level minus two', '—', 'Active'],
+  ];
+  const assetRow = (values: string[], i: number) =>
+    node(
+      'Asset row',
+      'board',
+      {
+        w: 720,
+        h: 44,
+        fill: i % 2 ? '#f8f9fa' : '#ffffff',
+        layout: flex({ alignItems: 'center' }),
+      },
+      columns.map(([col, w], c) =>
+        cell(
+          col,
+          values[c] as string,
+          w,
+          col === 'Status' && c === 3 && values[c] !== 'Active' ? '#b06000' : undefined,
+        ),
+      ),
+    );
+  return doc(
+    node(
+      'Résumé — Assets (v2) / 2026',
+      'board',
+      {
+        w: 760,
+        h: 560,
+        fill: '#ffffff',
+        layout: flex({ direction: 'column', rowGap: 16, padding: pad(20) }),
+      },
+      [
+        hbox('Header', 720, 40, [
+          label('Heading/H1', 'Assets & "tools" <beta>', '#1a1a1a', 24),
+          button('Button/Add asset', 'Add asset', true),
+          button('Button/Delete asset', 'Delete asset'),
+        ]),
+        label(
+          '2nd line',
+          'Values longer than their column wrap instead of overflowing.',
+          '#5f6368',
+        ),
+        node(
+          'Table/Assets',
+          'board',
+          { w: 720, h: 180, strokes: stroke, layout: flex({ direction: 'column' }) },
+          [
+            node(
+              'Row/Header',
+              'board',
+              { w: 720, h: 44, fill: '#f1f3f4', layout: flex({ alignItems: 'center' }) },
+              columns.map(([col, w]) => cell(`${col} head`, col, w)),
+            ),
+            ...assets.map(assetRow),
+          ],
+        ),
+        dialog(
+          'Dialog/Delete asset',
+          'Delete asset?',
+          [label('Message', 'The asset is deleted permanently.')],
+          'Delete',
+        ),
+      ],
+    ),
+  );
+}
+
 export const realWorldFixtures: Record<string, () => IRDocument> = {
   'equipment-dashboard': equipmentDashboard,
   'crud-interface': crudInterface,
@@ -487,6 +575,7 @@ export const realWorldFixtures: Record<string, () => IRDocument> = {
   'validated-form': validatedForm,
   'nested-layout': nestedLayout,
   'status-panel': statusPanel,
+  'long-values': longValues,
 };
 
 export const realWorldFixtureNames = Object.keys(realWorldFixtures);
