@@ -1,0 +1,311 @@
+{
+  "version": "1.0.0",
+  "commit": "d486d3bcfbfcb86ebcbd86bfbf1a68b424528a49+uncommitted-changes",
+  "date": "2026-12-28T12:41:42.230Z",
+  "environment": "local machine, Penpot on localhost",
+  "penpot": "http://localhost:9001",
+  "pluginHost": "http://localhost:4400",
+  "browser": "159.0.8154.112",
+  "penpotVersion": "2.20.0",
+  "passed": 40,
+  "failed": 0,
+  "results": [
+    {
+      "name": "login and create a file",
+      "status": "pass",
+      "ms": 15451,
+      "detail": ""
+    },
+    {
+      "name": "install the helper and LayerCode from manifest URLs (first installation)",
+      "status": "pass",
+      "ms": 6856,
+      "detail": "'LAYERCODE' PLUGIN WANTS ACCESS TO: Read the content of files that users have access to. Please note that this plugin is created by an external party, so ensure you trust it before granting access. Your data privacy and security are important to us. If you have any concerns, please contact support. "
+    },
+    {
+      "name": "build the synthetic design (flex, grid, component, image, token)",
+      "status": "pass",
+      "ms": 9615,
+      "detail": "built, grid built, component built, image built, token applied, realworld built"
+    },
+    {
+      "name": "open LayerCode (window, icon, first launch)",
+      "status": "pass",
+      "ms": 3407,
+      "detail": ""
+    },
+    {
+      "name": "selecting a board generates Angular source",
+      "status": "pass",
+      "ms": 532,
+      "detail": "5 files · 0 issues"
+    },
+    {
+      "name": "flex layout becomes CSS flexbox",
+      "status": "pass",
+      "ms": 308,
+      "detail": ""
+    },
+    {
+      "name": "repeated rows become a list",
+      "status": "pass",
+      "ms": 512,
+      "detail": ""
+    },
+    {
+      "name": "Interactions tab: functional mode makes the list searchable and paged",
+      "status": "pass",
+      "ms": 955,
+      "detail": ""
+    },
+    {
+      "name": "real-world dashboard: equipment rows become a typed list in a table",
+      "status": "pass",
+      "ms": 719,
+      "detail": "typed rows, alternating rows and status colours, table roles"
+    },
+    {
+      "name": "real-world dashboard: \"Add device\" never opens \"Remove device\"",
+      "status": "pass",
+      "ms": 582,
+      "detail": "add emits its own event; remove asks for confirmation"
+    },
+    {
+      "name": "grid layout becomes CSS grid",
+      "status": "pass",
+      "ms": 597,
+      "detail": "grid-template-columns: 1fr 1fr"
+    },
+    {
+      "name": "component instance generates code",
+      "status": "pass",
+      "ms": 362,
+      "detail": "5 files · 1 issue"
+    },
+    {
+      "name": "applied colour token is named in the styles",
+      "status": "pass",
+      "ms": 501,
+      "detail": "3  --token-brand-primary: #1a73e8;"
+    },
+    {
+      "name": "image fill is reported, not exported",
+      "status": "pass",
+      "ms": 528,
+      "detail": "5 files · 0 issues; finding mentions the image"
+    },
+    {
+      "name": "nested selection (child layer)",
+      "status": "pass",
+      "ms": 687,
+      "detail": "Selection (+2 more)"
+    },
+    {
+      "name": "live update after a text change (edited in the Penpot UI)",
+      "status": "pass",
+      "ms": 3357,
+      "detail": ""
+    },
+    {
+      "name": "live update after a size change (edited in the Penpot UI)",
+      "status": "pass",
+      "ms": 861,
+      "detail": ""
+    },
+    {
+      "name": "copy the current file and all files",
+      "status": "pass",
+      "ms": 155,
+      "detail": "clipboard matches the shown file; copy all holds 5 files"
+    },
+    {
+      "name": "individual download and ZIP export",
+      "status": "pass",
+      "ms": 252,
+      "detail": "login-form.component.html and login-form.zip; open pages afterwards: 3"
+    },
+    {
+      "name": "adding and opening another page clears the selection",
+      "status": "pass",
+      "ms": 5241,
+      "detail": ""
+    },
+    {
+      "name": "plugin lifecycle: 50 open and close cycles",
+      "status": "pass",
+      "ms": 98327,
+      "detail": "heap 197.8 -> 198.7 MiB; no plugin frames left"
+    },
+    {
+      "name": "after the cycles: one fresh instance, one update per change, no stale result",
+      "status": "pass",
+      "ms": 4300,
+      "detail": "1 update(s) for one selection change"
+    },
+    {
+      "name": "switching to another file shows no stale result",
+      "status": "pass",
+      "ms": 17873,
+      "detail": ""
+    },
+    {
+      "name": "browser refresh keeps the plugin installed and working",
+      "status": "pass",
+      "ms": 8806,
+      "detail": ""
+    },
+    {
+      "name": "no requests left the internal hosts",
+      "status": "pass",
+      "ms": 0,
+      "detail": "none"
+    },
+    {
+      "name": "multi-user: second account installs and both generate at the same time",
+      "status": "pass",
+      "ms": 36419,
+      "detail": "user A: Inventory list, user B: Login form"
+    },
+    {
+      "name": "pop-up blocker on, new windows blocked: new browser, login, reopen the existing document",
+      "status": "pass",
+      "ms": 13321,
+      "detail": ""
+    },
+    {
+      "name": "pop-up blocker on, new windows blocked: open LayerCode and generate",
+      "status": "pass",
+      "ms": 2254,
+      "detail": ""
+    },
+    {
+      "name": "pop-up blocker on, new windows blocked: download fallback note shown; copying still works",
+      "status": "pass",
+      "ms": 3270,
+      "detail": "downloads that still arrived: 2; help shown: \"A download window was opened briefly. If no file was saved, this brows…\"; copy all complete"
+    },
+    {
+      "name": "pop-up blocker on, new windows blocked: no requests left the internal hosts",
+      "status": "pass",
+      "ms": 0,
+      "detail": "none"
+    },
+    {
+      "name": "browser-level offline: new browser, login, reopen the existing document",
+      "status": "pass",
+      "ms": 13191,
+      "detail": ""
+    },
+    {
+      "name": "browser-level offline: remove and reinstall LayerCode",
+      "status": "pass",
+      "ms": 4229,
+      "detail": "already installed"
+    },
+    {
+      "name": "browser-level offline: open LayerCode and generate",
+      "status": "pass",
+      "ms": 2198,
+      "detail": ""
+    },
+    {
+      "name": "browser-level offline: copy and ZIP export",
+      "status": "pass",
+      "ms": 143,
+      "detail": ""
+    },
+    {
+      "name": "browser-level offline: no requests left the internal hosts",
+      "status": "pass",
+      "ms": 0,
+      "detail": "none"
+    },
+    {
+      "name": "Penpot server restart",
+      "status": "pass",
+      "ms": 22415,
+      "detail": ""
+    },
+    {
+      "name": "after Penpot restart: new browser, login, reopen the existing document",
+      "status": "pass",
+      "ms": 13196,
+      "detail": ""
+    },
+    {
+      "name": "after Penpot restart: open LayerCode and generate",
+      "status": "pass",
+      "ms": 2239,
+      "detail": ""
+    },
+    {
+      "name": "after Penpot restart: copy and ZIP export",
+      "status": "pass",
+      "ms": 174,
+      "detail": ""
+    },
+    {
+      "name": "after Penpot restart: no requests left the internal hosts",
+      "status": "pass",
+      "ms": 0,
+      "detail": "none"
+    }
+  ],
+  "observations": {
+    "permissionPrompt": "'LAYERCODE' PLUGIN WANTS ACCESS TO: Read the content of files that users have access to. Please note that this plugin is created by an external party, so ensure you trust it before granting access. Your data privacy and security are important to us. If you have any concerns, please contact support. ",
+    "iframeAttributes": [
+      "http://localhost:4400/ui.html?__penpot_plugin_resource_cache_bust=2.20.0-1796824323#/?theme=light | sandbox=allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation allow-same-origin | allow="
+    ],
+    "lifecycle": {
+      "cycles": 50,
+      "heapBefore": 207423480,
+      "heapAfter": 208333024,
+      "pluginFramesAfterClose": 0
+    },
+    "secondFile": "67a086cb-860a-8124-8009-2a6fa06c34c1",
+    "externalRequests": [],
+    "pluginHostRequests": [
+      "http://localhost:4400/icon.png",
+      "http://localhost:4400/icon.svg",
+      "http://localhost:4400/manifest.json",
+      "http://localhost:4400/plugin.js",
+      "http://localhost:4400/ui.css",
+      "http://localhost:4400/ui.html",
+      "http://localhost:4400/ui.js"
+    ],
+    "pageErrors": [],
+    "pop-up blocker on, new windows blocked: externalRequests": [],
+    "pop-up blocker on, new windows blocked: pluginHostRequests": [
+      "http://localhost:4400/icon.png",
+      "http://localhost:4400/icon.svg",
+      "http://localhost:4400/manifest.json",
+      "http://localhost:4400/plugin.js",
+      "http://localhost:4400/ui.css",
+      "http://localhost:4400/ui.html",
+      "http://localhost:4400/ui.js"
+    ],
+    "pop-up blocker on, new windows blocked: pageErrors": [],
+    "browser-level offline: externalRequests": [],
+    "browser-level offline: pluginHostRequests": [
+      "http://localhost:4400/icon.png",
+      "http://localhost:4400/icon.svg",
+      "http://localhost:4400/manifest.json",
+      "http://localhost:4400/plugin.js",
+      "http://localhost:4400/ui.css",
+      "http://localhost:4400/ui.html",
+      "http://localhost:4400/ui.js"
+    ],
+    "browser-level offline: pageErrors": [],
+    "after Penpot restart: externalRequests": [],
+    "after Penpot restart: pluginHostRequests": [
+      "http://localhost:4400/icon.png",
+      "http://localhost:4400/icon.svg",
+      "http://localhost:4400/manifest.json",
+      "http://localhost:4400/plugin.js",
+      "http://localhost:4400/ui.css",
+      "http://localhost:4400/ui.html",
+      "http://localhost:4400/ui.js"
+    ],
+    "after Penpot restart: pageErrors": []
+  }
+}
