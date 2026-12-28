@@ -253,6 +253,19 @@ describe('table semantics', () => {
     expect(html.match(/role="rowheader"/g)).toHaveLength(1);
   });
 
+  it('finds the row header by position, whatever the layer order (Penpot lists stacking order)', () => {
+    const design = realWorldFixtures['equipment-dashboard']!();
+    const reverse = (n: IRNode): void => {
+      n.children.reverse();
+      n.children.forEach(reverse);
+    };
+    reverse(design.root);
+    const html = file(run(design), 'template');
+    expect(html).toMatch(/class="equipment-dashboard__device-id" role="rowheader"/);
+    expect(html.match(/role="rowheader"/g)).toHaveLength(1);
+    expect(html).toMatch(/@for \(deviceRow of deviceRows; track deviceRow\.deviceId/);
+  });
+
   it('keeps status roles outside tables', () => {
     resetIds();
     const r = run(

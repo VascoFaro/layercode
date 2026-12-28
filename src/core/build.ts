@@ -931,7 +931,16 @@ export class Builder {
       return h;
     };
     const header = role === 'table' ? ordered.find((c) => /header|head/i.test(c.name)) : undefined;
-    const firstHeaderCell = header?.children.find((c) => !c.hidden);
+    // The visually first header cell: Penpot lists children in stacking order, not left to right.
+    const firstHeaderCell = header?.children
+      .filter((c) => !c.hidden)
+      .reduce<IRNode | undefined>(
+        (best, c) =>
+          !best || c.box.x < best.box.x || (c.box.x === best.box.x && c.box.y < best.box.y)
+            ? c
+            : best,
+        undefined,
+      );
     const rowHeader =
       firstHeaderCell !== undefined && ROW_HEADER_COLUMN.test(firstText(firstHeaderCell) ?? '');
     this.pairLabels(ordered, hints);
