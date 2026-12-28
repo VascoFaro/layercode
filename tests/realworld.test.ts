@@ -4,6 +4,7 @@ import { generate, type GenerationResult } from '../src/core/generate';
 import type { IRDocument, IRNode } from '../src/core/ir';
 import { doc, flex, node, pad, resetIds, text } from './builders';
 import { boundConfig } from './bound';
+import { interactionFixtures } from './interaction-fixtures';
 import { realWorldFixtures } from './realworld-fixtures';
 
 type Mode = GeneratorConfig['interactions']['mode'];
@@ -262,5 +263,258 @@ describe('table semantics', () => {
       ),
     );
     expect(file(r, 'template')).toContain('role="status"');
+  });
+});
+
+describe('intent of actions and dialogs', () => {
+  it('reads the verb and the objects of a label', async () => {
+    const { intentOf, matchScore, dialogIntent } = await import('../src/core/interactions/intent');
+    expect(intentOf('Add device')).toEqual({ verb: 'create', objects: new Set(['device']) });
+    expect(intentOf('Delete selected devices').verb).toBe('remove');
+    expect(intentOf('constructor toString').verb).toBeNull();
+    const removeDialog = dialogIntent('Remove device', 'Remove device?', 'Remove');
+    expect(matchScore(intentOf('Add device'), removeDialog)).toBe(0);
+    expect(matchScore(intentOf('Remove device'), removeDialog)).toBe(2);
+    expect(matchScore(intentOf('Delete'), removeDialog)).toBe(1);
+    expect(matchScore(intentOf('Remove user'), removeDialog)).toBe(0);
+    expect(matchScore(intentOf('Devices'), removeDialog)).toBe(0);
+    expect(matchScore(intentOf('Cancel'), dialogIntent('Cancel order', 'Cancel?', 'Yes'))).toBe(0);
+    expect(matchScore(intentOf('Anything'), removeDialog, true)).toBe(3);
+  });
+});
+
+/** Toolbar buttons and dialogs without any list. */
+function actionsDesign(buttons: string[], dialogs: [string, string][]): IRDocument {
+  resetIds();
+  const btn = (name: string) =>
+    node(
+      name,
+      'board',
+      { w: 140, h: 36, fill: '#ffffff', layout: flex({ alignItems: 'center' }) },
+      [text('Label', name.split('/')[1] ?? name)],
+    );
+  const dlg = ([name, title]: [string, string]) =>
+    node(
+      name,
+      'board',
+      { w: 360, h: 160, fill: '#ffffff', layout: flex({ direction: 'column', rowGap: 8 }) },
+      [
+        text('Heading/H2', title, { w: 300 }),
+        node('Actions', 'board', { w: 300, h: 40, layout: flex({ columnGap: 8 }) }, [
+          btn('Button/Cancel'),
+          btn('Button/Confirm'),
+        ]),
+      ],
+    );
+  return doc(
+    node('Page', 'board', { w: 800, h: 600, layout: flex({ direction: 'column', rowGap: 12 }) }, [
+      node('Toolbar', 'board', { w: 760, h: 40, layout: flex({ columnGap: 8 }) }, buttons.map(btn)),
+      ...dialogs.map(dlg),
+    ]),
+  );
+}
+
+describe('dialog association', () => {
+  const functional = config('functional');
+  const method = (ts: string, name: string) => {
+    const at = ts.indexOf(`  ${name}(`);
+    return at < 0 ? '' : ts.slice(at, ts.indexOf('\n  }', at));
+  };
+
+  it('never opens the Remove device dialog from Add device, and tests that', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), functional);
+    const html = file(r, 'template');
+    expect(html).toMatch(
+      /class="equipment-dashboard__button-add-device"[^>]*\(click\)="addDeviceClicked\.emit\(\)"/s,
+    );
+    expect(file(r, 'spec')).toContain(`it('should not open "Remove device?" from "Add device"'`);
+    expect(file(r, 'spec')).not.toContain('should open "Remove device?" from "Add device"');
+  });
+
+  it('opens the matching confirmation from Remove device and emits only on confirm', () => {
+    const r = run(
+      actionsDesign(
+        ['Button/Add device', 'Button/Remove device'],
+        [['Dialog/Remove device', 'Remove device?']],
+      ),
+      functional,
+    );
+    const ts = file(r, 'component');
+    const onRemove = method(ts, 'onRemoveDeviceClicked');
+    expect(onRemove).toContain(
+      "this.pendingDialogRemoveDeviceDialogAction.set('removeDeviceClicked');",
+    );
+    expect(onRemove).toContain('this.openDialogRemoveDeviceDialog();');
+    expect(onRemove).not.toContain('.emit(');
+    const confirm = method(ts, 'confirmDialogRemoveDeviceDialog');
+    expect(confirm).toContain("if (action === 'removeDeviceClicked') {");
+    expect(confirm).toContain('this.removeDeviceClicked.emit();');
+    expect(method(ts, 'cancelDialogRemoveDeviceDialog')).not.toContain('removeDeviceClicked.emit');
+    // Confirm and cancel are distinct typed events.
+    expect(ts).toContain(
+      '@Output() readonly dialogRemoveDeviceDialogConfirmed = new EventEmitter<void>();',
+    );
+    expect(ts).toContain(
+      '@Output() readonly dialogRemoveDeviceDialogCancelled = new EventEmitter<void>();',
+    );
+    const spec = file(r, 'spec');
+    expect(spec).toContain(
+      'should emit removeDeviceClicked only after "Remove device" is confirmed',
+    );
+    expect(spec).toContain('should not emit removeDeviceClicked when "Remove device" is cancelled');
+    expect(spec).not.toContain('should emit removeDeviceClicked when clicked');
+  });
+
+  it('opens each CRUD dialog from its own action only', () => {
+    const r = run(realWorldFixtures['crud-interface']!(), functional);
+    const ts = file(r, 'component');
+    expect(method(ts, 'onAddUserClicked')).toContain('this.openDialogAddUserDialog();');
+    expect(method(ts, 'onEditUserClicked')).toContain('this.openDialogEditUserDialog();');
+    expect(method(ts, 'onDeleteUserClicked')).toContain('this.openDialogDeleteUserDialog();');
+    const spec = file(r, 'spec');
+    for (const [from, to] of [
+      ['Add user', 'Edit user'],
+      ['Add user', 'Delete user?'],
+      ['Edit user', 'Add user'],
+      ['Delete user', 'Add user'],
+    ])
+      expect(spec).toContain(`should not open "${to}" from "${from}"`);
+  });
+
+  it('removes the selected rows only after confirmation', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), functional);
+    const ts = file(r, 'component');
+    const html = file(r, 'template');
+    expect(html).toContain('[disabled]="!hasSelectedDeviceRows()"');
+    expect(ts).toContain(
+      '@Output() readonly removeDeviceRequested = new EventEmitter<readonly DeviceRow[]>();',
+    );
+    expect(method(ts, 'onRemoveDeviceClicked')).not.toContain('removeSelected');
+    expect(method(ts, 'confirmDialogRemoveDeviceDialog')).toContain(
+      'this.removeSelectedDeviceRows();',
+    );
+    expect(method(ts, 'removeSelectedDeviceRows')).toContain(
+      'this.removeDeviceRequested.emit(rows);',
+    );
+    expect(file(r, 'spec')).toContain(
+      'should keep the selected device rows when removal is cancelled',
+    );
+  });
+
+  it('does not guess when an action fits several dialogs', () => {
+    const r = run(
+      actionsDesign(
+        ['Button/Remove'],
+        [
+          ['Dialog/Remove device', 'Remove device?'],
+          ['Dialog/Remove user', 'Remove user?'],
+        ],
+      ),
+      functional,
+    );
+    expect(file(r, 'component')).not.toContain('onRemoveClicked');
+    expect(rules(r)).toContain('LC-INT-008');
+  });
+
+  it('follows explicit associations by layer name and by toggle', () => {
+    const byName = run(
+      actionsDesign(['Button/Proceed'], [['Dialog/Proceed', 'Are you sure?']]),
+      functional,
+    );
+    expect(file(byName, 'component')).toContain('this.openDialogProceedDialog();');
+    const design = () =>
+      actionsDesign(['Button/Add device'], [['Dialog/Remove device', 'Remove device?']]);
+    const auto = run(design(), functional);
+    expect(file(auto, 'component')).not.toContain('openDialogRemoveDeviceDialog();\n  }');
+    const id = auto.interactions.candidates.find((c) => c.id.endsWith(':open-dialog'))
+      ?.id as string;
+    const forced = run(
+      design(),
+      config('functional', {
+        interactions: { ...DEFAULT_CONFIG.interactions, toggles: { [id]: true } },
+      }),
+    );
+    expect(file(forced, 'component')).toContain('this.openDialogRemoveDeviceDialog();');
+  });
+
+  it('reports a dialog that no action opens', () => {
+    const r = run(
+      actionsDesign(['Button/Export'], [['Dialog/Remove device', 'Remove device?']]),
+      functional,
+    );
+    expect(rules(r)).toContain('LC-INT-007');
+  });
+
+  it('confirms a row action with the dialog about the same list', () => {
+    const r = run(interactionFixtures['stock-manager']!(), functional);
+    expect(file(r, 'component')).toContain('pendingDialogRemoveItemDialogStock');
+  });
+});
+
+describe('filter state', () => {
+  const functional = config('functional');
+
+  it('makes the design reset button reset the search and filters', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), functional);
+    const html = file(r, 'template');
+    const ts = file(r, 'component');
+    expect(html).toMatch(
+      /button-reset-filters"\s+type="button"\s+\(click\)="resetDeviceRowsFilters\(\)"/,
+    );
+    expect(html.match(/Reset filters/g)).toHaveLength(1);
+    expect(ts).not.toContain('resetFiltersClicked');
+    expect(ts).toContain(
+      "this.updateDeviceRowsQuery({ search: '', page: 1, filters: { status: '' } });",
+    );
+    expect(file(r, 'spec')).toContain('should reset the search and filters of deviceRows');
+  });
+
+  it('resets the local query in the typed events mode too', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), config('events'));
+    expect(file(r, 'template')).toContain('(click)="resetDeviceRowsFilters()"');
+    expect(file(r, 'template')).toContain('[value]="deviceRowsActiveQuery().search"');
+  });
+
+  it('keeps the design label for an enabled "All" choice', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), functional);
+    expect(file(r, 'template')).toMatch(
+      /<option value="" \[selected\]="deviceRowsActiveQuery\(\)\.filters\.status === ''">\s+All statuses\s+<\/option>/,
+    );
+    const p = run(realWorldFixtures['equipment-dashboard']!());
+    expect(file(p, 'template')).toMatch(/<option value="" selected>All statuses<\/option>/);
+    expect(file(p, 'template')).not.toMatch(/<option value="" disabled[^>]*>All statuses/);
+  });
+
+  it('drops a selected value that the rows no longer contain', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!(), functional);
+    const ts = file(r, 'component');
+    expect(ts).toContain(
+      "const status = this.deviceRowsStatusOptions().includes(current.filters.status) ? current.filters.status : '';",
+    );
+    expect(file(r, 'spec')).toContain(
+      'should drop a status filter that the deviceRows no longer contain',
+    );
+  });
+
+  it('offers the values found in the list instead of a lone placeholder', () => {
+    const r = run(realWorldFixtures['equipment-dashboard']!());
+    const html = file(r, 'template');
+    expect(html).toContain('<option value="Maintenance">Maintenance</option>');
+    expect(html).toContain('<option value="Offline">Offline</option>');
+    expect(rules(r)).toContain('LC-SEM-006');
+    expect(rules(r)).not.toContain('LC-SEM-004');
+  });
+});
+
+describe('valid HTML structure', () => {
+  it('never puts block content inside a paragraph or heading', () => {
+    for (const name of Object.keys(realWorldFixtures))
+      for (const mode of ['presentation', 'events', 'functional'] as const) {
+        const html = file(run(realWorldFixtures[name]!(), config(mode)), 'template');
+        expect(html, `${name} ${mode}`).not.toMatch(
+          /<p\b[^>]*>\s*<(div|header|nav|section|ul|p|h\d)\b/,
+        );
+        expect(html, `${name} ${mode}`).not.toMatch(/<h\d\b[^>]*>\s*<(div|p|ul)\b/);
+      }
   });
 });

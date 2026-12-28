@@ -537,6 +537,14 @@ export class Builder {
     // A "Status" column is not a live region: in a table, the cell or header role applies.
     if (hints?.inTable && TABLE_TEXT_ROLES.has(sem.role))
       return node.kind === 'text' ? 'text' : 'container';
+    // <p> and <h1>–<h6> hold phrasing content only: a "Body" board with blocks inside is a div.
+    if (
+      (sem.role === 'paragraph' || sem.role === 'heading') &&
+      node.kind !== 'text' &&
+      node.children.some((c) => !c.hidden) &&
+      !this.singleText(node)
+    )
+      return 'container';
     return sem.role;
   }
 

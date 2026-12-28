@@ -2,7 +2,19 @@ import type { IRNode } from '../ir';
 import { humanize } from '../registry';
 import { words } from '../security';
 import type { ViewElement, ViewNode } from '../view';
-import { attr, bind, Ctx, el, getAttr, I, removeAttr, setAttr, viewText, walk } from './context';
+import {
+  attr,
+  bind,
+  Ctx,
+  el,
+  getAttr,
+  I,
+  own,
+  removeAttr,
+  setAttr,
+  viewText,
+  walk,
+} from './context';
 import { DESTRUCTIVE, dialogIntent, intentOf, matchScore, type Intent } from './intent';
 
 /** Normalised first segment of a layer name: "Toast/Success" → "toast". */
@@ -356,10 +368,32 @@ export function wireDialogTriggers(
         node,
         'Name the button after its dialog ("Button/Remove device" for "Dialog/Remove device"), or switch the association on in the Interactions tab.',
       );
+    const pairId = (d: DialogApi) =>
+      `button:${ctx.key('button-dialog', `${output} ${d.key}`)}:open-dialog`;
+    const ids = new Map(dialogs.map((d) => [d, pairId(d)]));
+    // Generated tests: a button of another intent never opens a dialog about the same object.
+    const cls = b.classes[0];
+    for (const d of dialogs) {
+      const dcls = d.element.classes[0];
+      const forced = own(ctx.config.interactions.toggles, ids.get(d) as string) === true;
+      if (
+        ctx.functional &&
+        cls &&
+        dcls &&
+        match.dialog !== d &&
+        !forced &&
+        sharesObject(action, d.intent)
+      )
+        ctx.spec(`should not open "${d.label}" from "${label}"`, [
+          'const host = fixture.nativeElement as HTMLElement;',
+          `host.querySelector<HTMLButtonElement>(${ctx.q(`.${cls}`)})?.click();`,
+          `expect(host.querySelector<HTMLDialogElement>(${ctx.q(`dialog.${dcls}`)})?.open).toBe(false);`,
+        ]);
+    }
     for (const d of dialogs) {
       const auto = match.dialog === d;
       const on = ctx.offer({
-        id: `button:${ctx.key('button-dialog', `${output} ${d.key}`)}:open-dialog`,
+        id: ids.get(d) as string,
         group: 'button',
         label: `Open "${d.label}"`,
         target: node?.name ?? label,
@@ -372,18 +406,7 @@ export function wireDialogTriggers(
                 'Generated in the functional example; with typed events, call the open method from your code.',
             }),
       });
-      if (!on) {
-        // Generated test: a button of another intent never opens this dialog.
-        const cls = b.classes[0];
-        const dcls = d.element.classes[0];
-        if (ctx.functional && cls && dcls && !auto && sharesObject(action, d.intent))
-          ctx.spec(`should not open "${d.label}" from "${label}"`, [
-            'const host = fixture.nativeElement as HTMLElement;',
-            `host.querySelector<HTMLButtonElement>(${ctx.q(`.${cls}`)})?.click();`,
-            `expect(host.querySelector<HTMLDialogElement>(${ctx.q(`dialog.${dcls}`)})?.open).toBe(false);`,
-          ]);
-        continue;
-      }
+      if (!on) continue;
       opened.add(d);
       const handler = ctx.member(`on ${output}`);
       const destructive = action.verb !== null && DESTRUCTIVE.has(action.verb) && auto;
@@ -403,7 +426,6 @@ export function wireDialogTriggers(
       }
       ctx.method(`${handler}(): void`, [`this.${output}.emit();`, `this.${d.open}();`]);
       setAttr(b, bind('(click)', `${handler}()`));
-      const cls = b.classes[0];
       const dcls = d.element.classes[0];
       if (cls && dcls)
         ctx.spec(`should open "${d.label}" from "${label}"`, [
