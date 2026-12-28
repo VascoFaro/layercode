@@ -2,7 +2,20 @@ import type { IRNode } from '../ir';
 import { humanize } from '../registry';
 import { words } from '../security';
 import type { ViewElement, ViewNode } from '../view';
-import { attr, bind, Ctx, el, getAttr, I, removeAttr, setAttr, viewText, walk } from './context';
+import {
+  attr,
+  bind,
+  Ctx,
+  el,
+  getAttr,
+  I,
+  own,
+  removeAttr,
+  setAttr,
+  viewText,
+  walk,
+} from './context';
+import { DESTRUCTIVE, dialogIntent, intentOf, matchScore, type Intent } from './intent';
 
 /** Normalised first segment of a layer name: "Toast/Success" → "toast". */
 export function nameKind(node: IRNode | undefined): string {
@@ -55,7 +68,23 @@ export interface DialogApi {
   open: string;
   /** Method that confirms the dialog (closes it and runs pending work). */
   confirm: string;
+  /** Method that cancels the dialog. */
+  cancel: string;
+  /** Outputs emitted on confirm and on cancel. */
+  confirmed: string;
+  cancelled: string;
   element: ViewElement;
+  /** What the dialog is about, for matching the buttons that open it. */
+  intent: Intent;
+  /** Normalised variant of the dialog layer name ("Dialog/Remove device" → "removedevice"). */
+  layerVariant: string;
+  /**
+   * Registers work that runs only when this dialog is confirmed after `name` opened it; returns
+   * the statements that open the dialog for it.
+   */
+  confirmAction(name: string, onConfirm: string[]): string[];
+  /** True once a row action uses this dialog for confirmation. */
+  usedByRows(): boolean;
   /** Registers work to run on confirmation for a pending row; returns the request statement. */
   confirmRow(
     rowType: string,
@@ -156,8 +185,12 @@ function buildDialog(
   ctx.output(confirmed, 'void');
   ctx.output(cancelled, 'void');
   const pending: { type: string; name: string; run: (rowExpr: string) => string[] }[] = [];
+  const actions: { name: string; run: string[] }[] = [];
+  let pendingAction = '';
 
   ctx.finalizers.push(() => {
+    if (pendingAction)
+      ctx.state(pendingAction, `${actions.map((a) => ctx.q(a.name)).join(' | ')} | null`, 'null');
     ctx.method(`${open}(): void`, [
       `const dialog = this.${base}?.nativeElement;`,
       'if (dialog && !dialog.open) {',
@@ -166,6 +199,14 @@ function buildDialog(
     ]);
     ctx.method(`${close}(): void`, [`this.${base}?.nativeElement.close();`]);
     const confirmBody = [`this.${close}();`];
+    if (pendingAction) {
+      confirmBody.push(
+        `const action = this.${pendingAction}();`,
+        `this.${pendingAction}.set(null);`,
+      );
+      for (const a of actions)
+        confirmBody.push(`if (action === ${ctx.q(a.name)}) {`, ...a.run.map((l) => I + l), '}');
+    }
     for (const p of pending)
       confirmBody.push(
         `const ${p.name}Row = this.${p.name}();`,
@@ -178,6 +219,7 @@ function buildDialog(
     ctx.method(`${confirm}(): void`, confirmBody);
     const cancelBody = [
       `this.${close}();`,
+      ...(pendingAction ? [`this.${pendingAction}.set(null);`] : []),
       ...pending.map((p) => `this.${p.name}.set(null);`),
       `this.${cancelled}.emit();`,
     ];
@@ -238,12 +280,24 @@ function buildDialog(
     'expect(cancelled).toBe(1);',
   ]);
 
+  const layerVariant = (node?.name ?? '').split('/').slice(1).join(' ');
   return {
     key,
     label,
     open,
     confirm,
+    cancel,
+    confirmed,
+    cancelled,
     element: e,
+    intent: dialogIntent(layerVariant, label, confirmButton ? viewText(confirmButton) : ''),
+    layerVariant: flatName(layerVariant),
+    confirmAction(name, onConfirm) {
+      if (!pendingAction) pendingAction = ctx.member(`pending ${base} action`);
+      actions.push({ name, run: onConfirm });
+      return [`this.${pendingAction}.set(${ctx.q(name)});`, `this.${open}();`];
+    },
+    usedByRows: () => pending.length > 0,
     confirmRow(rowType, onConfirm) {
       let entry = pending.find((p) => p.type === rowType);
       if (!entry) {
@@ -261,29 +315,90 @@ function buildDialog(
   };
 }
 
-/** Buttons outside dialogs can open a dialog (functional example). */
-export function wireDialogTriggers(ctx: Ctx, dialogs: DialogApi[]): void {
+function flatName(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** The dialog that confirms an action, or null when no dialog fits or several fit equally. */
+export function bestDialog(
+  dialogs: DialogApi[],
+  action: Intent,
+  layerVariant = '',
+): { dialog: DialogApi | null; score: number; tied: DialogApi[] } {
+  const scored = dialogs
+    .map((d) => ({
+      d,
+      score: matchScore(action, d.intent, layerVariant !== '' && layerVariant === d.layerVariant),
+    }))
+    .filter((x) => x.score > 0);
+  const best = Math.max(0, ...scored.map((x) => x.score));
+  const tied = scored.filter((x) => x.score === best).map((x) => x.d);
+  return { dialog: tied.length === 1 ? (tied[0] as DialogApi) : null, score: best, tied };
+}
+
+/**
+ * Buttons outside dialogs can open a dialog (functional example). A button opens a dialog only
+ * when their intents agree: "Remove device" opens "Remove device?", "Add device" never does.
+ * Every pair is still offered, so a designer can switch any association on or off explicitly.
+ * A destructive action that opens its confirmation emits its event only after confirmation.
+ */
+export function wireDialogTriggers(
+  ctx: Ctx,
+  dialogs: DialogApi[],
+  bulk?: (action: Intent) => BulkAction | null,
+): void {
   if (dialogs.length === 0) return;
   const inside = new Set<ViewElement>();
   for (const d of dialogs) walk(d.element, ({ el: b }) => inside.add(b));
+  const opened = new Set<DialogApi>();
   walk(ctx.out.root, ({ el: b, inRepeat }) => {
     const click = simpleClick(b);
     if (inRepeat || !click || inside.has(b)) return;
     const node = ctx.node(b.irId);
     const label = viewText(b) || node?.name || 'Button';
-    const bw = significant(label);
-    for (const d of dialogs) {
-      const shared = [...significant(`${d.label} ${ctx.node(d.element.irId)?.name ?? ''}`)].some(
-        (w) => bw.has(w),
+    const variant = flatName((node?.name ?? '').split('/').slice(1).join(' '));
+    const action = intentOf(`${label} ${getAttr(b, 'aria-label') ?? ''}`);
+    const match = bestDialog(dialogs, action, variant);
+    const output = click.slice(0, click.indexOf('.'));
+    if (match.tied.length > 1)
+      ctx.finding(
+        'LC-INT-008',
+        'warning',
+        `"${label}" could open several dialogs (${match.tied.map((d) => `"${d.label}"`).join(', ')}), so none is opened automatically.`,
+        node,
+        'Name the button after its dialog ("Button/Remove device" for "Dialog/Remove device"), or switch the association on in the Interactions tab.',
       );
-      const output = click.slice(0, click.indexOf('.'));
+    const pairId = (d: DialogApi) =>
+      `button:${ctx.key('button-dialog', `${output} ${d.key}`)}:open-dialog`;
+    const ids = new Map(dialogs.map((d) => [d, pairId(d)]));
+    // Generated tests: a button of another intent never opens a dialog about the same object.
+    const cls = b.classes[0];
+    for (const d of dialogs) {
+      const dcls = d.element.classes[0];
+      const forced = own(ctx.config.interactions.toggles, ids.get(d) as string) === true;
+      if (
+        ctx.functional &&
+        cls &&
+        dcls &&
+        match.dialog !== d &&
+        !forced &&
+        sharesObject(action, d.intent)
+      )
+        ctx.spec(`should not open "${d.label}" from "${label}"`, [
+          'const host = fixture.nativeElement as HTMLElement;',
+          `host.querySelector<HTMLButtonElement>(${ctx.q(`.${cls}`)})?.click();`,
+          `expect(host.querySelector<HTMLDialogElement>(${ctx.q(`dialog.${dcls}`)})?.open).toBe(false);`,
+        ]);
+    }
+    for (const d of dialogs) {
+      const auto = match.dialog === d;
       const on = ctx.offer({
-        id: `button:${ctx.key('button-dialog', `${output} ${d.key}`)}:open-dialog`,
+        id: ids.get(d) as string,
         group: 'button',
         label: `Open "${d.label}"`,
         target: node?.name ?? label,
         description: `Clicking "${label}" opens the dialog; the "${output}" event is still emitted.`,
-        defaultOn: shared,
+        defaultOn: auto,
         ...(ctx.functional
           ? {}
           : {
@@ -292,10 +407,25 @@ export function wireDialogTriggers(ctx: Ctx, dialogs: DialogApi[]): void {
             }),
       });
       if (!on) continue;
+      opened.add(d);
       const handler = ctx.member(`on ${output}`);
+      const destructive = action.verb !== null && DESTRUCTIVE.has(action.verb) && auto;
+      if (destructive) {
+        // Nothing is removed until the user confirms: the event moves to the confirmation.
+        const work = bulk?.(action) ?? null;
+        const onConfirm = work ? [...work.confirm] : [`this.${output}.emit();`];
+        if (work) {
+          dropOutput(ctx, click);
+          if (work.disabled) setAttr(b, bind('[disabled]', work.disabled));
+        } else dropClickTest(ctx, output);
+        ctx.method(`${handler}(): void`, d.confirmAction(output, onConfirm));
+        setAttr(b, bind('(click)', `${handler}()`));
+        destructiveSpecs(ctx, b, d, work ? null : output, label);
+        if (work) work.specs(b, d);
+        break;
+      }
       ctx.method(`${handler}(): void`, [`this.${output}.emit();`, `this.${d.open}();`]);
       setAttr(b, bind('(click)', `${handler}()`));
-      const cls = b.classes[0];
       const dcls = d.element.classes[0];
       if (cls && dcls)
         ctx.spec(`should open "${d.label}" from "${label}"`, [
@@ -306,6 +436,79 @@ export function wireDialogTriggers(ctx: Ctx, dialogs: DialogApi[]): void {
       break;
     }
   });
+  for (const d of dialogs)
+    if (!opened.has(d) && !d.usedByRows())
+      ctx.finding(
+        'LC-INT-007',
+        'info',
+        `No button was associated with the dialog "${d.label}": no action has the same intent.`,
+        ctx.node(d.element.irId),
+        'Name the opening button after the dialog ("Button/Remove device" for "Dialog/Remove device"), switch the association on in the Interactions tab, or call the open method from your code.',
+      );
+}
+
+/** Work for a destructive toolbar action that acts on the selected rows of a list. */
+export interface BulkAction {
+  /** Statements run on confirmation. */
+  confirm: string[];
+  /** Template expression that disables the button while nothing is selected. */
+  disabled?: string;
+  specs(button: ViewElement, dialog: DialogApi): void;
+}
+
+function sharesObject(a: Intent, b: Intent): boolean {
+  return [...a.objects].some((o) => b.objects.has(o));
+}
+
+function dropClickTest(ctx: Ctx, output: string): void {
+  for (let k = ctx.out.clickTargets.length - 1; k >= 0; k -= 1)
+    if (ctx.out.clickTargets[k]?.output === output) ctx.out.clickTargets.splice(k, 1);
+}
+
+function destructiveSpecs(
+  ctx: Ctx,
+  b: ViewElement,
+  d: DialogApi,
+  output: string | null,
+  label: string,
+): void {
+  const cls = b.classes[0];
+  const dcls = d.element.classes[0];
+  if (!cls || !dcls) return;
+  const q = (x: string) => ctx.q(x);
+  const opens = [
+    'const host = fixture.nativeElement as HTMLElement;',
+    `const dialog = host.querySelector<HTMLDialogElement>(${q(`dialog.${dcls}`)});`,
+  ];
+  if (!output) return;
+  ctx.spec(`should emit ${output} only after "${label}" is confirmed`, [
+    ...opens,
+    'let emitted = 0;',
+    `component.${output}.subscribe(() => {`,
+    `${I}emitted += 1;`,
+    '});',
+    `host.querySelector<HTMLButtonElement>(${q(`.${cls}`)})?.click();`,
+    'expect(dialog?.open).toBe(true);',
+    'expect(emitted).toBe(0);',
+    `component.${d.confirm}();`,
+    'expect(emitted).toBe(1);',
+  ]);
+  ctx.spec(`should not emit ${output} when "${label}" is cancelled`, [
+    ...opens,
+    'let emitted = 0;',
+    'let cancelled = 0;',
+    `component.${output}.subscribe(() => {`,
+    `${I}emitted += 1;`,
+    '});',
+    `component.${d.cancelled}.subscribe(() => {`,
+    `${I}cancelled += 1;`,
+    '});',
+    `host.querySelector<HTMLButtonElement>(${q(`.${cls}`)})?.click();`,
+    `component.${d.cancel}();`,
+    'expect(dialog?.open).toBe(false);',
+    'expect(emitted).toBe(0);',
+    'expect(cancelled).toBe(1);',
+  ]);
 }
 
 // ---- toasts -----------------------------------------------------------------------------------

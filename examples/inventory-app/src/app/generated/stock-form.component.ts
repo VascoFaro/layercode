@@ -3,6 +3,8 @@ import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angula
 
 export type StockFormField = 'name' | 'quantity';
 
+let nextInstanceId = 0;
+
 export interface StockFormValue {
   readonly name: string;
   readonly quantity: string;
@@ -57,6 +59,15 @@ export class StockFormComponent {
   readonly submittingState = signal<boolean>(false);
 
   readonly alertSuccessVisible = signal<boolean>(false);
+
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    name: 'stock-form-name--' + this.instanceId,
+    nameError: 'stock-form-name-error--' + this.instanceId,
+    quantity: 'stock-form-quantity--' + this.instanceId,
+    quantityError: 'stock-form-quantity-error--' + this.instanceId,
+  } as const;
 
   onSubmit(): void {
     if (this.form.invalid) {

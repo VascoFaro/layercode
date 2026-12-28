@@ -4,6 +4,7 @@
 // Usage: node scripts/compat.mjs [--env angular|angular-current] [--major N] [--no-run]
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { packageBin } from './node-tools.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -19,9 +20,8 @@ if (!/^angular(-current)?$/.test(envName ?? '')) {
 }
 const env = join(root, 'compat', envName);
 const work = join(env, '.work');
-const bin = (n) => join(env, 'node_modules/.bin', n);
 
-if (!existsSync(bin('ngc'))) {
+if (!existsSync(join(env, 'node_modules/@angular/compiler-cli/package.json'))) {
   console.error(
     `Angular compat environment is not installed. Run: npm ci --prefix compat/${envName}`,
   );
@@ -86,7 +86,7 @@ walk(src, (p, name) => {
   if (!/\.(scss|css)$/.test(name)) return;
   styles += 1;
   try {
-    const css = execFileSync(bin('sass'), ['--no-source-map', p], {
+    const css = execFileSync(process.execPath, [packageBin(env, 'sass'), '--no-source-map', p], {
       stdio: 'pipe',
       encoding: 'utf8',
     });
@@ -134,11 +134,11 @@ writeFileSync(
   ),
 );
 try {
-  execFileSync(bin('ngc'), ['-p', join(work, 'tsconfig.json')], {
-    cwd: env,
-    stdio: 'pipe',
-    encoding: 'utf8',
-  });
+  execFileSync(
+    process.execPath,
+    [packageBin(env, '@angular/compiler-cli', 'ngc'), '-p', join(work, 'tsconfig.json')],
+    { cwd: env, stdio: 'pipe', encoding: 'utf8' },
+  );
 } catch (e) {
   result.ngc = 'fail';
   result.failures.push(String(e.stdout || e.stderr || e.message).slice(0, 4000));
@@ -241,17 +241,25 @@ TestBed.createComponent = (type) => {
   return fixture;
 };
 globalThis.afterEach(() => {
+  let styled = 0;
+  let measured = 0;
   for (const fixture of fixtures.splice(0)) {
     const rootEl = fixture.nativeElement.firstElementChild;
     if (!rootEl) continue;
     // Containers carry no stylesheet of their own.
     const def = fixture.componentRef.componentType.ɵcmp;
     if (!def || !def.styles || def.styles.length === 0) continue;
+    styled += 1;
+    // TestBed keeps only the latest fixture in the document; earlier ones of a spec that
+    // creates several (for example to compare instances) cannot be measured.
+    if (!fixture.nativeElement.isConnected) continue;
+    measured += 1;
     if (getComputedStyle(rootEl).boxSizing !== 'border-box') fail('component stylesheet was not applied');
     // A closed native <dialog> is not rendered until it is opened, so it has no box yet.
     const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
     if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) fail('rendered root element has no width');
   }
+  if (styled > 0 && measured === 0) fail('no rendered fixture left in the document to measure');
 });
 `,
   );
@@ -333,6 +341,9 @@ window.__render = { done: false, rendered: 0, failed: [] };
       const type = Object.values(c.mod).find((v) => typeof v === 'function' && v.ɵcmp);
       if (!type) throw new Error('no component class exported');
       const host = document.createElement('div');
+      // Fluid output must fit a narrow phone screen; tables may scroll inside themselves.
+      const fluid = c.id.includes('-fluid--');
+      if (fluid) host.style.width = '360px';
       document.body.append(host);
       const ref = createComponent(type, { environmentInjector: app.injector, hostElement: host });
       app.attachView(ref.hostView);
@@ -342,12 +353,28 @@ window.__render = { done: false, rendered: 0, failed: [] };
         if (getComputedStyle(rootEl).boxSizing !== 'border-box') throw new Error('stylesheet not applied');
         const closedDialog = rootEl.tagName === 'DIALOG' && !rootEl.open;
         if (!closedDialog && rootEl.getBoundingClientRect().width <= 0) throw new Error('root element has no width');
+        if (fluid && !closedDialog) {
+          const widest = () => {
+            let w = null;
+            for (const e of rootEl.querySelectorAll('*')) {
+              const r = e.getBoundingClientRect();
+              if (!w || r.width > w.width) w = { width: Math.round(r.width), name: e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') };
+            }
+            return w ? ' (widest: ' + w.name + ' ' + w.width + 'px)' : '';
+          };
+          if (rootEl.getBoundingClientRect().width > 361)
+            throw new Error('fluid root is ' + Math.round(rootEl.getBoundingClientRect().width) + 'px wide on a 360px screen' + widest());
+          if (rootEl.scrollWidth > rootEl.clientWidth + 1) throw new Error('fluid content overflows a 360px screen by ' + (rootEl.scrollWidth - rootEl.clientWidth) + 'px' + widest());
+          for (const t of host.querySelectorAll('[role=table]'))
+            if (getComputedStyle(t).overflowX !== 'auto') throw new Error('fluid table does not scroll horizontally');
+        }
       } else if (!c.id.startsWith('empty-board')) throw new Error('nothing rendered');
       // Hostile design text must arrive as inert text, character for character.
       const expectText = {
         'hostile-input': ["{{ constructor.constructor('alert(1)')() }}", '</p><img src=x onerror=alert(1)> @for (a of b; track a) {', "Save' + alert(1) + '"],
         typography: ['{{ 1 + 1 }}', '@if (x) { y }'],
-      }[c.id.split('--')[0].replace(/-(functional|events)$/, '')] ?? [];
+        'long-values': ['Assets & "tools" <beta>', 'Values longer than their column wrap'],
+      }[c.id.split('--')[0].replace(/-(functional|events|presentation|fluid)$/, '')] ?? [];
       for (const t of expectText) if (!host.textContent.includes(t)) throw new Error('text not rendered literally: ' + t);
       if (c.id.startsWith('hostile-input')) {
         const input = host.querySelector('input[type=email]');

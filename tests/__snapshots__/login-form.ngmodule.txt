@@ -1,6 +1,8 @@
 // ===== login-form.component.ts
 import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 
+let nextInstanceId = 0;
+
 @Component({
   selector: 'app-login-form',
   templateUrl: './login-form.component.html',
@@ -11,6 +13,13 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angul
 export class LoginFormComponent {
   @Output() readonly submitted = new EventEmitter<void>();
 
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    email: 'login-form-email--' + this.instanceId,
+    password: 'login-form-password--' + this.instanceId,
+  } as const;
+
   onSubmit(event: Event): void {
     event.preventDefault();
     this.submitted.emit();
@@ -20,20 +29,20 @@ export class LoginFormComponent {
 // ===== login-form.component.html
 <form class="login-form" (submit)="onSubmit($event)">
   <h1 class="login-form__heading-h1">Sign in</h1>
-  <label class="login-form__label-email" for="login-form-email">Email</label>
+  <label class="login-form__label-email" [attr.for]="domIds.email">Email</label>
   <input
     class="login-form__input-email"
     type="email"
-    id="login-form-email"
+    [id]="domIds.email"
     autocomplete="email"
     placeholder="name&#64;example.com"
     name="email"
   />
-  <label class="login-form__label-password" for="login-form-password">Password</label>
+  <label class="login-form__label-password" [attr.for]="domIds.password">Password</label>
   <input
     class="login-form__input-password"
     type="password"
-    id="login-form-password"
+    [id]="domIds.password"
     autocomplete="current-password"
     placeholder="Your password"
     name="password"
@@ -183,5 +192,17 @@ describe('LoginFormComponent', () => {
     form?.dispatchEvent(event);
     expect(count).toBe(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('should give every instance its own element ids', () => {
+    const second = TestBed.createComponent(LoginFormComponent);
+    second.detectChanges();
+    const idsOf = (root: unknown): string[] =>
+      Array.from((root as HTMLElement).querySelectorAll('[id]')).map((e) => e.id);
+    const first = idsOf(fixture.nativeElement);
+    const other = idsOf(second.nativeElement);
+    expect(first.length).toBeGreaterThan(0);
+    expect(new Set(first).size).toBe(first.length);
+    expect(other.filter((id) => first.includes(id))).toEqual([]);
   });
 });

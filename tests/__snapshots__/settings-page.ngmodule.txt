@@ -1,6 +1,8 @@
 // ===== settings-page.component.ts
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
+let nextInstanceId = 0;
+
 @Component({
   selector: 'app-settings-page',
   templateUrl: './settings-page.component.html',
@@ -9,29 +11,36 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
   standalone: false,
 })
 export class SettingsPageComponent {
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    notifications: 'settings-page-notifications--' + this.instanceId,
+    darkMode: 'settings-page-dark-mode--' + this.instanceId,
+    autoSave: 'settings-page-auto-save--' + this.instanceId,
+  } as const;
 }
 
 // ===== settings-page.component.html
 <main class="settings-page">
   <h1 class="settings-page__heading-h1">Settings</h1>
   <div class="settings-page__row-notifications">
-    <label class="settings-page__label" for="settings-page-notifications">Notifications</label>
+    <label class="settings-page__label" [attr.for]="domIds.notifications">Notifications</label>
     <label class="settings-page__checkbox-toggle">
-      <input type="checkbox" id="settings-page-notifications" name="notifications" />
+      <input type="checkbox" [id]="domIds.notifications" name="notifications" />
       <span class="settings-page__checkbox-toggle-label">Enabled</span>
     </label>
   </div>
   <div class="settings-page__row-dark-mode">
-    <label class="settings-page__label-2" for="settings-page-dark-mode">Dark mode</label>
+    <label class="settings-page__label-2" [attr.for]="domIds.darkMode">Dark mode</label>
     <label class="settings-page__checkbox-toggle-2">
-      <input type="checkbox" id="settings-page-dark-mode" name="darkMode" />
+      <input type="checkbox" [id]="domIds.darkMode" name="darkMode" />
       <span class="settings-page__checkbox-toggle-2-label">Enabled</span>
     </label>
   </div>
   <div class="settings-page__row-auto-save">
-    <label class="settings-page__label-3" for="settings-page-auto-save">Auto-save</label>
+    <label class="settings-page__label-3" [attr.for]="domIds.autoSave">Auto-save</label>
     <label class="settings-page__checkbox-toggle-3">
-      <input type="checkbox" id="settings-page-auto-save" name="autoSave" />
+      <input type="checkbox" [id]="domIds.autoSave" name="autoSave" />
       <span class="settings-page__checkbox-toggle-3-label">Enabled</span>
     </label>
   </div>
@@ -137,5 +146,17 @@ describe('SettingsPageComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should give every instance its own element ids', () => {
+    const second = TestBed.createComponent(SettingsPageComponent);
+    second.detectChanges();
+    const idsOf = (root: unknown): string[] =>
+      Array.from((root as HTMLElement).querySelectorAll('[id]')).map((e) => e.id);
+    const first = idsOf(fixture.nativeElement);
+    const other = idsOf(second.nativeElement);
+    expect(first.length).toBeGreaterThan(0);
+    expect(new Set(first).size).toBe(first.length);
+    expect(other.filter((id) => first.includes(id))).toEqual([]);
   });
 });

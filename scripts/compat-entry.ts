@@ -9,6 +9,7 @@ import { fixtureNames, fixtures } from '../tests/fixtures';
 import { mappedFixture } from '../tests/mapped';
 import { boundConfig } from '../tests/bound';
 import { interactionFixtureNames, interactionFixtures } from '../tests/interaction-fixtures';
+import { realWorldFixtureNames, realWorldFixtures } from '../tests/realworld-fixtures';
 
 export interface CompatCase {
   id: string;
@@ -115,6 +116,35 @@ export function buildCases(angularMajor: AngularMajor = 18): {
             files: r.files.map((f) => ({ path: `${iid}/${f.path}`, content: f.content })),
           });
         }
+      // Designs shaped like real dashboards, in every interaction mode.
+      for (const name of realWorldFixtureNames)
+        for (const mode of ['presentation', 'events', 'functional'] as const) {
+          const r = generate({
+            document: realWorldFixtures[name]!(),
+            config: { ...config, interactions: { ...config.interactions, mode } },
+          });
+          const rid = `${name}-${mode}--${arch}--${v.suffix}`;
+          cases.push({
+            id: rid,
+            files: r.files.map((f) => ({ path: `${rid}/${f.path}`, content: f.content })),
+          });
+        }
+      // The same designs with the fluid layout, rendered on a narrow screen by the harness.
+      for (const name of realWorldFixtureNames) {
+        // Its own component name: Angular scopes styles by template, and the fixed twin of the
+        // same design renders on the same page.
+        const document = realWorldFixtures[name]!();
+        const r = generate({
+          document,
+          componentName: `${document.root.name} fluid`,
+          config: { ...interactive('functional'), responsive: 'fluid' },
+        });
+        const fid = `${name}-fluid--${arch}--${v.suffix}`;
+        cases.push({
+          id: fid,
+          files: r.files.map((f) => ({ path: `${fid}/${f.path}`, content: f.content })),
+        });
+      }
       for (const name of fixtureNames) {
         if (skip.has(name)) continue;
         const r = generate({ document: fixtures[name]!(), config: interactive('functional') });

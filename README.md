@@ -33,7 +33,7 @@ Every generated variant in the test suite is compiled with strict template check
 
 Penpot installs a plugin from the URL of its `manifest.json`, and loads the plugin files from that address every time the plugin opens. You therefore build LayerCode once and serve the build folder from a web server that your browser can reach. A local server is included.
 
-**You need:** Node.js 20 or newer, a Git checkout of this repository, and a Penpot instance with plugins available (the hosted service or a self-hosted instance).
+**You need:** Node.js 22 (22.13 or newer), 24, or 26 and newer (the CI uses 22), a Git checkout of this repository, and a Penpot instance with plugins available (the hosted service or a self-hosted instance).
 
 ### 1. Build
 

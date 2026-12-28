@@ -46,14 +46,32 @@ export class LoginFormComponent {
 }
 ```
 
-- Repeated siblings become a typed, readonly list rendered with `@for` (or `*ngFor`).
+- Repeated siblings become a typed, readonly list rendered with `@for` (or `*ngFor`). A unique `id` or `…Id` column is the `track` expression when `trackBy` is empty.
+- Rows that differ only in colour stay one list. Alternating backgrounds become a modifier class bound to the loop's `$odd`; a colour that follows a field value (a status) becomes a `data-<field>` attribute, a typed lookup of the design's values and one rule per value. The designer's colours are kept:
+
+```html
+@for (deviceRow of deviceRows; track deviceRow.deviceId; let deviceRowOdd = $odd) {
+<div class="dashboard__device-row" role="row" [class.dashboard__device-row--odd]="deviceRowOdd">
+  <span role="rowheader">{{ deviceRow.deviceId }}</span>
+  <span role="cell" [attr.data-status]="statusVariant(deviceRow.status)"
+    >{{ deviceRow.status }}</span
+  >
+</div>
+}
+```
+
+Rows whose differences cannot be explained this way (another font, other children) are kept as separate elements and reported as `LC-REPEAT-003`, so the design structure is never lost.
+
+- In a table the table roles win over layer names: `columnheader` in the header row, `rowheader` for an identifier or name column, `cell` for the rest. A "Status" or "Badge" column is a cell, not a live region.
+- Element ids are unique per component instance: the component holds `domIds` (`<id>--<n>`, counted per instance), templates bind `[id]` and `[attr.for]` / `[attr.aria-*]` to it, and a spec renders two instances and checks they share no id.
+- With `responsive: "fluid"` the design size is an upper bound: blocks shrink below their width, toolbars and sections wrap, heights become minimums, text wraps long values, images keep their aspect ratio, tables scroll horizontally with their column widths kept, and dialogs stay within the screen. `fixed` keeps the exact design sizes.
 - NgModule output: the module declares and exports the component and imports what the template needs; the spec imports the module.
 
 ## Interactions
 
 `interactions.mode` adds behaviour on top of this output (typed events, or a functional local example); presentation output is unchanged. See [interactions.md](interactions.md). Generated bindings are written only if they match a small expression grammar and an allow-list of binding targets; event-handler attributes and bindings to `innerHTML`, `href`, `src`, `srcdoc` or `style` are refused.
 
-Inputs named `Input/Date` produce `type="date"`, and `Input/File` or `Input/Upload` produce `type="file"` without a placeholder or form control (file inputs cannot hold a form value). This is the one change to presentation output in this release.
+Inputs named `Input/Date` produce `type="date"`, and `Input/File` or `Input/Upload` produce `type="file"` without a placeholder or form control (file inputs cannot hold a form value). This was the one change to presentation output in 1.0.0; the unreleased changes are listed in the [changelog](../CHANGELOG.md).
 
 ## Known gaps
 

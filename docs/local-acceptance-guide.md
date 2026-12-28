@@ -13,7 +13,7 @@ The Linux manual commands in sections 2–4, 9 and 12 were run once in the autho
 | Container runtime | Docker Engine with Compose 2.24 or newer (`docker compose version`) | Docker Desktop (WSL 2 backend) with Compose 2.24 or newer                                                    |
 | Shell             | bash                                                                | PowerShell for the manual steps; a WSL 2 distribution (for example Ubuntu) for the automated `penpot.sh` run |
 | Browser           | Chromium or Google Chrome (reference); Firefox optional             | Google Chrome or Microsoft Edge (reference); Firefox optional                                                |
-| Optional          | Node.js 20+ for steps 9 and 10                                      | Node.js 20+ for steps 9 and 10                                                                               |
+| Optional          | Node.js 22.13+ for steps 9 and 10                                   | Node.js 22.13+ for steps 9 and 10                                                                            |
 
 Files from the release (verify them first, step 2):
 
@@ -185,11 +185,11 @@ To compile your own export:
 
 ## 11. Automated alternative (Linux, or WSL 2 on Windows)
 
-With Node.js 20+, a Chromium at `/opt/pw-browsers` (or `CHROMIUM_PATH`), and the images from step 3 plus `mcr.microsoft.com/playwright:v1.66.1-noble`:
+With Node.js 22.13+, a Chromium at `/opt/pw-browsers` (or `CHROMIUM_PATH`), and the images from step 3 plus `mcr.microsoft.com/playwright:v1.66.1-noble`:
 
 ```bash
 npm ci
-integration/penpot/penpot.sh test            # host mode: 38 scenarios incl. multi-user, pop-ups blocked, offline, restart
+integration/penpot/penpot.sh test            # host mode: 40 scenarios incl. real-world dashboard, multi-user, pop-ups blocked, offline, restart
 integration/penpot/penpot.sh isolated-test   # internal network, no route out, egress counter; needs root for iptables
 integration/penpot/penpot.sh clean && integration/penpot/penpot.sh isolated-clean
 ```

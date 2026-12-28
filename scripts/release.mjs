@@ -22,8 +22,13 @@ import {
   SECURITY_REVIEW_DOCS,
   pluginZipEntries,
 } from './package-contents.mjs';
+import { readZip, writeZip, zipEntry } from './zip-archive.mjs';
+import { packageBin } from './node-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** Stored, sorted-as-given, fixed-time archive of files under `cwd` (no zip command needed). */
+const zipFiles = (out, cwd, names) =>
+  writeFileSync(out, writeZip(names.map((n) => ({ name: n, data: readFileSync(join(cwd, n)) }))));
 const rel = join(root, 'release');
 const run = (cmd, args, opts = {}) =>
   execFileSync(cmd, args, { cwd: root, stdio: 'pipe', ...opts });
@@ -54,17 +59,20 @@ const files = pluginZipEntries(distFiles);
 for (const f of files)
   copyFileSync(join(root, distFiles.includes(f) ? 'dist' : '.', f), join(stage, name, f));
 for (const f of files) utimesSync(join(stage, name, f), 315532800, 315532800);
-execFileSync(
-  'zip',
-  ['-X', '-q', join(rel, `${name}-plugin.zip`), ...files.map((f) => `${name}/${f}`)],
-  { cwd: stage },
+zipFiles(
+  join(rel, `${name}-plugin.zip`),
+  stage,
+  files.map((f) => `${name}/${f}`),
 );
-const zipped = run('unzip', ['-Z1', join(rel, `${name}-plugin.zip`)])
-  .toString()
-  .trim()
-  .split('\n');
+// Read the archive back with the independent reader: entries, sizes, CRC-32 and the licence.
+const pluginEntries = readZip(readFileSync(join(rel, `${name}-plugin.zip`)));
+const zipped = pluginEntries.map((e) => e.name);
 if (JSON.stringify(zipped) !== JSON.stringify(files.map((f) => `${name}/${f}`))) {
   console.error(`Plugin archive has unexpected entries: ${zipped.join(', ')}`);
+  process.exit(1);
+}
+if (!zipEntry(pluginEntries, `${name}/LICENSE`).equals(readFileSync(join(root, 'LICENSE')))) {
+  console.error('Plugin archive LICENSE differs from LICENSE.');
   process.exit(1);
 }
 
@@ -132,9 +140,7 @@ for (const f of exampleFiles()) {
   utimesSync(join(exStage, `${name}-example`, f.path), 315532800, 315532800);
   exNames.push(`${name}-example/${f.path}`);
 }
-execFileSync('zip', ['-X', '-q', join(rel, `${name}-example-output.zip`), ...exNames.sort()], {
-  cwd: exStage,
-});
+zipFiles(join(rel, `${name}-example-output.zip`), exStage, exNames.sort());
 
 // Security review pack: the documents a reviewer needs, with fixed mtimes.
 const secStage = join(root, 'coverage', 'stage-security');
@@ -148,16 +154,14 @@ for (const d of secDocs) {
   utimesSync(target, 315532800, 315532800);
   secNames.push(`${name}-security-review/${d.split('/').pop()}`);
 }
-execFileSync('zip', ['-X', '-q', join(rel, `${name}-security-review.zip`), ...secNames.sort()], {
-  cwd: secStage,
-});
+zipFiles(join(rel, `${name}-security-review.zip`), secStage, secNames.sort());
 
 // SBOMs: runtime bundle has no runtime dependencies; the dev SBOM lists the build toolchain.
 const sbom = (file, extra) =>
   writeFileSync(
     join(rel, file),
-    run('npx', [
-      'cyclonedx-npm',
+    run(process.execPath, [
+      packageBin(root, '@cyclonedx/cyclonedx-npm', 'cyclonedx-npm'),
       '--output-format',
       'JSON',
       '--spec-version',
@@ -274,15 +278,10 @@ writeFileSync(
 );
 const allReview = walk(review).sort();
 for (const f of allReview) utimesSync(join(review, f), 315532800, 315532800);
-execFileSync(
-  'zip',
-  [
-    '-X',
-    '-q',
-    join(rel, `${name}-review-package.zip`),
-    ...allReview.map((f) => `LayerCode-Review/${f}`),
-  ],
-  { cwd: reviewStage },
+zipFiles(
+  join(rel, `${name}-review-package.zip`),
+  reviewStage,
+  allReview.map((f) => `LayerCode-Review/${f}`),
 );
 
 // Checksums.

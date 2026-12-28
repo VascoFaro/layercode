@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { readZip, writeZip, zipEntry } from '../scripts/zip-archive.mjs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -110,26 +110,16 @@ describe('release packaging carries the licence', () => {
   });
 
   it('a zip built from the plugin entry list holds LICENSE with its exact text', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'lc-licence-zip-'));
-    try {
-      const folder = join(dir, 'layercode');
-      execFileSync('mkdir', ['-p', folder]);
-      for (const f of RUNTIME_FILES) writeFileSync(join(folder, f), f);
-      for (const f of pluginZipEntries(RUNTIME_FILES).filter((f) => !RUNTIME_FILES.includes(f)))
-        writeFileSync(join(folder, f), read(f));
-      const zip = join(dir, 'plugin.zip');
-      execFileSync(
-        'zip',
-        ['-X', '-q', zip, ...pluginZipEntries(RUNTIME_FILES).map((f) => `layercode/${f}`)],
-        { cwd: dir },
-      );
-      expect(execFileSync('unzip', ['-Z1', zip]).toString().trim().split('\n')).toContain(
-        'layercode/LICENSE',
-      );
-      expect(execFileSync('unzip', ['-p', zip, 'layercode/LICENSE']).toString()).toBe(MIT_TEXT);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    // The same writer the release uses; read back with the independent reader.
+    const zip = writeZip(
+      pluginZipEntries(RUNTIME_FILES).map((f) => ({
+        name: `layercode/${f}`,
+        data: Buffer.from(RUNTIME_FILES.includes(f) ? f : read(f)),
+      })),
+    );
+    const entries = readZip(zip);
+    expect(entries.map((e) => e.name)).toContain('layercode/LICENSE');
+    expect(zipEntry(entries, 'layercode/LICENSE').toString('utf8')).toBe(MIT_TEXT);
   });
 
   it('ships the legal files in every documentation-style package', () => {

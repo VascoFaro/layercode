@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { npmCommand } from './node-tools.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sh = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: 'pipe', maxBuffer: 1 << 28 });
@@ -30,9 +31,15 @@ const work = mkdtempSync(join(tmpdir(), 'layercode-repro-'));
 try {
   sh('git', ['clone', '--quiet', '--no-hardlinks', root, join(work, 'clone')], root);
   const clone = join(work, 'clone');
-  sh('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], clone);
-  sh('node', ['scripts/build.mjs'], clone);
-  sh('node', ['scripts/build.mjs'], root);
+  const [npm, npmArgs, npmOptions] = npmCommand([
+    'ci',
+    '--no-audit',
+    '--no-fund',
+    '--loglevel=error',
+  ]);
+  execFileSync(npm, npmArgs, { ...npmOptions, cwd: clone, stdio: 'pipe', maxBuffer: 1 << 28 });
+  sh(process.execPath, ['scripts/build.mjs'], clone);
+  sh(process.execPath, ['scripts/build.mjs'], root);
   const a = hashes(join(root, 'dist'));
   const b = hashes(join(clone, 'dist'));
   const names = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();

@@ -113,7 +113,12 @@ export function setupSelects(ctx: Ctx): void {
       const T = optionType(ctx);
       let init = '[]';
       if (ctx.functional) {
-        const labels = own(ctx.config.interactions.options, target);
+        // Configured labels first, then the values the design already offers, then samples.
+        const designed = s.children.flatMap((c) =>
+          c.type === 'element' && c.tag === 'option' && getAttr(c, 'value') ? [viewText(c)] : [],
+        );
+        const labels =
+          own(ctx.config.interactions.options, target) ?? (designed.length > 0 ? designed : null);
         const list = labels ?? ['Option 1', 'Option 2', 'Option 3'];
         const taken = new Set<string>();
         sample = list.map((label) => {

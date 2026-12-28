@@ -358,6 +358,7 @@ async function mainPass(browser) {
     done.push(await helperAction(helper, 'component', 'component built'));
     done.push(await helperAction(helper, 'image', 'image built'));
     done.push(await helperAction(helper, 'token', 'token applied'));
+    done.push(await helperAction(helper, 'realworld', 'realworld built'));
     await page.waitForSelector('text=Inventory row', { timeout: 15000 });
     return done.join(', ');
   });
@@ -399,6 +400,45 @@ async function mainPass(browser) {
     await lc.waitForFunction(
       () => !/Pagination/.test(document.querySelector('.viewer')?.textContent ?? ''),
     );
+  });
+  await check('real-world dashboard: equipment rows become a typed list in a table', async () => {
+    await selectAndWait(page, lc, 'Equipment dashboard');
+    await showFile(lc, 'template');
+    await viewerHas(lc, /@for \(deviceRow of deviceRows; track deviceRow\.deviceId/);
+    const code = await lc.textContent('.viewer');
+    const missing = [
+      /role="columnheader"/,
+      /role="rowheader"/,
+      /role="cell"/,
+      /\[class\.[a-z0-9_-]+--odd\]="deviceRowOdd"/,
+      /\[attr\.data-status\]="statusVariant\(deviceRow\.status\)"/,
+    ].filter((re) => !re.test(code));
+    if (missing.length) throw new Error('missing: ' + missing.map(String).join(', '));
+    // A "Status" column is table data, not a live region.
+    if (/role="status"/.test(code)) throw new Error('a table cell is announced as a live region');
+    return 'typed rows, alternating rows and status colours, table roles';
+  });
+  await check('real-world dashboard: "Add device" never opens "Remove device"', async () => {
+    await lc.click('[data-view=interactions]');
+    await lc.check('#ix-mode-functional');
+    await waitText(lc, '#main', /Mode: Functional/);
+    await lc.click('[data-view=code]');
+    await showFile(lc, 'template');
+    await viewerHas(lc, /\(click\)="addDeviceClicked\.emit\(\)"/);
+    const code = await lc.textContent('.viewer');
+    const add = /<button[^>]*add-device[^>]*>/s.exec(code)?.[0] ?? '';
+    if (/open\w*Dialog/.test(add)) throw new Error('"Add device" opens a dialog: ' + add);
+    if (
+      !/\(click\)="removeSelectedDeviceRows\(\)"|\(click\)="onRemoveDeviceClicked\(\)"/.test(code)
+    )
+      throw new Error('"Remove device" does not ask for confirmation first');
+    if (!/<dialog[^>]*dialog-remove-device/.test(code))
+      throw new Error('the confirmation is not a native dialog');
+    await lc.click('[data-view=interactions]');
+    await lc.check('#ix-mode-presentation');
+    await lc.click('[data-view=code]');
+    await showFile(lc, 'template');
+    return 'add emits its own event; remove asks for confirmation';
   });
   await check('grid layout becomes CSS grid', async () => {
     await selectAndWait(page, lc, 'Card grid');

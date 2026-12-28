@@ -3,7 +3,8 @@ import { objectProperties } from '../contract';
 import { humanize } from '../registry';
 import type { ViewElement, ViewNode, ViewRepeat } from '../view';
 import { DEFAULT_PAGE_SIZES, type FilterKind } from './settings';
-import { nameVariant, type DialogApi } from './overlays';
+import { intentOf, type Intent } from './intent';
+import { dropOutput, nameVariant, simpleClick, type BulkAction, type DialogApi } from './overlays';
 import {
   attr,
   bind,
@@ -142,10 +143,20 @@ function relaxHeight(ctx: Ctx, e: ViewElement): void {
 }
 
 export interface CollectionHooks {
-  /** The dialog that confirms a row action with this label, if the design has one (functional). */
-  confirmFor?: (action: string) => DialogApi | undefined;
+  /**
+   * The dialog that confirms a row action with this label in the list with this row layer, if
+   * the design has one (functional).
+   */
+  confirmFor?: (action: string, list: string) => DialogApi | undefined;
   /** Statement that shows a toast message, when the design has a toast. */
   toast?: (message: string) => string | null;
+  /** A destructive toolbar action with a confirmation dialog acts on this list's selection. */
+  bulkRemove?: boolean;
+}
+
+export interface CollectionResult {
+  /** Removal of the selected rows, run by a confirmed toolbar action. */
+  bulk?: (action: Intent) => BulkAction | null;
 }
 
 /** Reads a text field of a row; absent values read as an empty string. */
@@ -153,15 +164,19 @@ function textOf(ctx: Ctx, v: string, f: Field): string {
   return f.optional ? `(${v}.${f.name} ?? ${ctx.q('')})` : `${v}.${f.name}`;
 }
 
-export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks): void {
+export function applyCollection(
+  ctx: Ctx,
+  r: RepeatDef,
+  hooks: CollectionHooks,
+): CollectionResult | null {
   const where = locate(ctx.out.root, r);
-  if (!where) return;
+  if (!where) return null;
   const { repeat, parent } = where;
   const row = repeat.children[0];
-  if (!row || row.type !== 'element') return;
+  if (!row || row.type !== 'element') return null;
   // Cells repeated inside one row are columns of a table, not a collection of records.
   const cellRole = /^(?:cell|gridcell|columnheader|rowheader)$/;
-  if (cellRole.test(getAttr(row, 'role') ?? '') || getAttr(parent, 'role') === 'row') return;
+  if (cellRole.test(getAttr(row, 'role') ?? '') || getAttr(parent, 'role') === 'row') return null;
   const settings = own(ctx.config.interactions.collections, r.rowLayer) ?? {};
   const fields = fieldsOf(ctx, r);
   const byName = new Map(fields.map((f) => [f.name, f]));
@@ -303,7 +318,8 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       selection === 'multiple'
         ? 'A checkbox per row and a "select all on this page" checkbox; emits the selected rows.'
         : 'A radio button per row; emits the selected row.',
-    defaultOn: false,
+    // A confirmed "Remove device" in the toolbar needs rows to act on.
+    defaultOn: !!hooks.bulkRemove && selection === 'multiple',
   });
   const wantExpand = ctx.offer({
     id: id('expand'),
@@ -361,7 +377,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     wantExpand ||
     wantRemove ||
     wantStates;
-  if (!anything) return;
+  if (!anything) return null;
 
   // ---- state ----------------------------------------------------------------------------------
   const p = r.listName;
@@ -430,13 +446,40 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       : []),
   ];
   const queryName = ctx.member(`${p} query`);
-  const query = ctx.state(queryName, queryType, `{ ${initial.join(', ')} }`);
+  let query = ctx.state(queryName, queryType, `{ ${initial.join(', ')} }`);
+  // Dropdown options come from the rows. A selected value that the rows no longer contain is
+  // dropped, so the dropdown, the shown rows and the emitted query never disagree.
+  const optionNames = new Map<string, string>();
+  const selectFilters = activeFilters.filter((f) => f.kind === 'select');
+  for (const f of selectFilters) {
+    const n = f.field.name;
+    const options = ctx.member(`${p} ${n} options`);
+    optionNames.set(n, options);
+    ctx.computed(options, 'readonly string[]', [
+      f.field.optional
+        ? `[...new Set(this.${read}.map((${v}) => ${textOf(ctx, v, f.field)}))].filter((value) => value !== ${ctx.q('')}).sort()`
+        : `[...new Set(this.${read}.map((${v}) => ${v}.${n}))].sort()`,
+    ]);
+  }
+  if (selectFilters.length > 0) {
+    const active = ctx.member(`${p} active query`);
+    const kept = selectFilters.map((f) => {
+      const n = f.field.name;
+      return `const ${n} = this.${optionNames.get(n)}().includes(current.filters.${n}) ? current.filters.${n} : ${ctx.q('')};`;
+    });
+    query = ctx.computed(active, queryType, [
+      `const current = this.${queryName}();`,
+      ...kept,
+      `return { ...current, filters: { ...current.filters, ${selectFilters.map((f) => f.field.name).join(', ')} } };`,
+    ]);
+  }
   const queryChange = ctx.member(`${p} query change`);
   ctx.output(queryChange, queryType);
   const loading = wantStates ? ctx.loading() : null;
 
-  const removed = wantRemove ? ctx.member(`removed ${p}`) : '';
-  if (wantRemove) ctx.state(removed, `readonly ${T}[]`, '[]');
+  const bulk = !!hooks.bulkRemove && wantSelect && selection === 'multiple' && local;
+  const removed = wantRemove || bulk ? ctx.member(`removed ${p}`) : '';
+  if (removed) ctx.state(removed, `readonly ${T}[]`, '[]');
   const selected = wantSelect ? ctx.member(`selected ${p}`) : '';
   const selectionChange = wantSelect ? ctx.member(`${p} selection change`) : '';
   if (wantSelect) {
@@ -469,7 +512,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
         conditions.push(`(filters.${n}To === ${ctx.q('')} || ${day} <= filters.${n}To)`);
       }
     }
-  if (wantRemove) conditions.unshift(`!this.${removed}().includes(${v})`);
+  if (removed) conditions.unshift(`!this.${removed}().includes(${v})`);
   if (conditions.length === 0) ctx.computed(matches, `readonly ${T}[]`, [`this.${read}`]);
   else {
     const body: string[] = [];
@@ -577,6 +620,8 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   const valueOf = ctx.controlValueHelper();
 
   let debounced = false;
+  let resetSpec: { reset: string; button: string | null } | null = null;
+  let selectClass = '';
   /** Statements that cancel a pending debounced search (used by reset). */
   const cancelSearch: string[] = [];
   let searchValue = `${query}.search`;
@@ -643,12 +688,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
   for (const f of setFilter ? activeFilters : []) {
     const n = f.field.name;
     if (f.kind === 'select') {
-      const options = ctx.member(`${p} ${n} options`);
-      ctx.computed(options, 'readonly string[]', [
-        f.field.optional
-          ? `[...new Set(this.${read}.map((${v}) => ${textOf(ctx, v, f.field)}))].filter((value) => value !== ${ctx.q('')}).sort()`
-          : `[...new Set(this.${read}.map((${v}) => ${v}.${n}))].sort()`,
-      ]);
+      const options = optionNames.get(n) as string;
       const handler = ctx.member(`on ${p} ${n} filter`);
       ctx.method(`${handler}(event: Event): void`, [
         `this.${setFilter}({ ${n}: ${valueOf}(event) });`,
@@ -659,7 +699,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
           'option',
           [],
           [attr('value', ''), bind('[selected]', `${query}.filters.${n} === ''`)],
-          [txt('All')],
+          [txt(allLabel(f.control))],
         ),
         {
           type: 'repeat',
@@ -768,14 +808,21 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       ...cancelSearch,
       `this.${update}({ ${resetChange.join(', ')} });`,
     ]);
-    toolbarItems.push(
-      el(
-        'button',
-        [ctx.cls('reset')],
-        [attr('type', 'button'), bind('(click)', `${reset}()`)],
-        [txt('Reset filters')],
-      ),
-    );
+    // The design's own "Reset filters" button resets the state instead of only emitting.
+    const designReset = findDesignReset(ctx);
+    if (designReset) {
+      dropOutput(ctx, simpleClick(designReset));
+      setAttr(designReset, bind('(click)', `${reset}()`));
+    } else
+      toolbarItems.push(
+        el(
+          'button',
+          [ctx.cls('reset')],
+          [attr('type', 'button'), bind('(click)', `${reset}()`)],
+          [txt('Reset filters')],
+        ),
+      );
+    resetSpec = { reset, button: designReset?.classes[0] ?? null };
   }
 
   // Sorting
@@ -910,9 +957,10 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
         `readonly ${radioGroup} = ${ctx.q(`${ctx.domId(`${p} selection`)}-`)} + String((nextInstanceId += 1));`,
       ]);
     }
+    selectClass = ctx.cls('select');
     const box = el(
       'input',
-      [ctx.cls('select')],
+      [selectClass],
       [
         attr('type', selection === 'multiple' ? 'checkbox' : 'radio'),
         ...(selection === 'single' ? [bind('[name]', radioGroup)] : []),
@@ -1058,7 +1106,7 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
       const output = click.slice(0, click.indexOf('.'));
       const emitted = click.slice(click.indexOf('(') + 1, -1) || v;
       const handler = ctx.member(`request ${output}`);
-      const dialog = hooks.confirmFor?.(viewText(b));
+      const dialog = hooks.confirmFor?.(viewText(b), r.rowLayer);
       const confirm =
         dialog?.confirmRow(T, (rowExpr) => [
           `this.${removeRow}(${rowExpr});`,
@@ -1295,7 +1343,117 @@ export function applyCollection(ctx: Ctx, r: RepeatDef, hooks: CollectionHooks):
     queryChange,
     selection: wantSelect ? { change: selectionChange, mode: selection } : null,
     states: wantStates,
+    reset: resetSpec,
+    selectFilter:
+      local && setFilter
+        ? (() => {
+            const f = activeFilters.find((x) => x.kind === 'select' && x.control);
+            const cls = f?.control?.classes[0];
+            return f && cls ? { cls, field: f.field.name } : null;
+          })()
+        : null,
   });
+
+  if (!bulk) return {};
+  return {
+    bulk: (action) => {
+      const what = [...action.objects].join(' ') || p;
+      const output = ctx.member(`${action.verb ?? 'remove'} ${what} requested`);
+      ctx.output(output, `readonly ${T}[]`);
+      const hasSelection = ctx.member(`has selected ${p}`);
+      ctx.computed(hasSelection, 'boolean', [`this.${selected}().length > 0`]);
+      const removeSelected = ctx.member(`remove selected ${p}`);
+      const body = [
+        `const rows = this.${selected}();`,
+        'if (rows.length === 0) {',
+        `${I}return;`,
+        '}',
+        `this.${removed}.update((current) => [...current, ...rows]);`,
+        `this.${selected}.set([]);`,
+        `this.${selectionChange}.emit([]);`,
+      ];
+      if (wantPaging)
+        body.push(
+          `if (this.${query}.page > this.${pageCount}()) {`,
+          `${I}this.${update}({ page: this.${pageCount}() });`,
+          '}',
+        );
+      body.push(`this.${output}.emit(rows);`);
+      const toastLine = hooks.toast?.('Selected items removed.') ?? null;
+      if (toastLine) body.push(toastLine);
+      ctx.method(`${removeSelected}(): void`, body);
+      return {
+        confirm: [`this.${removeSelected}();`],
+        disabled: `!${hasSelection}()`,
+        specs(button, dialog) {
+          const rowCls = row.classes[0];
+          const btnCls = button.classes[0];
+          const dcls = dialog.element.classes[0];
+          if (!rowCls || !btnCls || !dcls || !selectClass || r.model) return;
+          const sampleRows = r.fields[0]?.values.length ?? 0;
+          if (sampleRows === 0) return;
+          const fullPage = wantPaging && sampleRows > (pageSizes[0] ?? sampleRows);
+          const q = (x: string) => ctx.q(x);
+          const setup = [
+            'const host = fixture.nativeElement as HTMLElement;',
+            `const dialog = host.querySelector<HTMLDialogElement>(${q(`dialog.${dcls}`)});`,
+            `const button = host.querySelector<HTMLButtonElement>(${q(`.${btnCls}`)});`,
+            `const before = host.querySelectorAll(${q(`.${rowCls}`)}).length;`,
+            `const received: (readonly ${T}[])[] = [];`,
+            `component.${output}.subscribe((rows) => {`,
+            `${I}received.push(rows);`,
+            '});',
+            'expect(button?.disabled).toBe(true);',
+            `host.querySelector<HTMLInputElement>(${q(`.${rowCls} .${selectClass}`)})?.click();`,
+            'fixture.detectChanges();',
+            'expect(button?.disabled).toBe(false);',
+            'button?.click();',
+            'fixture.detectChanges();',
+            'expect(dialog?.open).toBe(true);',
+            `expect(host.querySelectorAll(${q(`.${rowCls}`)}).length).toBe(before);`,
+          ];
+          ctx.spec(
+            `should remove the selected ${humanize(p).toLowerCase()} only after confirmation`,
+            [
+              ...setup,
+              `component.${dialog.confirm}();`,
+              'fixture.detectChanges();',
+              'expect(received.length).toBe(1);',
+              'expect(received[0]?.length).toBe(1);',
+              `expect(host.querySelectorAll(${q(`.${rowCls}`)}).length).toBe(before${fullPage ? '' : ' - 1'});`,
+            ],
+          );
+          ctx.spec(
+            `should keep the selected ${humanize(p).toLowerCase()} when removal is cancelled`,
+            [
+              ...setup,
+              `component.${dialog.cancel}();`,
+              'fixture.detectChanges();',
+              'expect(received.length).toBe(0);',
+              `expect(host.querySelectorAll(${q(`.${rowCls}`)}).length).toBe(before);`,
+            ],
+          );
+        },
+      };
+    },
+  };
+}
+
+/** A design button outside rows and dialogs that resets ("Reset filters", "Clear"). */
+function findDesignReset(ctx: Ctx): ViewElement | null {
+  let found: ViewElement | null = null;
+  walk(ctx.out.root, ({ el: e, inRepeat }) => {
+    if (found || inRepeat || !simpleClick(e)) return;
+    if (intentOf(`${viewText(e)} ${getAttr(e, 'aria-label') ?? ''}`).verb === 'reset') found = e;
+  });
+  return found;
+}
+
+/** The design's "All statuses" placeholder names the empty choice; otherwise "All". */
+function allLabel(control: ViewElement | undefined): string {
+  const first = control?.children.find((c): c is ViewElement => c.type === 'element');
+  const label = first ? viewText(first).trim() : '';
+  return /^(all|any|every)\b/i.test(label) ? label : 'All';
 }
 
 function layoutFinding(ctx: Ctx, at: ReturnType<Ctx['node']>): void {
@@ -1332,6 +1490,10 @@ interface SpecInfo {
   queryChange: string;
   selection: { change: string; mode: 'single' | 'multiple' } | null;
   states: boolean;
+  /** The reset method and the design button that calls it, if any. */
+  reset: { reset: string; button: string | null } | null;
+  /** A design dropdown that filters a text field (functional). */
+  selectFilter: { cls: string; field: string } | null;
 }
 
 function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
@@ -1439,6 +1601,68 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
       'const distinct = new Set(values).size > 1;',
       'expect(distinct ? ascending !== descending : true).toBe(true);',
     ]);
+  }
+  const visible = (n: number) => (s.paging ? Math.min(n, s.pageSizes[0] ?? n) : n);
+  const filterField = s.selectFilter
+    ? r.fields.find((f) => f.name === s.selectFilter?.field)
+    : undefined;
+  const filterValue = filterField?.values.find((x) => x.trim() !== '');
+  const selectEl = s.selectFilter
+    ? `host.querySelector<HTMLSelectElement>(${q(`select.${s.selectFilter.cls}`)})`
+    : '';
+  const chooseFilter = (value: string) => [
+    `const select = ${selectEl};`,
+    'expect(select).not.toBeNull();',
+    'if (select) {',
+    `${I}select.value = ${q(value)};`,
+    `${I}select.dispatchEvent(new Event(${q('change')}));`,
+    '}',
+    'fixture.detectChanges();',
+  ];
+  if (s.reset && !debounced && (s.search || (local && filterValue !== undefined))) {
+    const steps: string[] = [host];
+    const checks: string[] = [];
+    if (s.search) {
+      steps.push(...typeSearch('no-such-value-zz'));
+      checks.push(`expect(${searchInput}?.value).toBe(${q('')});`);
+    }
+    if (local && filterValue !== undefined) {
+      steps.push(...chooseFilter(filterValue));
+      checks.push(`expect(select?.value).toBe(${q('')});`);
+    }
+    steps.push(
+      s.reset.button
+        ? `host.querySelector<HTMLButtonElement>(${q(`.${s.reset.button}`)})?.click();`
+        : `component.${s.reset.reset}();`,
+      'fixture.detectChanges();',
+      ...checks,
+    );
+    if (local) steps.push(`expect(${count}).toBe(${visible(rows)});`);
+    ctx.spec(`should reset the search and filters of ${r.listName}`, steps);
+  }
+  if (
+    local &&
+    filterField &&
+    filterValue !== undefined &&
+    r.stateful &&
+    !r.asInput &&
+    s.selectFilter
+  ) {
+    const n = filterField.name;
+    const matching = filterField.values.filter((x) => x === filterValue).length;
+    const rest = rows - matching;
+    ctx.spec(
+      `should drop a ${humanize(n).toLowerCase()} filter that the ${r.listName} no longer contain`,
+      [
+        host,
+        ...chooseFilter(filterValue),
+        `expect(${count}).toBe(${visible(matching)});`,
+        `component.${r.listName}.set(component.${r.listName}().filter((row) => row.${n} !== ${q(filterValue)}));`,
+        'fixture.detectChanges();',
+        `expect(select?.value).toBe(${q('')});`,
+        `expect(${count}).toBe(${visible(rest)});`,
+      ],
+    );
   }
   if (s.selection && local) {
     ctx.spec(`should emit the selected ${r.listName}`, [

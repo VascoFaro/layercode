@@ -4,7 +4,7 @@ LayerCode is built so that an approved release can stay installed unchanged for 
 
 ## What is frozen
 
-Feature development is frozen at 1.0.0 (see `docs/development-status.md`). The next steps are independent local acceptance testing (`docs/local-acceptance-guide.md`) and organisational security review.
+Feature development is frozen at 1.0.0, including the optional interaction layer that the owner authorised after the first freeze (see `docs/development-status.md`). The next steps are independent local acceptance testing (`docs/local-acceptance-guide.md`) and organisational security review.
 
 An approved release is the plugin directory (`manifest.json`, `plugin.js`, `ui.html`, `ui.css`, `ui.js`, `icon.*`, `VERSION`) hosted on an internal static server. It has no runtime dependency and makes no network request of its own, so nothing in it ages by itself. Verify a hosted copy at any time with `sha256sum -c SHA256SUMS` against the release checksums.
 

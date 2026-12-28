@@ -1,0 +1,28 @@
+LayerCode network-isolated Penpot run: network summary
+Commit 37458fd, Penpot 2.18.7, 2026-12-24 (UTC). Produced by integration/penpot/penpot.sh isolated-test.
+
+## Isolation probe and egress counter (console output of penpot.sh)
+internal network lcpenpot-isolated_penpot (172.18.0.0/16), internal=true
+external DNS: does not resolve
+direct connection: failed (ENETUNREACH)
+28 passed, 0 failed. Report: /repo/coverage/penpot-isolated-report.json
+28 passed, 0 failed. Report: /repo/coverage/penpot-isolated-after-restart.json
+packets that tried to leave the isolated network: 0
+
+## Plugin host requests (nginx access log of the plugin-host container, both passes)
+      8 GET /icon.png 200
+     10 GET /icon.png 304
+      8 GET /icon.svg 200
+     61 GET /icon.svg 304
+      8 GET /manifest.json 200
+     75 GET /manifest.json 304
+      8 GET /plugin.js 200
+     61 GET /plugin.js 304
+      8 GET /ui.css 200
+     61 GET /ui.css 304
+      8 GET /ui.html 200
+     61 GET /ui.html 304
+      8 GET /ui.js 200
+     61 GET /ui.js 304
+total: 446
+with an error status (4xx/5xx): 0

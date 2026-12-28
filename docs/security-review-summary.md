@@ -56,6 +56,12 @@ Penpot document ──(plugin API, read-only)──▶ plugin.js ──(postMess
 - **Hostile design text is neutralised in generated templates.**
   - Generated components are compiled with strict AOT and rendered under a strict CSP in a browser, for two Angular majors; any evaluated expression fails the run.
   - Independent fuzzing pushed 20,000 random strings through Angular's own template parser.
+- **The optional interaction layer adds no executable path from the design** (`docs/interactions.md`, `docs/security-model.md`).
+  - The default mode, presentation only, generates the same code as before.
+  - Interaction settings are validated: field names follow a strict grammar, prototype keys are rejected, labels are plain text and numbers are bounded.
+  - Every generated binding passes a token-level expression check and a binding-target check that refuses event-handler attributes, `innerHTML`, `outerHTML`, `srcdoc`, URL attributes and `style`.
+  - Generated code never calls an API operation by itself: row removal and form submission are emitted as typed outputs.
+  - Hostile fixtures are compiled, tested and rendered under a strict CSP in every interaction mode, and an independent review found no injection path (`docs/validation-results.md`).
 - **Generated components perform no network request when rendered:** 0 requests over all rendered cases.
 - **ZIP creation is constrained:**
   - It rejects traversal, absolute paths, backslashes, executable types, duplicates (case-insensitive), Windows device names and oversize input.

@@ -360,7 +360,7 @@ describe('dialogs and overlays', () => {
     expect(html(r)).toMatch(/^<dialog/);
     expect(html(r)).toContain('(cancel)=');
     expect(html(r)).toContain('autofocus');
-    expect(html(r)).toContain('aria-labelledby=');
+    expect(html(r)).toMatch(/\[attr\.aria-labelledby\]="domIds\.(\w+)"[\s\S]*\[id\]="domIds\.\1"/);
     expect(ts(r)).toContain('showModal()');
     expect(ts(r)).toMatch(/Confirmed = new EventEmitter<void>/);
     expect(ts(r)).toMatch(/Cancelled = new EventEmitter<void>/);

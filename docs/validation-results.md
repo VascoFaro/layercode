@@ -2,7 +2,72 @@
 
 Every report states its version, commit, environment, date, result and limitations. Current results come first; older iterations are kept below as history. Raw machine reports of the real-Penpot runs are in `docs/evidence/`. Nothing here is simulated unless it says so.
 
-## 1.0.0 (current): MIT licence and interaction layer
+## Unreleased: real-world generator improvements
+
+Changes since 1.0.0 (`1e6b9d5` on `main`) on branch `claude/wizardly-maxwell-8224f0`, not merged: dialog intent matching, repeated rows with colour variants, collection and filter state, table roles, per-instance element ids, fluid layout, real-world fixtures, Windows support. The generator changed, so the runs below replace the 1.0.0 runtime evidence for this branch. Nothing below is simulated.
+
+The reported Windows project and its self-hosted Penpot design were not available here. The defects were reproduced with a synthetic equipment dashboard of the same shape (`tests/realworld-fixtures.ts`) and with the same design built natively in Penpot by the test-only helper plugin.
+
+### Static checks, unit, snapshot and browser tests, generated Angular code
+
+- **Command:** `REQUIRE_BROWSER=1 npm run validate`
+- **Commit:** `d486d3b`. The working tree also held the new evidence files below and an edit to `docs/reproducibility.md` (committed as `06b7347`).
+- **Environment:** development container, Linux, Node 22.24.0, Chromium 159 (`/opt/pw-browsers`).
+- **Date:** 2026-12-28.
+
+| Check                                                  | Result                                                                                                                                                                                                                                                |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| typecheck, lint, format                                | pass                                                                                                                                                                                                                                                  |
+| Tests with coverage                                    | **768 tests in 25 files passed**, including the Chromium UI tests. Coverage: statements 92.43%, branches 84.51%, functions 95.74%, lines 94.42% (thresholds 90/80/90/90, unchanged).                                                                  |
+| Generated Angular code, baseline environment (18.2.14) | **476 cases**: Sass, strict `ngc`, **2738/2738** generated specs, **476/476** strict-CSP renders, 0 network requests. Includes the seven real-world designs in presentation, events and functional mode, and with the fluid layout on a 360px screen. |
+| Generated Angular code, current environment (22.3.4)   | same: 476 cases, 2738/2738 specs, 476/476 renders, 0 network requests                                                                                                                                                                                 |
+| Default (major 18) output on the current environment   | same                                                                                                                                                                                                                                                  |
+| Example application                                    | generated files in sync; production build; **26 behaviour checks pass** in Chromium; no console errors, no non-local requests                                                                                                                         |
+| Licence inventory                                      | up to date                                                                                                                                                                                                                                            |
+| build, `verify:dist`                                   | pass: 8 files, permissions `["content:read"]`                                                                                                                                                                                                         |
+| `npm audit`                                            | toolchain 0, current Angular environment 0, example application 0                                                                                                                                                                                     |
+
+Regression evidence for the fluid layout: with the new 360px render check but the previous generator (`src/core/layout.ts` and `src/core/build.ts` reverted), **all 36 fluid cases failed**: the content was wider than the screen by 36 to 640px. With the change, all pass.
+
+### Windows
+
+| Check                                                                                        | Result                                                                                                                                       |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI job "Windows" (`windows-latest`, Node 22), run 52295169397, commit `d486d3b`              | pass: `npm ci`, typecheck, format, **743 tests passed**, 25 skipped (the Chromium UI tests; no browser on that runner), build, `verify:dist` |
+| `dist/` built on Windows (CI log of that job) against `dist/` built on Linux (the run above) | **all 8 files byte-identical** (SHA-256)                                                                                                     |
+| `npm ci` with Node 20.18.0 (`engine-strict`)                                                 | refused: "Unsupported engine … Required: ^22.13.0 \|\| ^24.0.0 \|\| >=26.0.0"                                                                |
+
+Not verified on Windows: the Angular compatibility harness, the browser tests, the example application check, `npm run release` and the Penpot acceptance run. They run on Linux only.
+
+### Real Penpot
+
+The helper plugin builds the equipment dashboard natively (`realworld`). The host-mode run checks two new scenarios:
+
+- the rows become a typed `@for` list tracked by `deviceId`, with table roles, the odd-row class and status variants, and no live region in a cell;
+- in functional mode "Add device" emits its own event and never opens a dialog, while "Remove device" asks for confirmation in a native dialog.
+
+The isolated runs build the dashboard too. Chromium 159, Linux container, Docker Compose. Times are as recorded in the reports.
+
+| Run                                                                             | Commit                       | Penpot | Report time (UTC) | Result                                                                                     | Report                                                               |
+| ------------------------------------------------------------------------------- | ---------------------------- | ------ | ----------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| Host mode, before the row-header fix                                            | `713d7e3` (+ docs edits)     | 2.18.7 | 2026-12-28 12:23  | 39 of 40: **no `rowheader`** (Penpot lists children in stacking order); fixed in `a192bb4` | `docs/evidence/penpot-2.18-host-realworld-before-rowheader-fix.json` |
+| Host mode: `penpot.sh test`                                                     | `d486d3b`                    | 2.18.7 | 2026-12-28 12:29  | **40 of 40 passed**                                                                        | `docs/evidence/penpot-2.18-host-realworld.json`                      |
+| Network-isolated: `penpot.sh isolated-test`, first pass                         | `d486d3b` (+ evidence files) | 2.18.7 | 2026-12-28 12:35  | **30 of 30 passed**; 0 packets tried to leave                                              | `docs/evidence/penpot-2.18-isolated-realworld.json`                  |
+| Network-isolated, second pass after restarting Penpot (new accounts, reinstall) | `d486d3b` (+ evidence files) | 2.18.7 | 2026-12-28 12:38  | **30 of 30 passed**                                                                        | `docs/evidence/penpot-2.18-isolated-after-restart-realworld.json`    |
+| Host mode: `penpot.sh test`                                                     | `d486d3b` (+ evidence files) | 2.20.0 | 2026-12-28 12:41  | **40 of 40 passed**                                                                        | `docs/evidence/penpot-2.20.0-host-realworld.json`                    |
+
+"+ evidence files" means the run's working tree held untracked copies of earlier reports in `docs/evidence/`; the code was exactly `d486d3b`. The isolation probe and the egress counter are in `docs/evidence/penpot-2.18-isolated-realworld-network.txt`.
+
+### Release package
+
+- **Command:** `npm run release`, commit `06b7347`, clean tree, after `npm ci`.
+- **Result:** pass. The plugin archive was read back with the independent reader (entries, CRC-32, `LICENSE` byte for byte). Info-ZIP's `unzip -t` also finds no errors in any of the seven archives. Clean-clone reproducibility: **8 of 8 files identical**.
+- **Determinism:** a second full `npm run release` produced **identical checksums for all 12 lines of `SHA256SUMS`**. Archives now use stored entries from `scripts/zip-archive.mjs` instead of Info-ZIP, so their checksums differ from the 1.0.0 package.
+- Plugin archive SHA-256: `d76d4650f874aadd9049d3c8df9433824b4bfb22ebd51ee9d52fb011a93b286f`.
+
+**Limitations:** Chromium only. Angular environments pinned to 18.2.14 and 22.3.4. The reported Windows design was reproduced synthetically, not re-run. Responsive behaviour is verified on a 360px host for the seven real-world designs, not on real devices.
+
+## 1.0.0 (released, superseded on this branch): MIT licence and interaction layer
 
 This section replaces the evidence below for everything the runtime does: the MIT licence banner and the interaction layer changed the runtime, so none of the earlier runtime evidence is reused.
 
@@ -41,7 +106,7 @@ The host-mode scenario list now includes **"Interactions tab: functional mode ma
 Observations:
 
 - **Open/close cycles:** no plugin frame left in any run. Heap: 2.18 host 125.6 → 127.0 MiB (50 cycles), 2.18 isolated 125.5 → 127.1 MiB (50), after restart 125.3 → 125.6 MiB (5), 2.20 190.7 → 191.3 MiB (50).
-- **Isolation:** before the run, external DNS did not resolve and a direct connection failed (`ENETUNREACH`). The egress counter recorded **0 packets** leaving the network. The plugin host logged 446 requests, all for the seven runtime files, none with an error status.
+- **Isolation:** before the run, external DNS did not resolve and a direct connection failed (`ENETUNREACH`). The egress counter recorded **0 packets** leaving the network. The plugin host logged 446 requests, all for the seven runtime files, none with an error status (`docs/evidence/penpot-2.18-isolated-interactions-network.txt`, which also holds the probe and counter output).
 - **Permission prompt:** "Read the content of files that users have access to" only.
 
 **Limitations:** as before: Chromium only, one container host, synthetic designs, no evidence in the deploying organisation's own environment.

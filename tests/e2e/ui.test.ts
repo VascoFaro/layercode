@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toUi } from '../../src/penpot/messages';
 import { doc, flex, node, resetIds, text } from '../builders';
 import { interactionFixtures } from '../interaction-fixtures';
+import { readZip } from '../../scripts/zip-archive.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const PORT = 4571;
@@ -272,8 +273,8 @@ runner('inspector UI (Chromium)', () => {
     try {
       const p = join(dir, 'x.zip');
       await zip.saveAs(p);
-      expect(execFileSync('unzip', ['-tq', p]).toString()).toMatch(/No errors detected/);
-      expect(execFileSync('unzip', ['-Z1', p]).toString()).toContain(
+      // Independent integrity check (headers, sizes, CRC-32) of the downloaded archive.
+      expect(readZip(readFileSync(p)).map((e) => e.name)).toContain(
         'form-login/form-login.component.ts',
       );
     } finally {

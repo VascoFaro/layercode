@@ -27,7 +27,7 @@ export class InventoryListComponent {
 
 // ===== inventory-list.component.html
 <div class="inventory-list">
-  @for (inventoryRow of inventoryRows; track $index) {
+  @for (inventoryRow of inventoryRows; track inventoryRow.id) {
     <div class="inventory-list__inventory-row">
       <span class="inventory-list__id">{{ inventoryRow.id }}</span>
       <span class="inventory-list__name">{{ inventoryRow.name }}</span>

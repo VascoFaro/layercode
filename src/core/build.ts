@@ -20,7 +20,7 @@ import {
   isReservedIdentifier,
 } from './security';
 import { appearanceDecls, textColor, typographyDecls, type StyleCtx } from './style';
-import type { Decl, StyleRule, ViewAttr, ViewElement, ViewNode } from './view';
+import type { Decl, StyleRule, ViewAttr, ViewElement, ViewNode, ViewRepeat } from './view';
 
 export type ResolvedMode = 'element' | 'component' | 'screen';
 
@@ -80,6 +80,30 @@ export interface RepeatDef {
    */
   stateful?: { read: string; source?: string };
 }
+/**
+ * A value-to-variant lookup for rows whose style follows a value ("Online" is green): the
+ * component gets a `Map` from the design's values to safe variant names and a method that the
+ * template calls to set a `data-*` attribute.
+ */
+export interface VariantMap {
+  method: string;
+  map: string;
+  /** [design value, variant name]; variant names are lowercase slugs. */
+  entries: [string, string][];
+}
+
+/** What the generated spec checks for a styled list: odd rows or value variants. */
+export interface VariantCheck {
+  listName: string;
+  /** Class of the element that carries the variant. */
+  selector: string;
+  kind: 'odd' | 'attr';
+  /** `[class.x--odd]` class or `data-*` attribute name. */
+  name: string;
+  /** Expected value per sample row (attribute value, or "odd"/"" for the odd class). */
+  expected: string[];
+}
+
 export interface TokenDef {
   name: string;
   value: string;
@@ -93,6 +117,8 @@ export interface BuildOutput {
   outputs: OutputDef[];
   controls: ControlDef[];
   repeats: RepeatDef[];
+  variantMaps: VariantMap[];
+  variantChecks: VariantCheck[];
   imports: MappingImport[];
   usesForms: boolean;
   hasFormElement: boolean;
@@ -150,6 +176,47 @@ interface Hints {
   ariaRole?: string;
   rowIndex?: number;
   parentName?: string;
+  /** Inside a table: table semantics take precedence over name-based roles such as status. */
+  inTable?: boolean;
+  /** The first cell of each body row names the row (its column is an id or a name). */
+  rowHeader?: boolean;
+}
+
+/** Column headers whose cells identify their row, so the first cell becomes a row header. */
+const ROW_HEADER_COLUMN = /\b(id|identifier|name|title|key|code|number|no)\b/i;
+/** Roles that only describe how text looks in a cell; inside tables the cell role wins. */
+const TABLE_TEXT_ROLES = new Set<Role>(['status', 'badge', 'label']);
+/** A dropdown placeholder that means "no filter": "All statuses", "Any type". */
+/** Containers whose items may move to a new line on a narrow screen (rows and controls never). */
+const WRAPPING_ROLES: ReadonlySet<Role> = new Set<Role>([
+  'container',
+  'section',
+  'header',
+  'footer',
+  'nav',
+  'form',
+  'card',
+  'list',
+]);
+const ALL_CHOICE = /^(all|any|every)\b/i;
+
+/** A colour that changes between otherwise identical rows, and what explains the change. */
+interface PaintVariant {
+  /** Path of the node inside a row. */
+  rel: number[];
+  kind: 'bg' | 'text';
+  /** Paint key per row. */
+  keys: string[];
+  /** The node at `rel` in every row. */
+  nodes: IRNode[];
+  basis: { type: 'parity' } | { type: 'field'; rel: number[]; values: string[] };
+}
+
+interface RunAnalysis {
+  count: number;
+  variants: PaintVariant[];
+  /** Set when the rows look alike but differ in a way that cannot be explained. */
+  rejected?: string;
 }
 
 interface RepeatState {
@@ -186,10 +253,16 @@ export class Builder {
   private readonly mappedOutputs = new Map<string, string>();
   private readonly controls: ControlDef[] = [];
   private readonly repeats: RepeatDef[] = [];
+  private readonly variantMaps: VariantMap[] = [];
+  private readonly variantChecks: VariantCheck[] = [];
+  /** Dropdowns outside rows, whose options may come from a list column of the same name. */
+  private readonly selects: { node: IRNode; key: string }[] = [];
   private readonly imports = new Map<string, MappingImport>();
   private readonly tokenDefs = new Map<string, TokenDef>();
   private readonly colorUse = new Map<string, number>();
   private readonly clickTargets: ClickTarget[] = [];
+  /** True while building inside a table, where fluid output keeps the design widths. */
+  private fixedLayout = false;
   private readonly labelFor = new Map<string, { id: string; text: string }>();
   private repeat: RepeatState | null = null;
   private usesForms = false;
@@ -236,6 +309,7 @@ export class Builder {
       inRepeat: false,
     });
     const rootEl = root && root.type === 'element' ? root : this.emptyRoot();
+    this.fillSelectsFromLists(rootEl);
     if (this.doc.truncatedNodes > 0) {
       this.finding(
         'LC-LIMIT-001',
@@ -253,6 +327,8 @@ export class Builder {
       outputs: this.outputs,
       controls: this.controls,
       repeats: this.repeats,
+      variantMaps: this.variantMaps,
+      variantChecks: this.variantChecks,
       imports: [...this.imports.values()],
       usesForms: this.usesForms,
       hasFormElement: this.hasFormElement,
@@ -448,7 +524,31 @@ export class Builder {
     }
     if (sem.mapping) return this.buildMapped(node, sem.mapping, parent, plan, isRoot, hints, path);
 
-    const role: Role = this.effectiveRole(node, sem);
+    const role: Role = this.effectiveRole(node, sem, hints);
+    const outerFixed = this.fixedLayout;
+    // Table rows and cells keep the design widths: the table scrolls instead of squeezing them.
+    this.fixedLayout = outerFixed || Boolean(hints.inTable);
+    try {
+      return this.dispatch(node, sem, role, parent, plan, isRoot, hints, path);
+    } finally {
+      this.fixedLayout = outerFixed;
+    }
+  }
+
+  private get fluid(): boolean {
+    return this.config.responsive === 'fluid' && !this.fixedLayout;
+  }
+
+  private dispatch(
+    node: IRNode,
+    sem: Semantic,
+    role: Role,
+    parent: ContainerPlan | null,
+    plan: ContainerPlan,
+    isRoot: boolean,
+    hints: Hints,
+    path: number[],
+  ): ViewNode | null {
     switch (role) {
       case 'input':
       case 'select':
@@ -469,8 +569,19 @@ export class Builder {
     }
   }
 
-  private effectiveRole(node: IRNode, sem: Semantic): Role {
+  private effectiveRole(node: IRNode, sem: Semantic, hints?: Hints): Role {
     if (node.kind === 'rectangle' && node.fills[0]?.image && sem.role === 'shape') return 'image';
+    // A "Status" column is not a live region: in a table, the cell or header role applies.
+    if (hints?.inTable && TABLE_TEXT_ROLES.has(sem.role))
+      return node.kind === 'text' ? 'text' : 'container';
+    // <p> and <h1>–<h6> hold phrasing content only: a "Body" board with blocks inside is a div.
+    if (
+      (sem.role === 'paragraph' || sem.role === 'heading') &&
+      node.kind !== 'text' &&
+      node.children.some((c) => !c.hidden) &&
+      !this.singleText(node)
+    )
+      return 'container';
     return sem.role;
   }
 
@@ -485,6 +596,7 @@ export class Builder {
     d.push(
       ...placementDecls(node, parent, plan, this.config, this.ctx, {
         isRoot,
+        fixed: this.fixedLayout,
         ...(widthAuto ? { widthOverride: 'auto' as const } : {}),
       }),
     );
@@ -552,12 +664,37 @@ export class Builder {
     if (tag === 'ul') decls.push(['padding', '0'], ['list-style', 'none']);
     if (tag === 'button') decls.push(['cursor', 'pointer']);
     if (tag === 'button' && !node.strokes[0]) decls.push(['border', '0']);
-    if (isText && node.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+    // Fluid text may wrap, also in table cells: long values then break instead of overflowing.
+    if (isText && node.text?.grow === 'auto-width' && this.config.responsive !== 'fluid')
+      decls.push(['white-space', 'nowrap']);
     decls.push(...this.baseDecls(node, parent, plan, isRoot));
     if (!isText) {
       this.warnFills(node);
-      if (node.children.some((c) => !c.hidden) || isRoot || consumed) decls.push(...plan.decls);
+      if (node.children.some((c) => !c.hidden) || isRoot || consumed) {
+        decls.push(...plan.decls);
+        if (
+          this.fluid &&
+          plan.flow === 'row' &&
+          WRAPPING_ROLES.has(role) &&
+          node.children.filter((c) => !c.hidden).length > 1
+        )
+          decls.push(['flex-wrap', 'wrap']);
+      }
       decls.push(...appearanceDecls(node, this.ctx));
+      if (this.config.responsive === 'fluid' && role === 'table')
+        decls.push(['overflow-x', 'auto']);
+      if (this.fluid && role === 'dialog') {
+        // Never wider or taller than the screen; the content scrolls inside instead.
+        const W = node.box.width;
+        decls.push(
+          [
+            'max-width',
+            W > 0 ? `min(${this.ctx.len(W)}, calc(100vw - 2rem))` : 'calc(100vw - 2rem)',
+          ],
+          ['max-height', 'calc(100vh - 2rem)'],
+          ['overflow', 'auto'],
+        );
+      }
     } else {
       decls.push(
         ...this.textStyle(node),
@@ -566,8 +703,12 @@ export class Builder {
     }
     if (consumed) {
       decls.push(...this.textStyle(consumed));
-      if (consumed.text?.grow === 'auto-width') decls.push(['white-space', 'nowrap']);
+      if (consumed.text?.grow === 'auto-width' && this.config.responsive !== 'fluid')
+        decls.push(['white-space', 'nowrap']);
     }
+    // Long values (identifiers, addresses) break instead of overflowing a narrow column.
+    if ((isText || consumed) && this.config.responsive === 'fluid')
+      decls.push(['overflow-wrap', 'anywhere']);
     const { classes } = this.register(node, sem, isRoot, dedupeDecls(decls));
     const attrs: ViewAttr[] = [];
     const children: ViewNode[] = [];
@@ -772,25 +913,62 @@ export class Builder {
       if (role === 'list') h.forceTag = 'li';
       else delete h.forceTag;
       if (role === 'table') {
+        h.inTable = true;
         h.ariaRole = 'row';
         h.rowIndex = index;
         if (/header|head/i.test(child.name)) h.rowIndex = 0;
         else if (index === 0) h.rowIndex = 1;
+        h.rowHeader = rowHeader;
       } else if (hints.ariaRole === 'row')
-        h.ariaRole = hints.rowIndex === 0 ? 'columnheader' : 'cell';
+        h.ariaRole =
+          hints.rowIndex === 0
+            ? 'columnheader'
+            : index === 0 && hints.rowHeader
+              ? 'rowheader'
+              : 'cell';
       else delete h.ariaRole;
+      if (h.ariaRole !== 'row') delete h.rowHeader;
       return h;
     };
+    const header = role === 'table' ? ordered.find((c) => /header|head/i.test(c.name)) : undefined;
+    // The visually first header cell: Penpot lists children in stacking order, not left to right.
+    const firstHeaderCell = header?.children
+      .filter((c) => !c.hidden)
+      .reduce<IRNode | undefined>(
+        (best, c) =>
+          !best || c.box.x < best.box.x || (c.box.x === best.box.x && c.box.y < best.box.y)
+            ? c
+            : best,
+        undefined,
+      );
+    const rowHeader =
+      firstHeaderCell !== undefined && ROW_HEADER_COLUMN.test(firstText(firstHeaderCell) ?? '');
     this.pairLabels(ordered, hints);
     let i = 0;
+    let keepUntil = 0;
     while (i < ordered.length) {
       const child = ordered[i] as IRNode;
-      const run = this.repeatRun(ordered, i, parentTag);
-      if (run > 1 && !hints.inRepeat) {
-        out.push(
-          this.buildRepeat(node, plan, ordered.slice(i, i + run), childHints(child, i), path),
+      const run =
+        i < keepUntil || hints.inRepeat
+          ? { count: 1, variants: [] }
+          : this.repeatRun(ordered, i, parentTag);
+      if (run.rejected) {
+        keepUntil = i + run.count;
+        this.finding(
+          'LC-REPEAT-003',
+          'warning',
+          `${run.count} elements look like rows of one list, but ${run.rejected}, so they are kept as separate elements.`,
+          child,
+          'Give the rows the same style, or make the difference follow the row order or a value in the row (for example a status text).',
         );
-        i += run;
+      } else if (run.count > 1) {
+        const h = childHints(child, i);
+        // Repeated cells share one template, so none of them can be the row header.
+        if (h.ariaRole === 'rowheader') h.ariaRole = 'cell';
+        out.push(
+          this.buildRepeat(node, plan, ordered.slice(i, i + run.count), h, path, run.variants),
+        );
+        i += run.count;
         continue;
       }
       const childPlan = planContainer(child, this.config, this.ctx);
@@ -824,34 +1002,52 @@ export class Builder {
 
   // ---- repeated elements ------------------------------------------------------------------
 
-  private signature(n: IRNode, top: boolean, insideControl: boolean): string {
+  /**
+   * The structure of an element, without the details that legitimately change between rows of
+   * one list: solid colours (alternating backgrounds, status colours), the width of text that
+   * grows with its content, the size of containers that hug their content, and positions that a
+   * flex or grid layout derives from those sizes. Everything else must match exactly.
+   */
+  private signature(n: IRNode, top: boolean, insideControl: boolean, inFlow = false): string {
     const role = classify(n, this.config).role;
     const ctl = insideControl || CONTROL_ROLES.has(role);
+    const t = n.text;
+    const hugW =
+      t?.grow === 'auto-width' ||
+      n.childLayout?.horizontalSizing === 'auto' ||
+      n.selfSizing?.horizontal === 'auto';
+    const hugH =
+      t?.grow === 'auto-width' ||
+      t?.grow === 'auto-height' ||
+      n.childLayout?.verticalSizing === 'auto' ||
+      n.selfSizing?.vertical === 'auto';
+    const flow = !!n.layout;
     return JSON.stringify([
       n.kind,
-      n.name.replace(/\d+/g, '#'),
-      top ? 0 : [n.box.x, n.box.y],
-      n.box.width,
-      n.box.height,
+      top ? rowName(n) : n.name.replace(/\d+/g, '#'),
+      top || inFlow ? 0 : [n.box.x, n.box.y],
+      hugW ? 0 : n.box.width,
+      hugH ? 0 : n.box.height,
       n.hidden ?? false,
-      n.fills,
+      paintShape(n.fills),
       n.strokes,
       n.radius,
       n.opacity,
       n.shadows,
       n.layout,
       n.childLayout,
-      n.component?.name,
-      n.text ? [n.text.typography, n.text.grow, ctl ? n.text.characters : ''] : 0,
-      n.children.map((c) => this.signature(c, false, ctl)),
+      top ? rowComponent(n) : n.component?.name,
+      t ? [t.typography, t.grow, ctl ? t.characters : ''] : 0,
+      n.children.map((c) => this.signature(c, false, ctl, flow && !c.childLayout?.absolute)),
     ]);
   }
 
-  private repeatRun(ordered: IRNode[], start: number, parentTag: string): number {
+  private repeatRun(ordered: IRNode[], start: number, parentTag: string): RunAnalysis {
+    const single: RunAnalysis = { count: 1, variants: [] };
     const threshold = this.config.repeatThreshold;
     const first = ordered[start] as IRNode;
     if (ordered.length - start < threshold || first.kind === 'text' || parentTag === 'select')
-      return 1;
+      return single;
     const sig = this.signature(first, true, false);
     let n = 1;
     while (
@@ -867,8 +1063,11 @@ export class Builder {
       classify(first, this.config).role === 'button' ||
       this.hasBlockingInteractive(first)
     )
-      return 1;
-    return n;
+      return single;
+    const items = ordered.slice(start, start + n);
+    const variants = analyzeVariants(items);
+    if (typeof variants === 'string') return { count: n, variants: [], rejected: variants };
+    return { count: n, variants };
   }
 
   /** Interactive widgets keep individual outputs and controls, so they are never folded into a list. */
@@ -900,6 +1099,7 @@ export class Builder {
     items: IRNode[],
     hints: Hints,
     path: number[],
+    variants: PaintVariant[] = [],
   ): ViewNode {
     const first = items[0] as IRNode;
     const base = isGenericName(first.name) ? 'item' : first.name;
@@ -975,7 +1175,7 @@ export class Builder {
       'Replace the sample data with your own source of items.',
     );
     if (this.config.controlFlow === 'directives') this.usesNgFor = true;
-    return {
+    const repeat: ViewRepeat = {
       type: 'repeat',
       itemVar,
       listExpr: this.repeatListExpr(listName),
@@ -983,6 +1183,124 @@ export class Builder {
       ...(trackFn ? { trackFn } : {}),
       children: view ? [view] : [],
     };
+    if (view && variants.length > 0)
+      this.applyVariants(repeat, view, variants, first, listName, !binding);
+    return repeat;
+  }
+
+  /**
+   * Keeps the look of every row: colours that alternate get an odd-row class, and colours that
+   * follow a value get a `data-*` attribute set through a lookup of the design's values. All
+   * names and selectors are generated slugs; design text only ever appears as TypeScript string
+   * literals in the lookup.
+   */
+  private applyVariants(
+    repeat: ViewRepeat,
+    view: ViewNode,
+    variants: PaintVariant[],
+    first: IRNode,
+    listName: string,
+    sampleRows: boolean,
+  ): void {
+    const byBasis = new Map<
+      string,
+      { attr: string; method: string; tones: Map<string, string> } | null
+    >();
+    for (const v of variants) {
+      const node = v.nodes[0] as IRNode;
+      const target =
+        findElement(view, node.id) ??
+        (v.kind === 'text' ? findElement(view, parentAt(first, v.rel)?.id ?? '') : null);
+      const cls = target?.classes[0];
+      if (!target || !cls) continue;
+      const decls = (k: number): Decl[] => paintDecls(v.nodes[k] as IRNode, v.kind, this.ctx);
+      if (v.basis.type === 'parity') {
+        repeat.oddVar ??= `${repeat.itemVar}Odd`;
+        const odd = `${cls}--odd`;
+        if (!target.attrs.some((a) => a.name === `[class.${odd}]`)) {
+          target.attrs.push({ name: `[class.${odd}]`, value: repeat.oddVar, kind: 'binding' });
+          if (sampleRows)
+            this.variantChecks.push({
+              listName,
+              selector: cls,
+              kind: 'odd',
+              name: odd,
+              expected: v.keys.map((_, k) => (k % 2 === 1 ? 'odd' : '')),
+            });
+        }
+        this.rules.push({ className: cls, suffix: `.${odd}`, decls: decls(1) });
+        continue;
+      }
+      const basisKey = v.basis.rel.join('.');
+      let lookup = byBasis.get(basisKey);
+      if (lookup === undefined) {
+        lookup = this.variantLookup(view, first, v.basis.rel, v.basis.values);
+        byBasis.set(basisKey, lookup);
+        if (!lookup)
+          this.finding(
+            'LC-REPEAT-004',
+            'info',
+            'Rows differ in colour by a value that is not bound to the data, so every row uses the style of the first row.',
+            node,
+            'Map the value to a model property in the binding, or give the rows the same style.',
+          );
+      }
+      if (!lookup) continue;
+      const { attr, method, tones } = lookup;
+      const expr = interpIn(
+        findElement(view, nodeAt(first, v.basis.rel)?.id ?? '') ??
+          findElement(view, parentAt(first, v.basis.rel)?.id ?? ''),
+      );
+      if (!expr) continue;
+      if (!target.attrs.some((a) => a.name === `[attr.${attr}]`)) {
+        target.attrs.push({ name: `[attr.${attr}]`, value: `${method}(${expr})`, kind: 'binding' });
+        if (sampleRows)
+          this.variantChecks.push({
+            listName,
+            selector: cls,
+            kind: 'attr',
+            name: attr,
+            expected: v.basis.values.map((x) => tones.get(x) ?? ''),
+          });
+      }
+      const done = new Set<string>();
+      v.basis.values.forEach((value, k) => {
+        const tone = tones.get(value);
+        if (!tone || done.has(tone) || v.keys[k] === v.keys[0]) return;
+        done.add(tone);
+        this.rules.push({ className: cls, suffix: `[${attr}="${tone}"]`, decls: decls(k) });
+      });
+    }
+  }
+
+  /** One lookup per value column: "status" → `statusVariant(device.status)`, `data-status`. */
+  private variantLookup(
+    view: ViewNode,
+    first: IRNode,
+    rel: number[],
+    values: string[],
+  ): { attr: string; method: string; tones: Map<string, string> } | null {
+    const textNode = nodeAt(first, rel);
+    const expr = interpIn(
+      findElement(view, textNode?.id ?? '') ?? findElement(view, parentAt(first, rel)?.id ?? ''),
+    );
+    if (!expr) return null;
+    const field = expr.slice(expr.lastIndexOf('.') + 1);
+    const slug = kebabCase(field).slice(0, 32).replace(/-+$/, '') || 'value';
+    const method = this.members.member(`${field} variant`, 'rowVariant');
+    const map = this.members.member(`${field} variants`, 'rowVariants');
+    const tones = new Map<string, string>();
+    const used = new Set<string>();
+    for (const v of values) {
+      if (tones.has(v)) continue;
+      const base = kebabCase(v).slice(0, 32).replace(/-+$/, '') || 'value';
+      let tone = base;
+      for (let k = 2; used.has(tone); k += 1) tone = `${base}-${k}`;
+      used.add(tone);
+      tones.set(v, tone);
+    }
+    this.variantMaps.push({ method, map, entries: [...tones] });
+    return { attr: `data-${slug}`, method, tones };
   }
 
   /**
@@ -1074,9 +1392,23 @@ export class Builder {
   }
 
   /** Tracks rows by the configured identifier field; falls back to the index with a finding. */
-  private trackExpression(itemVar: string, fields: { name: string }[], at: IRNode): string {
+  private trackExpression(
+    itemVar: string,
+    fields: { name: string; values: string[] }[],
+    at: IRNode,
+  ): string {
     const key = this.config.trackBy;
-    if (!key) return '$index';
+    if (!key) {
+      // An identifier column ("Device ID", "id") with a different value in every row is a
+      // stable key; anything less certain is tracked by position.
+      const id = fields.find(
+        (f) =>
+          (f.name === 'id' || /^[a-z][A-Za-z0-9]*Id$/.test(f.name)) &&
+          f.values.every((v) => v.trim() !== '') &&
+          new Set(f.values).size === f.values.length,
+      );
+      return id ? `${itemVar}.${id.name}` : '$index';
+    }
     if (fields.some((f) => f.name === key)) return `${itemVar}.${key}`;
     this.finding(
       'LC-REPEAT-002',
@@ -1090,6 +1422,44 @@ export class Builder {
 
   private repeatListExpr(listName: string): string {
     return this.mode === 'component' ? this.read(listName) : listName;
+  }
+
+  /**
+   * A dropdown named after a list column ("Select/Status" next to rows with a status) offers
+   * the column's values from the design instead of a lone placeholder.
+   */
+  private fillSelectsFromLists(root: ViewNode): void {
+    const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const { node, key } of this.selects) {
+      const hints = [key, node.name.split('/')[1] ?? ''].map(flat).filter(Boolean);
+      const field = this.repeats
+        .flatMap((r) => r.fields)
+        .find((f) => hints.includes(flat(f.name)) && f.values.some((v) => v.trim() !== ''));
+      const el = field ? findElement(root, node.id) : null;
+      if (!field || !el || el.tag !== 'select') continue;
+      const values = [...new Set(field.values.map((v) => v.trim()).filter(Boolean))].sort((a, b) =>
+        a < b ? -1 : a > b ? 1 : 0,
+      );
+      for (const v of values)
+        el.children.push({
+          type: 'element',
+          tag: 'option',
+          irId: node.id,
+          classes: [],
+          attrs: [{ name: 'value', value: v, kind: 'static' }],
+          children: [{ type: 'text', text: v }],
+          void: false,
+        });
+      const i = this.findings.findIndex((f) => f.rule === 'LC-SEM-004' && f.nodeId === node.id);
+      if (i >= 0) this.findings.splice(i, 1);
+      this.finding(
+        'LC-SEM-006',
+        'info',
+        `The dropdown offers the ${values.length} values of the list column "${field.name}" found in the design.`,
+        node,
+        'Bind the options to your data when the values come from a service.',
+      );
+    }
   }
 
   // ---- label pairing ----------------------------------------------------------------------
@@ -1217,6 +1587,8 @@ export class Builder {
         this.config.reactiveForms && !hints.inRepeat
           ? []
           : [{ name: 'selected', value: null, kind: 'static' as const }];
+      // "All statuses" is a real choice (no filter), not a prompt to pick something.
+      const allChoice = !!placeholder && ALL_CHOICE.test(placeholder);
       children.push({
         type: 'element',
         tag: 'option',
@@ -1224,12 +1596,13 @@ export class Builder {
         classes: [],
         attrs: [
           { name: 'value', value: '', kind: 'static' },
-          { name: 'disabled', value: null, kind: 'static' },
+          ...(allChoice ? [] : [{ name: 'disabled', value: null, kind: 'static' as const }]),
           ...sel,
         ],
         children: placeholder ? [{ type: 'text', text: placeholder }] : [],
         void: false,
       });
+      if (!hints.inRepeat) this.selects.push({ node, key });
     }
     return {
       type: 'element',
@@ -1581,6 +1954,125 @@ function textAtPath(root: IRNode, path: number[]): string | null {
   let cur: IRNode | undefined = root;
   for (const i of path) cur = cur?.children[i];
   return cur?.text?.characters ?? null;
+}
+
+// ---- row variants -----------------------------------------------------------------------------
+
+/** Paint type, not colour: solid colours may differ between rows; images and gradients may not. */
+function paintShape(fills: IRNode['fills']): string {
+  return fills.some((p) => p.image || p.gradient) ? JSON.stringify(fills) : 'solid';
+}
+
+/** Row name without numbers; instances of one component's variants ("Row/Alt") share a name. */
+function rowName(n: IRNode): string {
+  const name = n.name.replace(/\d+/g, '#');
+  return n.component?.isInstance && name.includes('/')
+    ? name.slice(0, name.lastIndexOf('/'))
+    : name;
+}
+
+function rowComponent(n: IRNode): string | undefined {
+  const c = n.component?.name;
+  return c && n.component?.isInstance && c.includes('/') ? c.slice(0, c.lastIndexOf('/')) : c;
+}
+
+function nodeAt(root: IRNode, rel: number[]): IRNode | undefined {
+  let cur: IRNode | undefined = root;
+  for (const i of rel) cur = cur?.children[i];
+  return cur;
+}
+
+function parentAt(root: IRNode, rel: number[]): IRNode | undefined {
+  return rel.length === 0 ? undefined : nodeAt(root, rel.slice(0, -1));
+}
+
+function findElement(view: ViewNode, irId: string): ViewElement | null {
+  if (!irId) return null;
+  if (view.type === 'element' && view.irId === irId) return view;
+  if (view.type !== 'element' && view.type !== 'repeat') return null;
+  for (const c of view.children) {
+    const f = findElement(c, irId);
+    if (f) return f;
+  }
+  return null;
+}
+
+/** The row expression shown in an element: `device.status`. */
+function interpIn(e: ViewElement | null): string | null {
+  const i = e?.children.find((c) => c.type === 'interp');
+  return i && i.type === 'interp' ? i.expr : null;
+}
+
+function paintDecls(n: IRNode, kind: 'bg' | 'text', ctx: StyleCtx): Decl[] {
+  if (kind === 'text') return [['color', textColor(n, ctx) ?? 'inherit']];
+  const bg = appearanceDecls(n, ctx).filter(
+    ([p]) => p === 'background-color' || p === 'background',
+  );
+  return bg.length > 0 ? bg : [['background-color', 'transparent']];
+}
+
+/**
+ * Finds every colour that changes between rows and explains it by the row order (alternating
+ * backgrounds) or by a value in the row (a status text and its colour). Returns the reason as
+ * text when a change has no explanation; the rows are then kept as they are in the design.
+ */
+function analyzeVariants(items: IRNode[]): PaintVariant[] | string {
+  const variants: PaintVariant[] = [];
+  const texts: { rel: number[]; values: string[] }[] = [];
+  const visit = (nodes: IRNode[], rel: number[]): void => {
+    const head = nodes[0] as IRNode;
+    if (head.hidden) return;
+    if (head.kind === 'text' && head.text)
+      texts.push({ rel, values: nodes.map((x) => x.text?.characters.trim() ?? '') });
+    const keys = nodes.map((x) => JSON.stringify(x.fills));
+    if (keys.some((k) => k !== keys[0]))
+      variants.push({
+        rel,
+        kind: head.kind === 'text' ? 'text' : 'bg',
+        keys,
+        nodes,
+        basis: { type: 'parity' },
+      });
+    head.children.forEach((_, i) =>
+      visit(
+        nodes.map((x) => x.children[i] as IRNode),
+        [...rel, i],
+      ),
+    );
+  };
+  visit(items, []);
+  const explains = (keys: string[], values: string[]): boolean => {
+    const seen = new Map<string, string>();
+    return values.every((v, k) => {
+      const prev = seen.get(v);
+      if (prev !== undefined) return prev === keys[k];
+      seen.set(v, keys[k] as string);
+      return true;
+    });
+  };
+  const parity = (keys: string[]): boolean =>
+    keys.length >= 3 && keys[0] !== keys[1] && keys.every((k, i) => k === keys[i % 2]);
+  /** A column with repeated values ("Online" twice) that predicts the colour. */
+  const column = (keys: string[]) =>
+    texts
+      .filter((t) => new Set(t.values).size < t.values.length && explains(keys, t.values))
+      .sort((a, b) => new Set(a.values).size - new Set(b.values).size)[0];
+  for (const v of variants) {
+    const own = texts.find((t) => t.rel.join('.') === v.rel.join('.'));
+    if (v.kind === 'text' && own && explains(v.keys, own.values)) {
+      v.basis = { type: 'field', rel: own.rel, values: own.values };
+      continue;
+    }
+    if (parity(v.keys)) continue;
+    const col = column(v.keys);
+    if (col) {
+      v.basis = { type: 'field', rel: col.rel, values: col.values };
+      continue;
+    }
+    const what = v.kind === 'text' ? 'the text colour' : 'the background';
+    return `${what} of "${(v.nodes[0] as IRNode).name}" changes without following the row order or a value in the row`;
+  }
+  return variants;
 }
 
 export { escapeTemplateText, pascalCase };

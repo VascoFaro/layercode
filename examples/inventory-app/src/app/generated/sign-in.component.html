@@ -1,20 +1,20 @@
 <form class="sign-in" [formGroup]="form" (ngSubmit)="onSubmit()">
   <h1 class="sign-in__heading-h1">Sign in</h1>
-  <label class="sign-in__label-email" for="sign-in-email">Email</label>
+  <label class="sign-in__label-email" [attr.for]="domIds.email">Email</label>
   <input
     class="sign-in__input-email"
     type="email"
-    id="sign-in-email"
+    [id]="domIds.email"
     autocomplete="email"
     placeholder="name&#64;example.com"
     name="email"
     formControlName="email"
   />
-  <label class="sign-in__label-password" for="sign-in-password">Password</label>
+  <label class="sign-in__label-password" [attr.for]="domIds.password">Password</label>
   <input
     class="sign-in__input-password"
     type="password"
-    id="sign-in-password"
+    [id]="domIds.password"
     autocomplete="current-password"
     placeholder="Your password"
     name="password"

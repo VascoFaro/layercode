@@ -1,6 +1,8 @@
 // ===== hostile-input.component.ts
 import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angular/core';
 
+let nextInstanceId = 0;
+
 @Component({
   selector: 'app-hostile-input',
   templateUrl: './hostile-input.component.html',
@@ -10,6 +12,12 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Output } from '@angul
 })
 export class HostileInputComponent {
   @Output() readonly submitted = new EventEmitter<void>();
+
+  /** Element ids, unique for every instance of the component on a page. */
+  private readonly instanceId = String((nextInstanceId += 1));
+  readonly domIds = {
+    pImgSrcXOnerrorAlert1Fo: 'hostile-input-p-img-src-x-onerror-alert-1-fo--' + this.instanceId,
+  } as const;
 
   onSubmit(event: Event): void {
     event.preventDefault();
@@ -22,13 +30,13 @@ export class HostileInputComponent {
   <h1 class="hostile-input__heading-h1">
     {{ '{' }}{{ '{' }} constructor.constructor(&#39;alert(1)&#39;)() {{ '}' }}{{ '}' }}
   </h1>
-  <label class="hostile-input__label-if-true" for="hostile-input-p-img-src-x-onerror-alert-1-fo">
+  <label class="hostile-input__label-if-true" [attr.for]="domIds.pImgSrcXOnerrorAlert1Fo">
     &lt;/p&gt;&lt;img src=x onerror=alert(1)&gt; &#64;for (a of b; track a) {{ '{' }}
   </label>
   <input
     class="hostile-input__input-email"
     type="email"
-    id="hostile-input-p-img-src-x-onerror-alert-1-fo"
+    [id]="domIds.pImgSrcXOnerrorAlert1Fo"
     autocomplete="email"
     [attr.placeholder]="'&quot;; DROP TABLE users; -- \\u2028 ${process.env.SECRET}'"
     name="pImgSrcXOnerrorAlert1ForAOfBTrackA"
@@ -153,5 +161,17 @@ describe('HostileInputComponent', () => {
     form?.dispatchEvent(event);
     expect(count).toBe(1);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('should give every instance its own element ids', () => {
+    const second = TestBed.createComponent(HostileInputComponent);
+    second.detectChanges();
+    const idsOf = (root: unknown): string[] =>
+      Array.from((root as HTMLElement).querySelectorAll('[id]')).map((e) => e.id);
+    const first = idsOf(fixture.nativeElement);
+    const other = idsOf(second.nativeElement);
+    expect(first.length).toBeGreaterThan(0);
+    expect(new Set(first).size).toBe(first.length);
+    expect(other.filter((id) => first.includes(id))).toEqual([]);
   });
 });
