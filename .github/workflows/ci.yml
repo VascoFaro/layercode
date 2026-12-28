@@ -34,6 +34,27 @@ jobs:
       - run: npm run lint
       - run: npm run format
 
+  windows:
+    name: Windows (typecheck, format, unit and snapshot tests, build)
+    needs: static
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run format
+      # Browser tests skip here (no Chromium); they run in the Linux browser job.
+      - run: npx vitest run
+      - run: npm run build
+      - run: npm run verify:dist
+
   test:
     name: Unit and snapshot tests with coverage
     needs: static

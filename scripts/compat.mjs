@@ -4,6 +4,7 @@
 // Usage: node scripts/compat.mjs [--env angular|angular-current] [--major N] [--no-run]
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
+import { packageBin } from './node-tools.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -19,9 +20,8 @@ if (!/^angular(-current)?$/.test(envName ?? '')) {
 }
 const env = join(root, 'compat', envName);
 const work = join(env, '.work');
-const bin = (n) => join(env, 'node_modules/.bin', n);
 
-if (!existsSync(bin('ngc'))) {
+if (!existsSync(join(env, 'node_modules/@angular/compiler-cli/package.json'))) {
   console.error(
     `Angular compat environment is not installed. Run: npm ci --prefix compat/${envName}`,
   );
@@ -86,7 +86,7 @@ walk(src, (p, name) => {
   if (!/\.(scss|css)$/.test(name)) return;
   styles += 1;
   try {
-    const css = execFileSync(bin('sass'), ['--no-source-map', p], {
+    const css = execFileSync(process.execPath, [packageBin(env, 'sass'), '--no-source-map', p], {
       stdio: 'pipe',
       encoding: 'utf8',
     });
@@ -134,11 +134,11 @@ writeFileSync(
   ),
 );
 try {
-  execFileSync(bin('ngc'), ['-p', join(work, 'tsconfig.json')], {
-    cwd: env,
-    stdio: 'pipe',
-    encoding: 'utf8',
-  });
+  execFileSync(
+    process.execPath,
+    [packageBin(env, '@angular/compiler-cli', 'ngc'), '-p', join(work, 'tsconfig.json')],
+    { cwd: env, stdio: 'pipe', encoding: 'utf8' },
+  );
 } catch (e) {
   result.ngc = 'fail';
   result.failures.push(String(e.stdout || e.stderr || e.message).slice(0, 4000));

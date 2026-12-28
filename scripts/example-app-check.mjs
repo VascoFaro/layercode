@@ -1,6 +1,7 @@
 // Builds examples/inventory-app (needs `npm ci` there), serves the result locally and drives it in
 // headless Chromium. Fails on console errors, on any non-local request and on wrong behaviour.
 import { execFileSync, spawn } from 'node:child_process';
+import { packageBin } from './node-tools.mjs';
 import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,11 +9,14 @@ import { chromium } from 'playwright-core';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const app = join(root, 'examples/inventory-app');
-if (!existsSync(join(app, 'node_modules/.bin/ng'))) {
+if (!existsSync(join(app, 'node_modules/@angular/cli/package.json'))) {
   console.error('Run `npm ci` in examples/inventory-app first.');
   process.exit(2);
 }
-execFileSync(join(app, 'node_modules/.bin/ng'), ['build'], { cwd: app, stdio: 'inherit' });
+execFileSync(process.execPath, [packageBin(app, '@angular/cli', 'ng'), 'build'], {
+  cwd: app,
+  stdio: 'inherit',
+});
 
 const PORT = process.env.EXAMPLE_PORT ?? '4410';
 const server = spawn('node', [join(root, 'scripts/serve.mjs'), join(app, 'dist/browser')], {
