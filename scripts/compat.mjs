@@ -362,11 +362,21 @@ window.__render = { done: false, rendered: 0, failed: [] };
             }
             return w ? ' (widest: ' + w.name + ' ' + w.width + 'px)' : '';
           };
-          if (rootEl.getBoundingClientRect().width > 361)
-            throw new Error('fluid root is ' + Math.round(rootEl.getBoundingClientRect().width) + 'px wide on a 360px screen' + widest());
-          if (rootEl.scrollWidth > rootEl.clientWidth + 1) throw new Error('fluid content overflows a 360px screen by ' + (rootEl.scrollWidth - rootEl.clientWidth) + 'px' + widest());
-          for (const t of host.querySelectorAll('[role=table]'))
-            if (getComputedStyle(t).overflowX !== 'auto') throw new Error('fluid table does not scroll horizontally');
+          // 320px phone, 768px tablet and 1440px desktop containers.
+          for (const w of [320, 768, 1440]) {
+            host.style.width = w + 'px';
+            const width = rootEl.getBoundingClientRect().width;
+            if (width > w + 1) throw new Error('fluid root is ' + Math.round(width) + 'px wide in a ' + w + 'px container' + widest());
+            if (rootEl.scrollWidth > rootEl.clientWidth + 1) throw new Error('fluid content overflows a ' + w + 'px container by ' + (rootEl.scrollWidth - rootEl.clientWidth) + 'px' + widest());
+            for (const t of host.querySelectorAll('[role=table]'))
+              if (getComputedStyle(t).overflowX !== 'auto') throw new Error('fluid table does not scroll horizontally');
+            for (const e of rootEl.querySelectorAll('*')) {
+              const cs = getComputedStyle(e);
+              if (!(e.getAttribute('class') || '').includes('visually-hidden') && cs.overflowY === 'hidden' && e.scrollHeight > e.clientHeight + 1 && e.textContent.trim())
+                throw new Error('fluid text is clipped in ' + e.tagName.toLowerCase() + '.' + (e.getAttribute('class') || '') + ' at ' + w + 'px');
+            }
+          }
+          host.style.width = '360px';
         }
       } else if (!c.id.startsWith('empty-board')) throw new Error('nothing rendered');
       // Hostile design text must arrive as inert text, character for character.

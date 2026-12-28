@@ -26,6 +26,7 @@ The verification status of each claim is in `docs/validation-results.md`.
 ## Acceptable
 
 - Interactions, functional mode: sample dropdown options and sample rows are placeholders (reported as `LC-INT-005`); removed rows are hidden locally and the typed output tells your code which row to delete.
+- Collections: refresh specs are generated for element-mode lists only (component-mode lists take their data through an input). Duplicate runtime ids select every row that shares the id. Derived counts need an integer plus a caption and a match with the sample rows; "Total" is bound only when the component has one list; identical cards may be merged into a repeat list.
 - Interactions: dialogs are matched to buttons by English verbs and object words. Other languages rely on explicit associations (the same layer variant, for example `Button/Remove device` and `Dialog/Remove device`) or on toggles; ties are reported (`LC-INT-008`), never guessed.
 - Repeated rows: only colour differences (fill, text colour, stroke colour) are explained, by parity or by one text field. Rows that also differ in font, size or structure stay separate elements with `LC-REPEAT-003`.
 - Fluid layout: items shrink and wrap with plain CSS (no breakpoints). Absolutely positioned layers keep their coordinates and can still overflow a narrow screen; a grid layout keeps its tracks. Verified on a 360px viewport for the real-world fixtures only.

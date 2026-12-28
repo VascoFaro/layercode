@@ -88,14 +88,16 @@ A button opens a dialog only when they are about the same thing. The generator r
 - the **verb** of the button label (`Add`, `Create`, `New`, `Edit`, `Update`, `Remove`, `Delete`, `Archive`, `Confirm`, `Cancel`, `Reset`, …, with common synonyms), and the **object**: the remaining words (`device`, `user`);
 - for the dialog, the layer variant (`Dialog/Remove device`), its title ("Remove device?") and its confirm button ("Remove").
 
-| Button and dialog                                                     | Result                                                    |
-| --------------------------------------------------------------------- | --------------------------------------------------------- |
-| Same layer variant: `Button/Remove device` and `Dialog/Remove device` | Explicit association: always opens                        |
-| Same verb and a shared object: "Remove device" and "Remove device?"   | Opens                                                     |
-| Same verb, one side names no object: "Delete" and "Delete user?"      | Opens when it is the only candidate                       |
-| Different verbs: "Add device" and "Remove device?"                    | Never opens (a generated spec checks this)                |
-| Two dialogs fit equally well                                          | None is chosen; `LC-INT-008` names the button and dialogs |
-| A dialog no button opens (and no row action uses)                     | Kept closed; `LC-INT-007`                                 |
+| Button and dialog                                                     | Result                                                                              |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Same layer variant: `Button/Remove device` and `Dialog/Remove device` | Explicit association: always opens                                                  |
+| Same verb and a shared object: "Remove device" and "Remove device?"   | Opens                                                                               |
+| Same verb, one side names no object: "Delete" and "Delete user?"      | Opens when it is the only candidate                                                 |
+| Different verbs: "Add device" and "Remove device?"                    | Never opens (a generated spec checks this)                                          |
+| List rows have no unique identifier                                   | Selection and removal compare by reference; `LC-INT-009` suggests a `trackBy` field |
+| A numeric card cannot be tied to the list                             | The design number is kept; `LC-INT-010` explains how to bind it                     |
+| Two dialogs fit equally well                                          | None is chosen; `LC-INT-008` names the button and dialogs                           |
+| A dialog no button opens (and no row action uses)                     | Kept closed; `LC-INT-007`                                                           |
 
 The `interactions.toggles` setting overrides the automatic choice in both directions (`button:<key>:open-dialog`), as listed in the Interactions tab.
 

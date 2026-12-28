@@ -84,7 +84,7 @@ function cell(name: string, value: string, w: number, color?: string): IRNode {
  * backgrounds and status colours, "Add device" and "Remove device" buttons, a "Remove device"
  * confirmation dialog, a search box, a status filter and a reset button.
  */
-function equipmentDashboard(): IRDocument {
+function equipmentDashboard(withSummary = false): IRDocument {
   resetIds();
   const devices: [string, string, string, string, string][] = [
     ['DEV-001', 'Pump controller', 'Controller', 'Building A', 'Online'],
@@ -127,6 +127,31 @@ function equipmentDashboard(): IRDocument {
           button('Button/Add device', 'Add device', true),
           button('Button/Remove device', 'Remove device'),
         ]),
+        ...(withSummary
+          ? [
+              hbox(
+                'Overview',
+                760,
+                60,
+                (
+                  [
+                    ['4', 'Total devices'],
+                    ['2', 'Online'],
+                    ['1', 'Offline'],
+                    ['1', 'Maintenance'],
+                    ['7', 'Open alerts'],
+                  ] as const
+                ).map(([n, caption]) =>
+                  node(
+                    `${caption} card`,
+                    'board',
+                    { w: 140, h: 60, layout: flex({ direction: 'column' }) },
+                    [label('Value', n, '#1a1a1a', 20), label('Caption', caption, '#444444')],
+                  ),
+                ),
+              ),
+            ]
+          : []),
         hbox('Filters', 760, 40, [
           box('Input/Search', 'Search devices', 280),
           box('Select/Status', 'All statuses', 180),
@@ -146,6 +171,16 @@ function equipmentDashboard(): IRDocument {
             ...devices.map(deviceRow),
           ],
         ),
+        ...(withSummary
+          ? [
+              hbox('Pagination', 760, 36, [
+                label('Range', 'Showing 1–4 of 4 devices'),
+                button('Button/Previous', 'Previous', false, 96),
+                label('Page', 'Page 1 of 1'),
+                button('Button/Next', 'Next', false, 96),
+              ]),
+            ]
+          : []),
         node(
           'Dialog/Remove device',
           'board',
@@ -569,7 +604,8 @@ function longValues(): IRDocument {
 }
 
 export const realWorldFixtures: Record<string, () => IRDocument> = {
-  'equipment-dashboard': equipmentDashboard,
+  'equipment-dashboard': () => equipmentDashboard(),
+  'equipment-inventory': () => equipmentDashboard(true),
   'crud-interface': crudInterface,
   'orders-table': dataTable,
   'validated-form': validatedForm,
