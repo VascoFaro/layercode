@@ -1586,24 +1586,24 @@ export function applyCollection(
               `expect(host.querySelectorAll(${q(`.${rowCls}`)}).length).toBe(before${fullPage ? '' : ' - 1'});`,
             ],
           );
-          if (keyed && r.stateful && !r.asInput)
+          if (keyed && r.stateful)
             ctx.spec(
               `should not remove ${humanize(p).toLowerCase()} that the refreshed data no longer contains`,
               [
                 ...setup,
-                `component.${p}.set(component.${p}().slice(1).map((row) => ({ ...row })));`,
+                listWrite(r, `${listRead(ctx, r)}.slice(1).map((row) => ({ ...row }))`),
                 'fixture.detectChanges();',
                 `component.${dialog.confirm}();`,
                 'fixture.detectChanges();',
                 'expect(received.length).toBe(0);',
               ],
             );
-          if (keyed && r.stateful && !r.asInput && sampleRows > 1)
+          if (keyed && r.stateful && sampleRows > 1)
             ctx.spec(
               `should only remove the ${humanize(p).toLowerCase()} selected when the dialog opened`,
               [
                 ...setup,
-                `component.${setSelected}([...component.${selected}(), component.${p}()[1] as ${T}]);`,
+                `component.${setSelected}([...component.${selected}(), ${listRead(ctx, r)}[1] as ${T}]);`,
                 'fixture.detectChanges();',
                 `component.${dialog.confirm}();`,
                 'fixture.detectChanges();',
@@ -1625,6 +1625,16 @@ export function applyCollection(
       };
     },
   };
+}
+
+/** How generated specs read and replace the rows (an input in component mode, a signal otherwise). */
+function listRead(ctx: Ctx, r: RepeatDef): string {
+  return r.asInput && !ctx.signals ? `component.${r.listName}` : `component.${r.listName}()`;
+}
+function listWrite(r: RepeatDef, rows: string): string {
+  return r.asInput
+    ? `fixture.componentRef.setInput(${JSON.stringify(r.listName)}, ${rows});`
+    : `component.${r.listName}.set(${rows});`;
 }
 
 /** A design button outside rows and dialogs that resets ("Reset filters", "Clear"). */
@@ -1870,14 +1880,7 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
     if (local) steps.push(`expect(${count}).toBe(${visible(rows)});`);
     ctx.spec(`should reset the search and filters of ${r.listName}`, steps);
   }
-  if (
-    local &&
-    filterField &&
-    filterValue !== undefined &&
-    r.stateful &&
-    !r.asInput &&
-    s.selectFilter
-  ) {
+  if (local && filterField && filterValue !== undefined && r.stateful && s.selectFilter) {
     const n = filterField.name;
     const matching = filterField.values.filter((x) => x === filterValue).length;
     const rest = rows - matching;
@@ -1887,14 +1890,14 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
         host,
         ...chooseFilter(filterValue),
         `expect(${count}).toBe(${visible(matching)});`,
-        `component.${r.listName}.set(component.${r.listName}().filter((row) => row.${n} !== ${q(filterValue)}));`,
+        listWrite(r, `${listRead(ctx, r)}.filter((row) => row.${n} !== ${q(filterValue)})`),
         'fixture.detectChanges();',
         `expect(select?.value).toBe(${q('')});`,
         `expect(${count}).toBe(${visible(rest)});`,
       ],
     );
   }
-  if (s.identity && local && r.stateful && !r.asInput && s.selection) {
+  if (s.identity && local && r.stateful && s.selection) {
     const {
       selected,
       matches,
@@ -1902,10 +1905,11 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
       ambiguous: ambiguousName,
       toggle: toggleName,
     } = s.identity;
-    const list = `component.${r.listName}`;
+    const cur = listRead(ctx, r);
+    const put = (rows: string) => listWrite(r, rows);
     const box = `host.querySelector<HTMLInputElement>(${q(`${sel} input[type="${s.selection.mode === 'multiple' ? 'checkbox' : 'radio'}"]`)})`;
     const checked = `host.querySelectorAll(${q(`${sel} input:checked`)}).length`;
-    const copy = `${list}.set(${list}().map((row) => ({ ...row })));`;
+    const copy = put(`${cur}.map((row) => ({ ...row }))`);
     ctx.spec(`should keep the selected ${r.listName} when the data is refreshed with new objects`, [
       host,
       `${box}?.click();`,
@@ -1923,7 +1927,7 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
         `${box}?.click();`,
         'fixture.detectChanges();',
         `expect(component.${selected}().length).toBe(1);`,
-        `${list}.set(${list}().slice(1).map((row) => ({ ...row })));`,
+        put(`${cur}.slice(1).map((row) => ({ ...row }))`),
         'fixture.detectChanges();',
         `expect(component.${selected}().length).toBe(0);`,
         `expect(${checked}).toBe(0);`,
@@ -1931,31 +1935,31 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
     );
     ctx.spec(`should not select ${r.listName} again when the data brings them back`, [
       host,
-      `const all = ${list}();`,
+      `const all = ${cur};`,
       `${box}?.click();`,
       'fixture.detectChanges();',
       `expect(component.${selected}().length).toBe(1);`,
-      `${list}.set(all.slice(1).map((row) => ({ ...row })));`,
+      put('all.slice(1).map((row) => ({ ...row }))'),
       'fixture.detectChanges();',
-      `${list}.set(all.map((row) => ({ ...row })));`,
+      put('all.map((row) => ({ ...row }))'),
       'fixture.detectChanges();',
       `expect(component.${selected}().length).toBe(0);`,
       `expect(${checked}).toBe(0);`,
     ]);
     ctx.spec(`should ignore ${r.listName} without a usable identifier`, [
       host,
-      `${list}.set(${list}().map((row) => ({ ...row })).concat({ ...(${list}()[0] as ${r.itemType}) }));`,
+      put(`${cur}.map((row) => ({ ...row })).concat({ ...(${cur}[0] as ${r.itemType}) })`),
       'fixture.detectChanges();',
       `const dup = host.querySelector<HTMLInputElement>(${q(`${sel} input[type="${s.selection.mode === 'multiple' ? 'checkbox' : 'radio'}"]:disabled`)});`,
       'expect(dup).not.toBeNull();',
       `expect(component.${ambiguousName}().size).toBeGreaterThan(0);`,
-      `component.${toggleName}(${list}()[0] as ${r.itemType});`,
+      `component.${toggleName}(${cur}[0] as ${r.itemType});`,
       `expect(component.${selected}().length).toBe(0);`,
     ]);
     if (removeRow)
       ctx.spec(`should keep removed ${r.listName} hidden when the data is refreshed`, [
         `const before = component.${matches}().length;`,
-        `component.${removeRow}(${list}()[0] as ${r.itemType});`,
+        `component.${removeRow}(${cur}[0] as ${r.itemType});`,
         'fixture.detectChanges();',
         `expect(component.${matches}().length).toBe(before - 1);`,
         copy,
