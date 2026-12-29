@@ -74,7 +74,18 @@ See `docs/troubleshooting.md`. The most common cases:
 
 ## 9. Upgrade and rollback
 
-Replace the served folder with the new release folder, after verifying its checksums. Users get the new version the next time they open the plugin. To roll back, serve the previous folder again. Nothing is migrated, because the plugin keeps no data.
+Everything below happens inside the isolated network. Nothing needs Node.js, npm, Git or Internet access; those are only needed on the connected build machine that produced the release files.
+
+**Identify the installed version.** Open `https://<plugin-host>/VERSION` (a one-line text file) or the Diagnostics tab of the plugin. Compare with the version of the release you are about to install.
+
+**Upgrade**
+
+1. Copy the new `layercode-<version>-plugin.zip` and `SHA256SUMS` over, and verify them (`sha256sum -c SHA256SUMS --ignore-missing`, or `Get-FileHash -Algorithm SHA256` on Windows). Stop if any hash differs.
+2. Unpack into a new, versioned folder next to the current one (for example `layercode-<new>/`). Do not overwrite the running folder.
+3. Point the web server's document root, or its symbolic link, at the new folder and reload the server. The origin, the CORS rule and the CSP do not change.
+4. Open `/VERSION` and run the acceptance checks in section 7.
+
+**Rollback:** point the document root back at the previous folder and reload the server. Nothing is migrated and the plugin keeps no data, so rolling back needs no cleanup. Keep the previous folder until the new version has passed acceptance.
 
 ## 10. Removal
 

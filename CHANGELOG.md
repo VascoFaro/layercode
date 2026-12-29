@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**Enterprise air-gapped readiness**
+
+- Component mode (collections supplied through inputs) is now exercised end to end: every real-world fixture is compiled in component mode with functional interactions, and the generated specs refresh the input with `setInput` to check that selection never resurrects, ambiguous ids stay inert, removal acts on the rows selected at open, and filters drop vanished values.
+- Adversarial regression tests (`tests/adversarial.test.ts`): hostile layer names and text, prototype-pollution keys in configuration, malformed and cyclic OpenAPI, oversized or deeply nested designs, repeated generation. No reproducible vulnerability was found.
+- Installation guide: explicit version identification, upgrade and rollback steps for an isolated network.
+- Documentation corrected: duplicate runtime ids are ambiguous (not selected), and the ownership policy for removed rows is stated.
+- Real Penpot isolated acceptance re-run on the final generator (30/30 twice, 0 packets left the internal network); evidence in `docs/evidence/`.
+
 **Final hardening before the security review**
 
 - Selection is reconciled with the data: rows that leave the data leave the selection for good (they are not selected again when they return), and the selection change is announced once, only when something was dropped.
