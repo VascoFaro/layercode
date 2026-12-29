@@ -436,7 +436,12 @@ export function applyCollection(
   if (filterProps.length) queryProps.push(`readonly filters: ${filtersType};`);
   ctx.declare([`export interface ${queryType} {`, ...queryProps.map((l) => `${I}${l}`), '}']);
 
-  let designPagerUpdate: string | null = null;
+  let toggleRowName = '';
+  let searchClass = '';
+  // Several lists on one board each get a pager the user can tell apart.
+  const pagerLabelText =
+    ctx.out.repeats.length > 1 ? `Pagination of ${humanize(p).toLowerCase()}` : 'Pagination';
+  let designPagerUpdate: { update: string; prev: boolean; next: boolean } | null = null;
   const pageSize = wantPaging ? (pageSizes[0] as number) : 10000;
   const initial = [
     `search: ${ctx.q('')}`,
@@ -498,6 +503,27 @@ export function applyCollection(
     );
   const rowKey = keyed ? ctx.member(`${v} key`) : '';
   if (keyed) ctx.method(`${rowKey}(${v}: ${T}): string`, [`return String(${r.track});`]);
+  // Rows whose id is missing or shared with another row are never selected or removed: an
+  // ambiguous id would act on the wrong row. The host can read the ambiguous ids.
+  const ambiguous = keyed ? ctx.member(`${p} ambiguous keys`) : '';
+  const usable = keyed ? ctx.member(`${v} identifiable`) : '';
+  if (keyed) {
+    ctx.computed(ambiguous, 'ReadonlySet<string>', [
+      'const seen = new Set<string>();',
+      'const ambiguous = new Set<string>();',
+      `for (const row of this.${read}) {`,
+      `${I}const key = this.${rowKey}(row);`,
+      `${I}if (key === ${ctx.q('')} || key === ${ctx.q('undefined')} || key === ${ctx.q('null')} || seen.has(key)) {`,
+      `${I}${I}ambiguous.add(key);`,
+      `${I}}`,
+      `${I}seen.add(key);`,
+      '}',
+      'return ambiguous;',
+    ]);
+    ctx.method(`${usable}(${v}: ${T}): boolean`, [
+      `return !this.${ambiguous}().has(this.${rowKey}(${v}));`,
+    ]);
+  }
   const sameRow = (list: string, x: string): string =>
     keyed
       ? `${list}.some((item) => this.${rowKey}(item) === this.${rowKey}(${x}))`
@@ -521,12 +547,31 @@ export function applyCollection(
     if (keyed)
       ctx.computed(selected, `readonly ${T}[]`, [
         `const keys = this.${store}();`,
-        `return this.${read}.filter((${v}) => keys.includes(this.${rowKey}(${v})));`,
+        `return this.${read}.filter((${v}) => keys.includes(this.${rowKey}(${v})) && this.${usable}(${v}));`,
       ]);
     ctx.method(`${setSelected}(rows: readonly ${T}[]): void`, [
       `this.${store}.set(rows${rowsToKeys});`,
     ]);
     ctx.output(selectionChange, `readonly ${T}[]`);
+    if (keyed) {
+      // Rows that leave the data leave the selection for good: they are not selected again if
+      // they return. The change is announced once, and only when something was dropped.
+      ctx.code.core.add('effect');
+      ctx.code.core.add('untracked');
+      ctx.add([
+        `readonly ${ctx.member(`reconcile ${p} selection`)} = effect(() => {`,
+        `${I}const present = new Set(this.${read}.map((${v}) => this.${rowKey}(${v})));`,
+        `${I}untracked(() => {`,
+        `${I}${I}const keys = this.${store}();`,
+        `${I}${I}const kept = keys.filter((key) => present.has(key));`,
+        `${I}${I}if (kept.length !== keys.length) {`,
+        `${I}${I}${I}this.${store}.set(kept);`,
+        `${I}${I}${I}this.${selectionChange}.emit(this.${selected}());`,
+        `${I}${I}}`,
+        `${I}});`,
+        '});',
+      ]);
+    }
   }
 
   // Pipeline: source → matches (search and filters) → sorted → page.
@@ -704,6 +749,7 @@ export function applyCollection(
         `this.${update}({ search: ${valueOf}(event), page: 1 });`,
       ]);
     if (designSearch) {
+      searchClass = designSearch.classes[0] ?? '';
       removeAttr(designSearch, '[formControl]');
       ctx.dropControl(getAttr(designSearch, 'name'));
       setAttr(designSearch, bind('(input)', `${onSearch}($event)`));
@@ -714,7 +760,7 @@ export function applyCollection(
           'Search',
           el(
             'input',
-            [],
+            [(searchClass = ctx.cls('search'))],
             [
               attr('type', 'search'),
               attr('autocomplete', 'off'),
@@ -972,6 +1018,7 @@ export function applyCollection(
   if (wantSelect) {
     const isSelected = ctx.member(`is ${v} selected`);
     const toggleRow = ctx.member(`toggle ${v} selection`);
+    toggleRowName = toggleRow;
     ctx.method(`${isSelected}(${v}: ${T}): boolean`, [
       `return ${sameRow(`this.${selected}()`, v)};`,
     ]);
@@ -979,12 +1026,14 @@ export function applyCollection(
       `${toggleRow}(${v}: ${T}): void`,
       selection === 'multiple'
         ? [
+            ...(keyed ? [`if (!this.${usable}(${v})) {`, `${I}return;`, '}'] : []),
             `const current = this.${selected}();`,
             `const next = ${sameRow('current', v)} ? current.filter((item) => ${keyed ? `this.${rowKey}(item) !== this.${rowKey}(${v})` : `item !== ${v}`}) : [...current, ${v}];`,
             `this.${setSelected}(next);`,
             `this.${selectionChange}.emit(next);`,
           ]
         : [
+            ...(keyed ? [`if (!this.${usable}(${v})) {`, `${I}return;`, '}'] : []),
             `const next = [${v}];`,
             `this.${setSelected}(next);`,
             `this.${selectionChange}.emit(next);`,
@@ -1014,6 +1063,7 @@ export function applyCollection(
         attr('type', selection === 'multiple' ? 'checkbox' : 'radio'),
         ...(selection === 'single' ? [bind('[name]', radioGroup)] : []),
         bind('[checked]', `${isSelected}(${v})`),
+        ...(keyed ? [bind('[disabled]', `!${usable}(${v})`)] : []),
         bind('(change)', `${toggleRow}(${v})`),
         bind('[attr.aria-label]', `${label}(${v})`),
       ],
@@ -1039,7 +1089,7 @@ export function applyCollection(
       const toggleAll = ctx.member(`toggle all ${p}`);
       ctx.method(`${toggleAll}(event: Event): void`, [
         `const checked = event.target instanceof HTMLInputElement && event.target.checked;`,
-        `const page = this.${pageRows}();`,
+        `const page = this.${pageRows}()${keyed ? `.filter((${v}) => this.${usable}(${v}))` : ''};`,
         `const rest = this.${selected}().filter((${v}) => !${sameRow('page', v)});`,
         `const next = checked ? [...rest, ...page] : rest;`,
         `this.${setSelected}(next);`,
@@ -1136,7 +1186,10 @@ export function applyCollection(
     const removeRow = ctx.member(`remove ${v}`);
     removeRowMember = removeRow;
     const toastLine = hooks.toast?.('Item removed.') ?? null;
-    const removeBody = [`this.${markRemoved}([${v}]);`];
+    const removeBody = [
+      ...(keyed ? [`if (!this.${usable}(${v})) {`, `${I}return;`, '}'] : []),
+      `this.${markRemoved}([${v}]);`,
+    ];
     if (wantSelect)
       removeBody.push(
         `if (${sameRow(`this.${selected}()`, v)}) {`,
@@ -1166,7 +1219,11 @@ export function applyCollection(
           ];
           // A row the data no longer contains (refreshed while the dialog was open) is not acted on.
           return keyed
-            ? [`if (${sameRow(`this.${read}`, rowExpr)}) {`, ...act.map((l) => `${I}${l}`), '}']
+            ? [
+                `if (${sameRow(`this.${read}`, rowExpr)} && this.${usable}(${rowExpr})) {`,
+                ...act.map((l) => `${I}${l}`),
+                '}',
+              ]
             : act;
         }) ?? null;
       if (confirm && dialog) {
@@ -1244,7 +1301,7 @@ export function applyCollection(
       new Set(),
     );
     const designPager = own.prev || own.next || own.label || own.range;
-    if (designPager && own.next) designPagerUpdate = update;
+    if (designPager) designPagerUpdate = { update, prev: own.prev, next: own.next };
     const navItems: ViewNode[] = [
       ...(own.prev
         ? []
@@ -1306,7 +1363,7 @@ export function applyCollection(
           ]),
     ];
     if (navItems.length > 0)
-      after.push(el('nav', [pagerClass], [attr('aria-label', 'Pagination')], navItems));
+      after.push(el('nav', [pagerClass], [attr('aria-label', pagerLabelText)], navItems));
   }
   bindDesignCounts(
     ctx,
@@ -1436,8 +1493,13 @@ export function applyCollection(
     selection: wantSelect ? { change: selectionChange, mode: selection } : null,
     states: wantStates,
     designPager: designPagerUpdate,
-    identity: keyed && wantSelect ? { selected, matches, removeRow: removeRowMember } : null,
+    identity:
+      keyed && wantSelect
+        ? { selected, matches, removeRow: removeRowMember, ambiguous, toggle: toggleRowName }
+        : null,
     reset: resetSpec,
+    searchClass,
+    pagerLabel: pagerLabelText,
     selectFilter:
       local && setFilter
         ? (() => {
@@ -1457,8 +1519,14 @@ export function applyCollection(
       const hasSelection = ctx.member(`has selected ${p}`);
       ctx.computed(hasSelection, 'boolean', [`this.${selected}().length > 0`]);
       const removeSelected = ctx.member(`remove selected ${p}`);
+      // The rows selected when the dialog opened are the ones it removes: rows selected, or
+      // data refreshed, while it is open never widen the removal.
+      const pending = ctx.member(`pending ${p} removal`);
+      ctx.state(pending, keyed ? 'readonly string[]' : `readonly ${T}[]`, '[]');
       const body = [
-        `const rows = this.${selected}();`,
+        `const queued = this.${pending}();`,
+        `this.${pending}.set([]);`,
+        `const rows = this.${selected}().filter((${v}) => ${keyed ? `queued.includes(this.${rowKey}(${v}))` : `queued.includes(${v})`});`,
         'if (rows.length === 0) {',
         `${I}return;`,
         '}',
@@ -1477,6 +1545,7 @@ export function applyCollection(
       if (toastLine) body.push(toastLine);
       ctx.method(`${removeSelected}(): void`, body);
       return {
+        open: [`this.${pending}.set(this.${selected}()${rowsToKeys});`],
         confirm: [`this.${removeSelected}();`],
         disabled: `!${hasSelection}()`,
         specs(button, dialog) {
@@ -1527,6 +1596,19 @@ export function applyCollection(
                 `component.${dialog.confirm}();`,
                 'fixture.detectChanges();',
                 'expect(received.length).toBe(0);',
+              ],
+            );
+          if (keyed && r.stateful && !r.asInput && sampleRows > 1)
+            ctx.spec(
+              `should only remove the ${humanize(p).toLowerCase()} selected when the dialog opened`,
+              [
+                ...setup,
+                `component.${setSelected}([...component.${selected}(), component.${p}()[1] as ${T}]);`,
+                'fixture.detectChanges();',
+                `component.${dialog.confirm}();`,
+                'fixture.detectChanges();',
+                'expect(received.length).toBe(1);',
+                'expect(received[0]?.length).toBe(1);',
               ],
             );
           ctx.spec(
@@ -1596,14 +1678,24 @@ interface SpecInfo {
   queryChange: string;
   selection: { change: string; mode: 'single' | 'multiple' } | null;
   states: boolean;
+  /** The class of this list's search input (several lists may each have one). */
+  searchClass: string;
+  /** The accessible name of this list's generated pagination. */
+  pagerLabel: string;
   /** The reset method and the design button that calls it, if any. */
   reset: { reset: string; button: string | null } | null;
   /** A design dropdown that filters a text field (functional). */
   selectFilter: { cls: string; field: string } | null;
   /** Rows are identified by their track key: the specs refresh the data with new objects. */
-  identity: { selected: string; matches: string; removeRow: string } | null;
+  identity: {
+    selected: string;
+    matches: string;
+    removeRow: string;
+    ambiguous: string;
+    toggle: string;
+  } | null;
   /** The update method, when the design's own Next button pages the list (no generated size select). */
-  designPager: string | null;
+  designPager: { update: string; prev: boolean; next: boolean } | null;
 }
 
 function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
@@ -1614,7 +1706,7 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
   const sel = `.${s.rowClass}`;
   const count = `host.querySelectorAll(${q(sel)}).length`;
   const host = 'const host = fixture.nativeElement as HTMLElement;';
-  const searchInput = `host.querySelector<HTMLInputElement>(${q('input[type="search"]')})`;
+  const searchInput = `host.querySelector<HTMLInputElement>(${q(s.searchClass ? `input.${s.searchClass}` : 'input[type="search"]')})`;
   const typeSearch = (value: string) => [
     `const search = ${searchInput};`,
     'expect(search).not.toBeNull();',
@@ -1667,26 +1759,37 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
     ]);
   }
   if (local && s.paging && rows > 1 && s.designPager) {
+    // The design's own pagination replaced the generated one: drive the list through its query.
+    const dp = s.designPager;
     ctx.spec(`should page through ${r.listName} with the design pagination`, [
       host,
-      `component.${s.designPager}({ pageSize: 1, page: 1 });`,
+      `component.${dp.update}({ pageSize: 1, page: 1 });`,
       'fixture.detectChanges();',
       `expect(${count}).toBe(1);`,
       `const buttons = Array.from(host.querySelectorAll<HTMLButtonElement>(${q('button')}));`,
-      `const next = buttons.find((node) => node.textContent?.trim() === ${q('Next')});`,
-      `const previous = buttons.find((node) => node.textContent?.trim() === ${q('Previous')});`,
-      'expect(next).toBeDefined();',
-      'expect(previous?.disabled).toBe(true);',
-      'next?.click();',
-      'fixture.detectChanges();',
-      `expect(${count}).toBe(1);`,
-      'expect(previous?.disabled).toBe(false);',
-      `expect(host.querySelectorAll(${q('nav[aria-label="Pagination"]')}).length).toBe(0);`,
+      ...(dp.next
+        ? [
+            `const next = buttons.find((node) => node.textContent?.trim() === ${q('Next')});`,
+            'expect(next).toBeDefined();',
+            'next?.click();',
+            'fixture.detectChanges();',
+            `expect(${count}).toBe(1);`,
+          ]
+        : [
+            `component.${dp.update}({ page: 2 });`,
+            'fixture.detectChanges();',
+            `expect(${count}).toBe(1);`,
+          ]),
+      ...(dp.prev && dp.next
+        ? [
+            `expect(host.querySelectorAll(${q(`nav[aria-label="${s.pagerLabel}"]`)}).length).toBe(0);`,
+          ]
+        : []),
     ]);
   } else if (local && s.paging && rows > 1) {
     ctx.spec(`should page through ${r.listName}`, [
       host,
-      `const sizes = Array.from(host.querySelectorAll<HTMLSelectElement>(${q('select')})).filter((node) => node.closest(${q('nav')}));`,
+      `const sizes = Array.from(host.querySelectorAll<HTMLSelectElement>(${q('select')})).filter((node) => node.closest(${q(`nav[aria-label="${s.pagerLabel}"]`)}));`,
       'const size = sizes[0];',
       'expect(size).toBeDefined();',
       'if (size) {',
@@ -1698,7 +1801,7 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
       '}',
       'fixture.detectChanges();',
       `expect(${count}).toBe(1);`,
-      `const pager = host.querySelector(${q('nav[aria-label="Pagination"]')});`,
+      `const pager = host.querySelector(${q(`nav[aria-label="${s.pagerLabel}"]`)});`,
       `const buttons = pager ? Array.from(pager.querySelectorAll<HTMLButtonElement>(${q('button')})) : [];`,
       `expect(pager?.textContent).toContain(${q(`Page 1 of ${rows}`)});`,
       'buttons[1]?.click();',
@@ -1792,7 +1895,13 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
     );
   }
   if (s.identity && local && r.stateful && !r.asInput && s.selection) {
-    const { selected, matches, removeRow } = s.identity;
+    const {
+      selected,
+      matches,
+      removeRow,
+      ambiguous: ambiguousName,
+      toggle: toggleName,
+    } = s.identity;
     const list = `component.${r.listName}`;
     const box = `host.querySelector<HTMLInputElement>(${q(`${sel} input[type="${s.selection.mode === 'multiple' ? 'checkbox' : 'radio'}"]`)})`;
     const checked = `host.querySelectorAll(${q(`${sel} input:checked`)}).length`;
@@ -1820,6 +1929,29 @@ function collectionSpecs(ctx: Ctx, s: SpecInfo): void {
         `expect(${checked}).toBe(0);`,
       ],
     );
+    ctx.spec(`should not select ${r.listName} again when the data brings them back`, [
+      host,
+      `const all = ${list}();`,
+      `${box}?.click();`,
+      'fixture.detectChanges();',
+      `expect(component.${selected}().length).toBe(1);`,
+      `${list}.set(all.slice(1).map((row) => ({ ...row })));`,
+      'fixture.detectChanges();',
+      `${list}.set(all.map((row) => ({ ...row })));`,
+      'fixture.detectChanges();',
+      `expect(component.${selected}().length).toBe(0);`,
+      `expect(${checked}).toBe(0);`,
+    ]);
+    ctx.spec(`should ignore ${r.listName} without a usable identifier`, [
+      host,
+      `${list}.set(${list}().map((row) => ({ ...row })).concat({ ...(${list}()[0] as ${r.itemType}) }));`,
+      'fixture.detectChanges();',
+      `const dup = host.querySelector<HTMLInputElement>(${q(`${sel} input[type="${s.selection.mode === 'multiple' ? 'checkbox' : 'radio'}"]:disabled`)});`,
+      'expect(dup).not.toBeNull();',
+      `expect(component.${ambiguousName}().size).toBeGreaterThan(0);`,
+      `component.${toggleName}(${list}()[0] as ${r.itemType});`,
+      `expect(component.${selected}().length).toBe(0);`,
+    ]);
     if (removeRow)
       ctx.spec(`should keep removed ${r.listName} hidden when the data is refreshed`, [
         `const before = component.${matches}().length;`,

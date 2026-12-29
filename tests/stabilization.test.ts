@@ -82,3 +82,51 @@ describe('accessibility', () => {
     expect(r.findings.every((f) => f.rule.length > 0)).toBe(true);
   });
 });
+
+describe('final hardening', () => {
+  const inv = run('equipment-inventory');
+  const component = text(inv, 'component');
+  const spec = inv.files.find((f) => f.role === 'spec')?.content ?? '';
+  it('reconciles selection when rows leave the data, announcing it only when something changed', () => {
+    expect(component).toMatch(/effect\(\(\) => \{[\s\S]*untracked\(/);
+    expect(component).toContain('if (kept.length !== keys.length)');
+    expect(spec).toContain('should not select');
+    expect(spec).toContain('again when the data brings them back');
+  });
+  it('never selects or removes rows with a missing or duplicate identifier', () => {
+    expect(component).toContain('AmbiguousKeys');
+    expect(component).toMatch(/if \(!this\.\w+Identifiable\(/);
+    expect(spec).toContain('without a usable identifier');
+  });
+  it('confirms removal only for the rows selected when the dialog opened', () => {
+    expect(component).toMatch(/pending\w+Removal/);
+    expect(spec).toContain('selected when the dialog opened');
+  });
+  it('binds caption, value and description cards and keeps the description', () => {
+    const r = run('kpi-two-lists');
+    const html = text(r, 'template');
+    expect(html).toContain('{{ onlineCount() }}');
+    expect(html).toContain('{{ offlineCount() }}');
+    expect(html).toContain('Reporting in the last hour');
+    // "Total" is ambiguous with two lists: kept as designed, reported once.
+    expect(html).not.toContain('totalDevicesCount');
+    expect(r.findings.filter((f) => f.rule === 'LC-INT-010')).toHaveLength(1);
+  });
+  it('tells several generated pagers apart and tests each one', () => {
+    const r = run('kpi-two-lists');
+    const html = text(r, 'template');
+    expect(html).toContain('aria-label="Pagination of device table rows"');
+    expect(html).toContain('aria-label="Pagination of alert table rows"');
+    const s = r.files.find((f) => f.role === 'spec')?.content ?? '';
+    expect(s).toContain('Pagination of alert table rows');
+  });
+  it('handles unusual characters in a list without Auto Layout', () => {
+    const r = run('plain-large-list');
+    const out = allFiles(r);
+    // Data stays inside quoted strings; the template only interpolates it.
+    expect(text(r, 'component')).toContain(`name: 'R&D <Lab> "Unit"'`);
+    expect(text(r, 'template')).not.toContain('<Lab>');
+    expect(text(r, 'template')).not.toContain('{{ braces }}');
+    expect(out).not.toContain('\u2028');
+  });
+});

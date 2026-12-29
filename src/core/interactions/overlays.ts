@@ -418,7 +418,10 @@ export function wireDialogTriggers(
           dropOutput(ctx, click);
           if (work.disabled) setAttr(b, bind('[disabled]', work.disabled));
         } else dropClickTest(ctx, output);
-        ctx.method(`${handler}(): void`, d.confirmAction(output, onConfirm));
+        ctx.method(`${handler}(): void`, [
+          ...(work?.open ?? []),
+          ...d.confirmAction(output, onConfirm),
+        ]);
         setAttr(b, bind('(click)', `${handler}()`));
         destructiveSpecs(ctx, b, d, work ? null : output, label);
         if (work) work.specs(b, d);
@@ -449,6 +452,8 @@ export function wireDialogTriggers(
 
 /** Work for a destructive toolbar action that acts on the selected rows of a list. */
 export interface BulkAction {
+  /** Statements run when the dialog is opened (they snapshot what the confirmation acts on). */
+  open?: string[];
   /** Statements run on confirmation. */
   confirm: string[];
   /** Template expression that disables the button while nothing is selected. */

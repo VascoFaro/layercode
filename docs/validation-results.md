@@ -2,7 +2,20 @@
 
 Every report states its version, commit, environment, date, result and limitations. Current results come first; older iterations are kept below as history. Raw machine reports of the real-Penpot runs are in `docs/evidence/`. Nothing here is simulated unless it says so.
 
-## Unreleased: real-world generator improvements
+## Unreleased: final hardening before the security review
+
+Code commit `e15a2a7` on branch `claude/final-hardening` (after the merged stabilization PR). Changes: selection reconciliation, ambiguous identifiers, removal snapshot, caption/value/description cards, per-list pagination and search tests, two new fixtures (`kpi-two-lists`, `plain-large-list`).
+
+**Newly verified at this commit** (Linux, Chromium, Node 22):
+
+- `REQUIRE_BROWSER=1 npm run validate`: **pass**. 782 unit, snapshot, security and browser tests; coverage thresholds met; strict AOT compile and the generated Jasmine specs for every fixture × mode in both pinned Angular environments (3,836 specs per environment, 0 failures, 0 network requests); strict-CSP renders; fluid renders at 320, 768 and 1440 px without page overflow or clipped text; licence inventory, example app build and behaviour, `verify:dist`, three `npm audit` runs.
+- `npm run release` from a clean tree: **pass**. 12 artefacts and `SHA256SUMS` in `release/`; plugin archive SHA-256 `10d76d428f5327a793b70c1a46050fd876cea866f1c9a638f5590a058538a069`; security-review archive `0d38b49820b5f3fad2c60ee75d911d8f03c3bf39f9eeff6556221f45ca6faaea`. SBOMs and the compat inventory are in the same folder.
+
+**Not re-run, previous evidence only:** the real Penpot runs (host 40/40 on 2.18.7 and 2.20.0, isolated 30/30 twice with 0 egress packets, listed above) were not repeated here because they need the Docker-based Penpot stack. The plugin adapter, manifest and permissions are unchanged since those runs; only the generator's collection layer changed, so they remain valid for the plugin itself but do not cover the new generator output.
+
+**Limitations:** Windows is covered by the CI job, not re-run locally. Fluid is checked in Chromium container widths, not on devices. Penpot is exercised in CI only through a fake host.
+
+## Merged: real-world generator improvements
 
 Changes since 1.0.0 (`1e6b9d5` on `main`) on branch `claude/wizardly-maxwell-8224f0`, not merged: dialog intent matching, repeated rows with colour variants, collection and filter state, table roles, per-instance element ids, fluid layout, real-world fixtures, Windows support. The generator changed, so the runs below replace the 1.0.0 runtime evidence for this branch. Nothing below is simulated.
 

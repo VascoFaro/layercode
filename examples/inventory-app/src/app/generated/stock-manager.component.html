@@ -18,6 +18,7 @@
     <label class="stock-manager__field">
       <span>Search</span>
       <input
+        class="stock-manager__search"
         type="search"
         autocomplete="off"
         [value]="stockRowsActiveQuery().search"
@@ -79,6 +80,7 @@
             class="stock-manager__select"
             type="checkbox"
             [checked]="isStockRowSelected(stockRow)"
+            [disabled]="!stockRowIdentifiable(stockRow)"
             (change)="toggleStockRowSelection(stockRow)"
             [attr.aria-label]="stockRowSelectionLabel(stockRow)"
           />
