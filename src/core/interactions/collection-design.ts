@@ -95,23 +95,33 @@ interface CardPair {
   label: ViewElement;
 }
 
-/** Cards of two text elements: an integer and a caption, outside repeated rows. */
+/**
+ * Cards of text elements outside repeated rows: an integer and a caption, optionally with a
+ * description. With a description the order must be unambiguous: caption, number, description or
+ * number, caption, description. Anything else is left alone.
+ */
 function cards(ctx: Ctx, skip: ReadonlySet<ViewElement>): CardPair[] {
   const out: CardPair[] = [];
   walk(ctx.out.root, ({ el, inRepeat }) => {
     if (inRepeat || skip.has(el)) return;
     const kids = el.children.filter((c: ViewNode) => c.type === 'element') as ViewElement[];
-    if (kids.length !== 2 || el.children.length !== 2) return;
+    if ((kids.length !== 2 && kids.length !== 3) || el.children.length !== kids.length) return;
     const single = kids.every((k) => k.children.length === 1 && k.children[0]?.type === 'text');
     if (!single) return;
-    const [a, b] = kids as [ViewElement, ViewElement];
     const numeric = (k: ViewElement) => /^\d+$/.test(viewText(k).trim());
-    if (numeric(a) && !numeric(b)) out.push({ parent: el, number: a, label: b });
-    else if (numeric(b) && !numeric(a)) out.push({ parent: el, number: b, label: a });
+    const numbers = kids.filter(numeric);
+    if (numbers.length !== 1) return;
+    const number = numbers[0] as ViewElement;
+    const at = kids.indexOf(number);
+    if (kids.length === 2) {
+      out.push({ parent: el, number, label: kids[1 - at] as ViewElement });
+    } else if (at === 1) out.push({ parent: el, number, label: kids[0] as ViewElement });
+    else if (at === 0) out.push({ parent: el, number, label: kids[1] as ViewElement });
   });
   return out;
 }
 
+const reported = new WeakMap<Ctx, Set<string>>();
 const TOTAL = /^(?:total|all)\b/i;
 
 /**
@@ -164,6 +174,11 @@ export function bindDesignCounts(
       }
     }
     if (filter === null || sample !== shown) {
+      // Several lists look at the same card: it is reported once.
+      const seen = reported.get(ctx) ?? new Set<string>();
+      reported.set(ctx, seen);
+      if (seen.has(card.number.irId)) continue;
+      seen.add(card.number.irId);
       ctx.finding(
         'LC-INT-010',
         'info',

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, computed, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, computed, effect, signal, untracked } from '@angular/core';
 import { Stock } from './models';
 
 export interface ToastMessage {
@@ -111,6 +111,23 @@ export class StockManagerComponent implements OnDestroy {
     return String(stockRow.id);
   }
 
+  readonly stockRowsAmbiguousKeys = computed<ReadonlySet<string>>(() => {
+    const seen = new Set<string>();
+    const ambiguous = new Set<string>();
+    for (const row of this.stockRowsSource()) {
+      const key = this.stockRowKey(row);
+      if (key === '' || key === 'undefined' || key === 'null' || seen.has(key)) {
+        ambiguous.add(key);
+      }
+      seen.add(key);
+    }
+    return ambiguous;
+  });
+
+  stockRowIdentifiable(stockRow: Stock): boolean {
+    return !this.stockRowsAmbiguousKeys().has(this.stockRowKey(stockRow));
+  }
+
   readonly removedStockRows = signal<readonly string[]>([]);
 
   markStockRowsRemoved(rows: readonly Stock[]): void {
@@ -121,7 +138,7 @@ export class StockManagerComponent implements OnDestroy {
 
   readonly selectedStockRows = computed<readonly Stock[]>(() => {
     const keys = this.selectedStockRowsKeys();
-    return this.stockRowsSource().filter((stockRow) => keys.includes(this.stockRowKey(stockRow)));
+    return this.stockRowsSource().filter((stockRow) => keys.includes(this.stockRowKey(stockRow)) && this.stockRowIdentifiable(stockRow));
   });
 
   setSelectedStockRows(rows: readonly Stock[]): void {
@@ -129,6 +146,18 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   @Output() readonly stockRowsSelectionChange = new EventEmitter<readonly Stock[]>();
+
+  readonly reconcileStockRowsSelection = effect(() => {
+    const present = new Set(this.stockRowsSource().map((stockRow) => this.stockRowKey(stockRow)));
+    untracked(() => {
+      const keys = this.selectedStockRowsKeys();
+      const kept = keys.filter((key) => present.has(key));
+      if (kept.length !== keys.length) {
+        this.selectedStockRowsKeys.set(kept);
+        this.stockRowsSelectionChange.emit(this.selectedStockRows());
+      }
+    });
+  });
 
   readonly stockRowsMatches = computed<readonly Stock[]>(() => {
     const term = this.stockRowsActiveQuery().search.trim().toLowerCase();
@@ -206,6 +235,9 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   toggleStockRowSelection(stockRow: Stock): void {
+    if (!this.stockRowIdentifiable(stockRow)) {
+      return;
+    }
     const current = this.selectedStockRows();
     const next = current.some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow)) ? current.filter((item) => this.stockRowKey(item) !== this.stockRowKey(stockRow)) : [...current, stockRow];
     this.setSelectedStockRows(next);
@@ -220,7 +252,7 @@ export class StockManagerComponent implements OnDestroy {
 
   toggleAllStockRows(event: Event): void {
     const checked = event.target instanceof HTMLInputElement && event.target.checked;
-    const page = this.stockRowsPage();
+    const page = this.stockRowsPage().filter((stockRow) => this.stockRowIdentifiable(stockRow));
     const rest = this.selectedStockRows().filter((stockRow) => !page.some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow)));
     const next = checked ? [...rest, ...page] : rest;
     this.setSelectedStockRows(next);
@@ -235,6 +267,9 @@ export class StockManagerComponent implements OnDestroy {
   }
 
   removeStockRow(stockRow: Stock): void {
+    if (!this.stockRowIdentifiable(stockRow)) {
+      return;
+    }
     this.markStockRowsRemoved([stockRow]);
     if (this.selectedStockRows().some((item) => this.stockRowKey(item) === this.stockRowKey(stockRow))) {
       const next = this.selectedStockRows().filter((item) => this.stockRowKey(item) !== this.stockRowKey(stockRow));
@@ -284,7 +319,7 @@ export class StockManagerComponent implements OnDestroy {
     const pendingDialogRemoveItemDialogStockRow = this.pendingDialogRemoveItemDialogStock();
     this.pendingDialogRemoveItemDialogStock.set(null);
     if (pendingDialogRemoveItemDialogStockRow) {
-      if (this.stockRowsSource().some((item) => this.stockRowKey(item) === this.stockRowKey(pendingDialogRemoveItemDialogStockRow))) {
+      if (this.stockRowsSource().some((item) => this.stockRowKey(item) === this.stockRowKey(pendingDialogRemoveItemDialogStockRow)) && this.stockRowIdentifiable(pendingDialogRemoveItemDialogStockRow)) {
         this.removeStockRow(pendingDialogRemoveItemDialogStockRow);
         this.removeRequested.emit(pendingDialogRemoveItemDialogStockRow.id);
       }

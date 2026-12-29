@@ -603,6 +603,145 @@ function longValues(): IRDocument {
   );
 }
 
+/** Summary cards with a caption, a value and a description, over two independent collections. */
+function kpiTwoLists(): IRDocument {
+  resetIds();
+  const devices = [
+    ['DEV-001', 'Pump controller', 'Online'],
+    ['DEV-002', 'Air handler', 'Offline'],
+    ['DEV-003', 'Door sensor', 'Online'],
+  ];
+  const alerts = [
+    ['AL-1', 'Pressure high', 'Open'],
+    ['AL-2', 'Door open', 'Closed'],
+    ['AL-3', 'Battery low', 'Open'],
+    ['AL-4', 'Link lost', 'Closed'],
+  ];
+  const table = (name: string, head: string[], rows: string[][]): IRNode =>
+    node(
+      name,
+      'board',
+      { w: 600, h: 200, strokes: stroke, layout: flex({ direction: 'column' }) },
+      [
+        node(
+          'Row/Header',
+          'board',
+          { w: 600, h: 40, fill: '#f1f3f4', layout: flex({ alignItems: 'center' }) },
+          head.map((h) => cell(`${h} head`, h, 200)),
+        ),
+        ...rows.map((values, i) =>
+          node(
+            `${name} row`,
+            'board',
+            {
+              w: 600,
+              h: 40,
+              fill: i % 2 === 0 ? '#ffffff' : '#f8f9fa',
+              layout: flex({ alignItems: 'center' }),
+            },
+            values.map((value, c) => cell(head[c] as string, value, 200)),
+          ),
+        ),
+      ],
+    );
+  return doc(
+    node(
+      'KPI dashboard',
+      'board',
+      {
+        w: 700,
+        h: 640,
+        fill: '#ffffff',
+        layout: flex({ direction: 'column', rowGap: 16, padding: pad(20) }),
+      },
+      [
+        hbox('Header', 660, 40, [
+          label('Heading/H1', 'Operations', '#1a1a1a', 24),
+          button('Button/Remove device', 'Remove device'),
+        ]),
+        hbox(
+          'Overview',
+          660,
+          80,
+          (
+            [
+              ['Total devices', '3', 'Registered in the system'],
+              ['Online', '2', 'Reporting in the last hour'],
+              ['Offline', '1', 'No signal'],
+            ] as const
+          ).map(([caption, n, description]) =>
+            node(
+              `${caption} card`,
+              'board',
+              { w: 200, h: 80, layout: flex({ direction: 'column' }) },
+              [
+                label('Caption', caption, '#444444'),
+                label('Value', n, '#1a1a1a', 20),
+                label('Description', description, '#5f6368', 12),
+              ],
+            ),
+          ),
+        ),
+        table('Device table', ['Device ID', 'Name', 'Status'], devices),
+        table('Alert table', ['Alert ID', 'Message', 'State'], alerts),
+        dialog(
+          'Dialog/Remove device',
+          'Remove device?',
+          [label('Body', 'Removes the selection.')],
+          'Remove',
+        ),
+      ],
+    ),
+  );
+}
+
+/** Twelve rows without Auto Layout (absolute positions), with unusual characters in the data. */
+function plainLargeList(): IRDocument {
+  resetIds();
+  const names = [
+    'R&D <Lab> "Unit"',
+    '{{ braces }} @if',
+    'Päth\\name \u2028 tab',
+    '`tick` ${x}',
+    "Single 'quote'",
+    'Plain one',
+    'Plain two',
+    'Plain three',
+    'Plain four',
+    'Plain five',
+    'Plain six',
+    'Plain seven',
+  ];
+  const rows = names.map((name, i) =>
+    node(
+      'Item row',
+      'board',
+      { x: 0, y: 44 + i * 36, w: 520, h: 36, fill: i % 2 === 0 ? '#ffffff' : '#f4f4f4' },
+      [
+        {
+          ...label('Id', `ITEM-${String(i + 1).padStart(3, '0')}`),
+          box: { x: 8, y: 8, width: 90, height: 20 },
+        },
+        { ...label('Name', name), box: { x: 120, y: 8, width: 240, height: 20 } },
+        { ...label('Qty', String(i + 1)), box: { x: 400, y: 8, width: 40, height: 20 } },
+      ],
+    ),
+  );
+  return doc(
+    node('Plain inventory', 'board', { w: 560, h: 560, fill: '#ffffff' }, [
+      { ...box('Input/Search', 'Search items', 280), box: { x: 0, y: 0, width: 280, height: 36 } },
+      node('Table/Items', 'board', { x: 0, y: 60, w: 520, h: 480, strokes: stroke }, [
+        node('Row/Header', 'board', { x: 0, y: 0, w: 520, h: 36, fill: '#e8eaed' }, [
+          { ...label('Id head', 'Item ID'), box: { x: 8, y: 8, width: 90, height: 20 } },
+          { ...label('Name head', 'Name'), box: { x: 120, y: 8, width: 240, height: 20 } },
+          { ...label('Qty head', 'Quantity'), box: { x: 400, y: 8, width: 60, height: 20 } },
+        ]),
+        ...rows,
+      ]),
+    ]),
+  );
+}
+
 export const realWorldFixtures: Record<string, () => IRDocument> = {
   'equipment-dashboard': () => equipmentDashboard(),
   'equipment-inventory': () => equipmentDashboard(true),
@@ -612,6 +751,8 @@ export const realWorldFixtures: Record<string, () => IRDocument> = {
   'nested-layout': nestedLayout,
   'status-panel': statusPanel,
   'long-values': longValues,
+  'kpi-two-lists': kpiTwoLists,
+  'plain-large-list': plainLargeList,
 };
 
 export const realWorldFixtureNames = Object.keys(realWorldFixtures);

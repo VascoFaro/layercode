@@ -682,7 +682,7 @@ describe('long values and unusual names', () => {
     expect(html).toMatch(/\(click\)="addAssetClicked\.emit\(\)"/);
     expect(html).toMatch(/\(click\)="onDeleteAssetClicked\(\)"/);
     expect(file(r, 'component')).toMatch(
-      /onDeleteAssetClicked\(\): void \{\n\s+this\.pending\w+\.set\('deleteAssetClicked'\);/,
+      /onDeleteAssetClicked\(\): void \{\n(?:\s+this\.pending\w+\.set\(this\.[^\n]*\n)?\s+this\.pending\w+\.set\('deleteAssetClicked'\);/,
     );
   });
 });

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Final hardening before the security review**
+
+- Selection is reconciled with the data: rows that leave the data leave the selection for good (they are not selected again when they return), and the selection change is announced once, only when something was dropped.
+- Rows whose identifier is missing or shared with another row are ambiguous: they cannot be selected or removed (their checkbox is disabled), and the list exposes the ambiguous ids (`<list>AmbiguousKeys`).
+- A confirmation dialog for "remove selected" acts on the rows selected when it opened. Rows selected, or data refreshed, while it is open never widen the removal.
+- Summary cards with a caption, a value and a description are bound like two-element cards; the description is preserved. Cards a list cannot be tied to are reported once (`LC-INT-010`), not once per list.
+- Generated pagination tests match the exported template: with design pagination they drive the list through its query and the design's Previous/Next, and never expect a page-size selector.
+- Several collections on one board: each search input, pager and test is scoped to its own list; generated pagers are named "Pagination of <list>".
+- New fixtures: `kpi-two-lists` (cards with descriptions, two independent collections) and `plain-large-list` (twelve rows, no Auto Layout, unusual characters). Both pass strict AOT, generated specs and fluid renders at 320, 768 and 1440 px.
+
 **Stabilization: collection identity, counts and pagination**
 
 - Selection and removal are keyed by the list's track key (the configured `trackBy` or the inferred unique `id` / `…Id` column), not by object reference. Refreshing the data with new objects that carry the same ids keeps the selection visible; selected rows the data no longer contains are dropped; removed rows stay hidden across refreshes; a pending confirmation never acts on a row that is no longer in the data. A list with no unique identifier keeps reference comparison and reports `LC-INT-009`.
