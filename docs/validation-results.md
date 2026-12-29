@@ -2,7 +2,20 @@
 
 Every report states its version, commit, environment, date, result and limitations. Current results come first; older iterations are kept below as history. Raw machine reports of the real-Penpot runs are in `docs/evidence/`. Nothing here is simulated unless it says so.
 
-## Unreleased: final hardening before the security review
+## Unreleased: enterprise air-gapped readiness
+
+Code commit `a4fe1b8` on branch `claude/enterprise-hardening`.
+
+**Newly verified at this commit** (Linux, Chromium, Node 22):
+
+- `REQUIRE_BROWSER=1 npm run validate`: **pass**. 797 unit, snapshot, security, adversarial and browser tests; coverage thresholds met; strict AOT compile and generated Jasmine specs in both pinned Angular environments (4,746 specs per environment, 0 failures, 0 network requests), now including every real-world fixture in **component mode**; strict-CSP renders; fluid renders at 320, 768 and 1440 px; licence inventory; example app; `verify:dist`; three `npm audit` runs.
+- **Real Penpot 2.18.7, network-isolated** (`penpot.sh isolated-test`, code `8418f69`; the only uncommitted difference was `docs/installation.md`): **30 of 30 passed**, then **30 of 30 after restarting Penpot** (new browser, accounts, reinstall). Both passes ran on an internal Docker network (`internal=true`): external DNS did not resolve, a direct connection to a public address failed with ENETUNREACH, and **0 packets** tried to leave the network (counting rule on `DOCKER-USER`). Only traffic to Penpot and the plugin host was seen. Reports: `docs/evidence/penpot-2.18-isolated-enterprise.json`, `...-after-restart-enterprise.json`, `...-network.txt`.
+- `npm run release` from a clean tree: **pass**. Plugin archive SHA-256 `b610f29bc9eeb2c0efc188f5e554a35d113387579e6890cbc8944b047e6cf126` (539,576 bytes); runtime folder `dist/` is 537375 bytes in 8 files (`ui.js` 499,750). Security-review archive SHA-256 `69e04a34695f99d50da05ff628fd1a28bad00161e329e4d3c76ca9e1b306fc29`.
+- **Performance** (`npm run bench`, median of 7, 4 vCPU Xeon 2.3 GHz, Node 22): 2,000 identical rows generate in 4.6 ms and export in 0.2 ms; 2,000 distinct rows in 19 ms and 0.6 ms (output 123,000 characters). Scaling is sub-quadratic; tests assert output size ratios and a generous 5 s bound, not tight timings. Extraction time and memory were not measured here (the adapter runs only inside Penpot); designs over the node and depth limits are rejected before generation.
+
+**Not re-run:** Penpot 2.20.0 host mode and Windows (CI only). The Penpot run served `dist/` built from the same tree, not the unpacked release zip; the zip contents are the same files. **Not claimed:** acceptance on a real enterprise network, other browsers, formal certification.
+
+## Merged: final hardening before the security review
 
 Code commit `e15a2a7` on branch `claude/final-hardening` (after the merged stabilization PR). Changes: selection reconciliation, ambiguous identifiers, removal snapshot, caption/value/description cards, per-list pagination and search tests, two new fixtures (`kpi-two-lists`, `plain-large-list`).
 

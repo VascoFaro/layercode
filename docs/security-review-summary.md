@@ -91,6 +91,10 @@ Penpot document ──(plugin API, read-only)──▶ plugin.js ──(postMess
 
 No critical or high finding is open in the runtime scope.
 
+### Adversarial review (enterprise hardening)
+
+`tests/adversarial.test.ts` exercises hostile layer names and text (markup, script, remote imports and URLs, template syntax, bidi and control characters, path traversal), prototype-pollution keys and malformed or oversized configuration, malformed and cyclic OpenAPI, deeply nested and very wide designs, and repeated generation. Result: no reproducible vulnerability; layer text can appear only as escaped text, remote URLs never reach CSS or imports, diagnostics do not leak local paths. U+2028 is kept as harmless whitespace in HTML text and escaped in TypeScript strings. Message validation, iframe sandbox, clipboard and download behaviour are covered by the existing plugin, offline and end-to-end tests and by the isolated real-Penpot run (0 external packets).
+
 ### Review of the final hardening changes
 
 Checked at `e15a2a7`: layer names and text reach new generated code only through the existing escapers (member names are sanitised identifiers; pagination labels, search selectors and spec strings pass through the quoting helper); the plugin's iframe messages are still accepted only from `window.parent` and validated; node count and depth limits are unchanged; the new generated `effect` uses no network or storage; output stays deterministic (regeneration tests, example-app sync). No new dependency. No reproducible issue was found; the limitations are in `docs/known-limitations.md`. This is an engineering review, not a certification.

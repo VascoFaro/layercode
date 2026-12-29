@@ -129,6 +129,22 @@ export function buildCases(angularMajor: AngularMajor = 18): {
             files: r.files.map((f) => ({ path: `${rid}/${f.path}`, content: f.content })),
           });
         }
+      // Component mode: the collections arrive as inputs, so refreshes come from the host.
+      for (const name of realWorldFixtureNames) {
+        const r = generate({
+          document: realWorldFixtures[name]!(),
+          config: {
+            ...config,
+            mode: 'component',
+            interactions: { ...config.interactions, mode: 'functional' },
+          },
+        });
+        const rid = `${name}-component--${arch}--${v.suffix}`;
+        cases.push({
+          id: rid,
+          files: r.files.map((f) => ({ path: `${rid}/${f.path}`, content: f.content })),
+        });
+      }
       // The same designs with the fluid layout, rendered on a narrow screen by the harness.
       for (const name of realWorldFixtureNames) {
         // Its own component name: Angular scopes styles by template, and the fixed twin of the

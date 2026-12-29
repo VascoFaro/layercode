@@ -1,0 +1,4 @@
+internal network lcpenpot-isolated_penpot (172.18.0.0/16), internal=true
+external DNS: does not resolve
+direct connection: failed (ENETUNREACH)
+packets that tried to leave the isolated network: 0
