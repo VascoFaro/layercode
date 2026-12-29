@@ -50,7 +50,8 @@ describe('adversarial layer names and text', () => {
         .map((f) => f.content)
         .join('\n');
       expect(css).not.toMatch(/url\(\s*['"]?https?:/);
-      expect(out).not.toMatch(/[\u202e\u0000]/);
+      expect(out.includes('\u202e')).toBe(false);
+      expect(out.includes(String.fromCharCode(0))).toBe(false);
     });
   }
 });
